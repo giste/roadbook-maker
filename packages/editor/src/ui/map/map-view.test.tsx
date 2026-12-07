@@ -35,6 +35,28 @@ describe('MapView', () => {
     expect(controls?.[0]?.position).toBe('top-right');
   });
 
+  it('gives MapLibre its texts in the app language', () => {
+    renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />, {
+      locale: 'es',
+    });
+
+    expect(FakeMapLibreMap.instances[0]?.options.locale).toMatchObject({
+      'Map.Title': 'Mapa',
+      'NavigationControl.ZoomIn': 'Acercar',
+      'NavigationControl.ZoomOut': 'Alejar',
+    });
+  });
+
+  it('keeps the same map when it renders again with the same props', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />,
+    );
+
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+
+    expect(FakeMapLibreMap.instances).toHaveLength(1);
+  });
+
   it('removes the map when it unmounts', () => {
     const { unmount } = renderWithProviders(
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />,

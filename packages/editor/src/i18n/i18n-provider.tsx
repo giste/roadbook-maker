@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { ReactNode } from 'react';
-import { IntlProvider } from 'use-intl';
+import { type ReactNode, useCallback } from 'react';
+import { type IntlError, IntlProvider } from 'use-intl';
 
 import { useLogger } from '../ui/logger-context';
 import type { AppLocale } from './locales';
@@ -19,15 +19,17 @@ interface I18nProviderProps {
  */
 export function I18nProvider({ locale, children }: I18nProviderProps) {
   const logger = useLogger();
+  // useCallback keeps the same function between renders. A new one would make use-intl
+  // build new translators, and components that depend on them would redo their work.
+  const logError = useCallback(
+    (error: IntlError) => {
+      logger.error('Translation error', error);
+    },
+    [logger],
+  );
 
   return (
-    <IntlProvider
-      locale={locale}
-      messages={MESSAGES[locale]}
-      onError={(error) => {
-        logger.error('Translation error', error);
-      }}
-    >
+    <IntlProvider locale={locale} messages={MESSAGES[locale]} onError={logError}>
       {children}
     </IntlProvider>
   );

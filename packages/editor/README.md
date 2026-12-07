@@ -111,6 +111,7 @@ The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library)
 - **Typed keys:** `src/i18n/use-intl-config.d.ts` gives use-intl the shape of `en.json`, so `t('no.such.key')` is a type error.
 - **Language:** `chooseLocale(navigator.languages)` (`src/i18n/locales.ts`) takes the first supported language the browser prefers, else English. `src/main.tsx` also sets `<html lang>`. Choosing it in the settings comes later.
 - **Provider:** `I18nProvider` wraps use-intl's `IntlProvider`. A missing or broken message is logged as an error and its key is shown. `renderWithProviders` renders in English.
+- **Translated so far:** MapLibre's own texts (`map.*`): the zoom and compass tooltips, the attribution button (MapLibre also lists `AttributionControl.MapFeedback`, but never shows it) and the map's label for screen readers. `MapView` passes them as MapLibre's `locale` option, so changing the language creates the map again.
 - **Not translated:** the app's name (`APP_NAME` in `src/app-info.ts`) and other product names.
 
 ## Design decisions
