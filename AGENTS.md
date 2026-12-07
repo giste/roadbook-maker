@@ -114,15 +114,20 @@ packages/
     src/state/          Zustand stores
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations
+  logger/            @giste/logger: reusable logger (see §4.6)
+  theme/             @giste/theme: reusable beer palette and Mantine theme (future, see §4.6 and §7.1)
 ```
 
 ```
 editor  ──▶  roadbook-core  ──▶  roadbook-format
+   │
+   └─────▶  logger*, theme*            * reusable package (see §4.6)
 ```
 
 Rules:
 
-- `roadbook-format` depends on nothing. `roadbook-core` depends only on `roadbook-format`. `editor` may depend on both.
+- `roadbook-format` depends on nothing. `roadbook-core` depends only on `roadbook-format`. `editor` may depend on all the others.
+- **Reusable packages depend only on other reusable packages**, never on an app package. `roadbook-core` does not use them: it does not log, and it has no UI.
 - **`roadbook-core` never depends on React, MapLibre or browser APIs** (`window`, `document`, `fetch`, IndexedDB, …). Enforce this with its `tsconfig` (no `DOM` lib) and ESLint import rules, not only by review.
 - Inside `editor`, dependencies point inwards. `ui` and `state` use `application` and `ports`. `infrastructure` implements `ports`. `application` never imports from `ui`, `state` or `infrastructure`.
 - **Each package exposes its public API only through `src/index.ts`.** Other packages never import internal files (no deep imports like `roadbook-core/src/domain/...`).
@@ -174,6 +179,17 @@ Rules:
 - **Typed IDs and values.** IDs are _branded types_ (a TypeScript technique that makes, for example, `ItemId` and `ControlPointId` incompatible although both are strings), so they cannot be mixed up. Units are documented in TSDoc: metres for distances, degrees for angles and bearings.
 - **Derived data is computed, never edited.** Distances, totals and partials are computed by `roadbook-core` functions from the route and the items.
 - Use the terms of the [glossary](#13-glossary-ubiquitous-language).
+
+### 4.6 Reusable packages
+
+Some packages are meant to be reused by other apps, not only by Roadbook Maker, as Roadbook Navigator's reusable modules are. For now: `@giste/logger`, and later `@giste/theme`. Besides every other rule in this file, a reusable package:
+
+- Is named `@giste/<name>`, in the folder `packages/<name>`. App packages are named `@roadbook-maker/<name>`.
+- Contains **nothing specific to Roadbook Maker**: no app names, rally terms or app-specific defaults. The app passes in what is specific to it, for example the logger's prefix.
+- Depends **only on other reusable packages**, never on an app package. A library that the app must also use (such as Mantine for the theme) is a _peer dependency_: the app installs it, and the package uses the app's copy.
+- Has its own README, tests and public API (`src/index.ts`), like any other package, and keeps that API small and stable.
+- Stays in this monorepo while Roadbook Maker is its only user. When a second app needs it, it moves to its own repository and is published to a registry (npm or GitHub Packages), with semantic versioning and a changelog. Ask the user before doing so, and decide its licence then: GPL forces every app that uses it to be GPL, so libraries are often MIT or LGPL.
+- Do not copy reusable code between apps, and do not use Git submodules for it.
 
 ---
 
@@ -229,8 +245,8 @@ Rules:
 The app has a clean, modern look, and shares its visual identity with Roadbook Navigator.
 
 - **Palette:** the Giste beer palette (bock, tripel, straw, sage, kriek, on foam or stout), ported from Roadbook Navigator's `:core` (`core/src/main/java/dev/giste/core/ui/theme/ui/BeerColorScheme.kt`). Its comments explain why each color was chosen.
-  - The colors are defined once, in the editor's theme file, and given to Mantine's theme. Say where they come from in a comment there.
-  - The two apps keep separate copies. When a color changes in one app, change it in the other too.
+  - The colors are defined once, in the reusable package `@giste/theme` (see [§4.6](#46-reusable-packages)), in two parts: the palette as neutral tokens (plain color values, independent of any framework), and a Mantine adapter that builds the Mantine theme from them. Say where the colors come from in a comment there.
+  - Roadbook Navigator keeps its own copy in Kotlin. When a color changes in one app, change it in the other too. (Generating both from one shared token file may come later.)
 - **Light and dark themes**, following the system setting by default. Every color works in both.
 - **Spacing:** Mantine's default spacing sizes (`xs` to `xl`). Its components are tuned for them.
 - **Desktop density.** Do not copy Roadbook Navigator's rider sizes (56 dp touch targets, 1.25× text). The editor is used with a mouse and a keyboard.
@@ -248,6 +264,21 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - **Storage never crashes the app.** Unreadable, corrupt or unknown data falls back to the defaults, and the user is told when something could not be restored. Storage failures (for example quota exceeded) are typed results.
 - **Every storage name has the `roadbook-maker.` prefix** (localStorage keys, the IndexedDB database), so that it never clashes with other apps on the same origin.
 - Only the storage adapters (`infrastructure`) touch browser storage. The rest of the app uses ports such as `RoadbookStorage`.
+
+### 7.3 Logging
+
+- **Log only through the `Logger` interface** of the reusable package `@giste/logger` (see [§4.6](#46-reusable-packages)), never with bare `console.log` in committed code. Code receives a `Logger` (for example as a parameter or through a React context), so tests can pass a `FakeLogger`.
+- **Logs go only to the browser's developer console.** No remote logging, error-reporting or analytics services ([§1.1](#11-principles), privacy). A user who reports a bug can copy the console output.
+- **Levels:** `debug`, `info`, `warn` and `error`.
+  - In development (`pnpm dev`), every level is shown.
+  - In the production build, only `warn` and `error`, unless the user turns on debug logging with the `roadbook-maker.debug` localStorage entry, to help diagnose a problem.
+- **What to log:**
+  - Failures at the boundaries, with their typed reason: a routing request that failed (`kind`), a storage error, a file that could not be imported.
+  - Important events: a roadbook loaded, a migration applied, a route recomputed. Timings and details go at `debug` level.
+- **What never to log:** API keys, the contents of roadbook files, or precise coordinates outside `debug` level.
+- **A log is not an error message for the user.** Logging a failure never replaces showing it in the UI, through its typed error and i18n text ([§6](#6-error-handling)).
+- `roadbook-core` does not log: it returns `Result`s, and the caller decides whether and how to log them.
+- The logger package is created the first time something needs to log. It is a thin layer over `console` with levels and a prefix, with no library. Its tests check the level filtering.
 
 ---
 
@@ -311,7 +342,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - ES modules only. Prefer `const`, `readonly` and immutable updates. Use named exports, not default exports.
 - Prefer `type` for unions and data shapes, and `interface` for ports.
 - Coordinates are always `[lon, lat]` (GeoJSON/MapLibre order). Distances are metres in the model and are formatted only in the UI.
-- Log only through a small logger in `editor`, never with bare `console.log` in committed code. Never log API keys or the user's files.
+- Log only through `@giste/logger`, never with bare `console.log` in committed code (see [§7.3](#73-logging)).
 
 | Element                       | Convention                                                        | Example                                     |
 | ----------------------------- | ----------------------------------------------------------------- | ------------------------------------------- |
@@ -345,7 +376,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 
 - [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <summary>`.
   - **Types:** `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style`.
-  - **Scope:** the package (`format`, `core`, `editor`). Omit it for changes that span the whole repository.
+  - **Scope:** the package (`format`, `core`, `editor`, `logger`, `theme`). Omit it for changes that span the whole repository.
   - **Summary:** imperative mood, lowercase, no trailing period, at most 72 characters in the subject line.
   - **Body** (optional, wrapped at 72 characters): _what_ and _why_, not _how_.
   - **Footer:** `BREAKING CHANGE: <description>` for incompatible changes to the JSON format or a package's public API, plus references such as `Refs: #12`.
