@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map) and `src/ui/map/` (base maps and the map component). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -56,6 +56,15 @@ MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `
 
 **Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.6) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
 
+## Logging
+
+The editor logs through `@giste/logger` (AGENTS.md §7.3). ESLint forbids `console` in this package.
+
+- **Policy** (`src/infrastructure/logging/app-logger.ts`): messages are prefixed `[roadbook-maker]`. Every level is written in development (`pnpm dev`); in the production build only warnings and errors, unless debug logging is on.
+- **Debug logging in production:** run `localStorage.setItem('roadbook-maker.debug', 'true')` in the browser console and reload. Remove the entry to turn it off. If the browser blocks storage, debug logging stays off and the app still starts.
+- **Getting the logger:** `src/main.tsx` wraps the app in a `LoggerProvider`; components call `useLogger()` (`src/ui/logger-context.tsx`). It throws if there is no provider, which is a programming error.
+- **What is logged so far:** errors that MapLibre reports (`MapView`), such as a style or tiles that cannot be loaded. Showing them to the user comes with i18n.
+
 ## Design decisions
 
 - **`src/main.tsx` throws if `#root` is missing.** It is a programming error (`index.html` always has it), so it is not modelled as a `Result`, and no non-null assertion (`!`) is needed.
@@ -64,7 +73,8 @@ MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `
 
 - Tests run in **jsdom**, a simulated browser, configured in `vite.config.ts`. `src/test-setup.ts` adds the jest-dom matchers (`toBeInTheDocument()`, …) and cleans the page after each test.
 - Components are tested with **Testing Library**, finding elements the way a user does: by role, label or visible text (AGENTS.md §10.2).
-- **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, removal) through `FakeMapLibreMap.instances`. Check the real map by eye with `pnpm dev`.
+- **Render components with `renderWithProviders()`** (`src/test/render.tsx`): it wraps them in the providers of `src/main.tsx`, with fakes, and returns the `FakeLogger` so tests can check what was logged.
+- **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, event listeners, removal) through `FakeMapLibreMap.instances`, and can trigger MapLibre events with `fire()`. Check the real map by eye with `pnpm dev`.
 - ESLint enforces the Rules of Hooks for every file in this package.
 
 ```sh

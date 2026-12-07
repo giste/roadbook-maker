@@ -29,10 +29,14 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
-  // The Rules of Hooks and other React checks, for the React code of the editor.
+  // The Rules of Hooks and other React checks, and no direct console, for the editor.
   {
     files: ['packages/editor/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
+    rules: {
+      // Log through the Logger of @giste/logger, never with console directly (AGENTS.md §7.3).
+      'no-console': 'error',
+    },
   },
 
   // Reusable packages never depend on an app package (AGENTS.md §4.6).

@@ -209,6 +209,9 @@ importers:
 
   packages/editor:
     dependencies:
+      '@giste/logger':
+        specifier: workspace:*
+        version: link:../logger
       maplibre-gl:
         specifier: ^6.21.0
         version: 6.21.0(@types/react@19.3.3)(react@19.3.1)

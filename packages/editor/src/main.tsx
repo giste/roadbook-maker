@@ -9,6 +9,8 @@ import { createRoot } from 'react-dom/client';
 import './ui/map/maplibre-worker';
 
 import { App } from './app';
+import { createAppLogger } from './infrastructure/logging/app-logger';
+import { LoggerProvider } from './ui/logger-context';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -19,6 +21,8 @@ if (rootElement === null) {
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
-    <App />
+    <LoggerProvider logger={createAppLogger()}>
+      <App />
+    </LoggerProvider>
   </StrictMode>,
 );

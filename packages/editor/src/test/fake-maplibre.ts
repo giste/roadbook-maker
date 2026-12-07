@@ -23,6 +23,7 @@ export class FakeMapLibreMap {
 
   readonly controls: { control: IControl; position: ControlPosition | undefined }[] = [];
   removed = false;
+  private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
   constructor(readonly options: MapOptions) {
     FakeMapLibreMap.instances.push(this);
@@ -31,6 +32,16 @@ export class FakeMapLibreMap {
   addControl(control: IControl, position?: ControlPosition): this {
     this.controls.push({ control, position });
     return this;
+  }
+
+  on(type: string, listener: (event: unknown) => void): this {
+    (this.listeners[type] ??= []).push(listener);
+    return this;
+  }
+
+  /** Test helper: calls the listeners of `type` as MapLibre would, with `event`. */
+  fire(type: string, event: unknown): void {
+    for (const listener of this.listeners[type] ?? []) listener(event);
   }
 
   remove(): void {
