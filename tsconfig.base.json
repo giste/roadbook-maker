@@ -1,0 +1,34 @@
+{
+  // Shared compiler settings. Every package's tsconfig.json extends this file
+  // and adds only what is specific to it (for example the DOM types in editor).
+  "compilerOptions": {
+    // Language level of the output and of the built-in types (Array, Map, Promise…).
+    "target": "ES2023",
+    "lib": ["ES2023"],
+
+    // Modern ES modules, resolved the way bundlers such as Vite do.
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+
+    // Type checking only: Vite and Vitest produce the JavaScript.
+    "noEmit": true,
+
+    // Every file can be compiled on its own, as Vite and Vitest do.
+    "isolatedModules": true,
+    // Type-only imports must say so (import type { … }), so tools can remove them safely.
+    "verbatimModuleSyntax": true,
+
+    // All the strict checks: no implicit any, null and undefined checked, and more.
+    "strict": true,
+    // array[i] and record[key] may be undefined, so the code must check them.
+    "noUncheckedIndexedAccess": true,
+    // A method that overrides one of its base class must say `override`.
+    "noImplicitOverride": true,
+    // Every case of a switch must end with break, return or throw.
+    "noFallthroughCasesInSwitch": true,
+
+    // Do not type-check the type definitions of dependencies (faster).
+    "skipLibCheck": true
+  }
+}
