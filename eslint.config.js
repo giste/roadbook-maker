@@ -3,6 +3,7 @@
 
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
@@ -26,6 +27,12 @@ export default defineConfig(
   {
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
+  },
+
+  // The Rules of Hooks and other React checks, for the React code of the editor.
+  {
+    files: ['packages/editor/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended],
   },
 
   // roadbook-core is pure TypeScript: no UI, map, storage or editor code (AGENTS.md §4).
