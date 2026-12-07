@@ -263,6 +263,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - This includes error messages, units, labels and tooltips. Use placeholders and plural rules, never string concatenation.
 - Format numbers, distances and dates with the current locale. The model stores metres, and the UI formats them.
 - **Legally fixed text** (map attributions such as "© OpenStreetMap") is not translated. Keep it in the map configuration, with a comment that says why.
+- **Product names** (such as Roadbook Maker, Roadbook Navigator, OpenRouteService) are not translated. The app's own name is a constant in code; messages that mention it take it as a placeholder (`{appName}`).
 - **Accepted exceptions** (no i18n needed): log messages, error messages meant for developers, storage keys, identifiers, test names and test data.
 - Ask the user before you choose the i18n library (rule 1).
 

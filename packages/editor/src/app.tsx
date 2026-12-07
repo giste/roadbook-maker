@@ -6,6 +6,7 @@ import './app.css';
 import { AppShell, Group, Title } from '@mantine/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 
+import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { MapView } from './ui/map/map-view';
 
@@ -35,7 +36,7 @@ export function App() {
       <AppShell.Header>
         <Group h="100%" px="md">
           <Title order={1} size="h3">
-            Roadbook Maker
+            {APP_NAME}
           </Title>
         </Group>
       </AppShell.Header>
