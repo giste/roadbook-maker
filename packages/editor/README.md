@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -102,6 +102,16 @@ The editor logs through `@giste/logger` (AGENTS.md §7.3). ESLint forbids `conso
 - **`beerCssVariablesResolver`:** sets Mantine's CSS variables from the palette roles of each scheme: body and text from `surface` and `onSurface`, `error`, the exact `primary` and `onPrimary`, and the default and disabled variants from the surface containers and outlines. Mantine merges them over its defaults.
 - **`ThemeProvider`** (`src/ui/theme/theme-provider.tsx`): a `MantineProvider` with the beer theme. The color scheme follows the system setting. `src/main.tsx` wraps the app in it, after importing Mantine's styles (`@mantine/core/styles.css`), and so does `renderWithProviders` in tests.
 - **Tests:** jsdom has no `window.matchMedia`, which Mantine needs; `src/test-setup.ts` adds a stub, so tests always see the light scheme.
+
+## Translations
+
+The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library) with ICU messages, in English (reference) and Spanish (AGENTS.md §8).
+
+- **Messages:** `src/i18n/messages/en.json` and `es.json`, grouped by area. `messages.test.ts` checks that every language has exactly the keys of English.
+- **Typed keys:** `src/i18n/use-intl-config.d.ts` gives use-intl the shape of `en.json`, so `t('no.such.key')` is a type error.
+- **Language:** `chooseLocale(navigator.languages)` (`src/i18n/locales.ts`) takes the first supported language the browser prefers, else English. `src/main.tsx` also sets `<html lang>`. Choosing it in the settings comes later.
+- **Provider:** `I18nProvider` wraps use-intl's `IntlProvider`. A missing or broken message is logged as an error and its key is shown. `renderWithProviders` renders in English.
+- **Not translated:** the app's name (`APP_NAME` in `src/app-info.ts`) and other product names.
 
 ## Design decisions
 
