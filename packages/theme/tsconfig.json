@@ -1,0 +1,9 @@
+{
+  // Pure TypeScript: no DOM and no automatic @types, so the palette stays independent of
+  // any framework or platform.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}

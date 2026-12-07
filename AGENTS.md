@@ -115,7 +115,7 @@ packages/
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations
   logger/            @giste/logger: reusable logger (see §4.3)
-  theme/             @giste/theme: reusable beer palette and Mantine theme (future, see §4.3 and §7.1)
+  theme/             @giste/theme: reusable beer palette, and its Mantine theme (see §4.3 and §7.1)
 ```
 
 ```
