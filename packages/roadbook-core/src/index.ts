@@ -10,4 +10,4 @@
  * @packageDocumentation
  */
 
-export {};
+export { err, ok, type Err, type Ok, type Result } from './result';
