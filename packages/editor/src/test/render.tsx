@@ -6,6 +6,7 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 import { LoggerProvider } from '../ui/logger-context';
+import { ThemeProvider } from '../ui/theme/theme-provider';
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
 export interface RenderWithProvidersResult extends RenderResult {
@@ -15,13 +16,17 @@ export interface RenderWithProvidersResult extends RenderResult {
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
- * for now, a {@link FakeLogger}.
+ * a {@link FakeLogger}, and the real theme.
  *
  * @param ui - The component to render.
  * @returns Testing Library's render result, and the fake logger to check what was logged.
  */
 export function renderWithProviders(ui: ReactElement): RenderWithProvidersResult {
   const logger = new FakeLogger();
-  const result = render(<LoggerProvider logger={logger}>{ui}</LoggerProvider>);
+  const result = render(
+    <LoggerProvider logger={logger}>
+      <ThemeProvider>{ui}</ThemeProvider>
+    </LoggerProvider>,
+  );
   return { ...result, logger };
 }

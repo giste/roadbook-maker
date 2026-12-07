@@ -14,6 +14,20 @@ import '@testing-library/jest-dom/vitest';
 // jsdom has no WebGL, so every test uses a fake MapLibre (see test/fake-maplibre.ts).
 vi.mock('maplibre-gl', async () => (await import('./test/fake-maplibre')).fakeMaplibreModule);
 
+// jsdom has no matchMedia, which Mantine uses to read the system color scheme. This stub
+// matches no media query, so tests see the light scheme. It has only what Mantine uses.
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }),
+});
+
 afterEach(() => {
   // Remove what each test rendered, so the next test starts with an empty page.
   cleanup();

@@ -100,7 +100,8 @@ The editor logs through `@giste/logger` (AGENTS.md §7.3). ESLint forbids `conso
 
 - **`beerTheme`:** the beer shades as Mantine colors (`bock`, `tripel`, `straw`, `sage`, `kriek`). The primary color is the virtual color `primary`: bock in the light scheme, tripel in the dark one, as in Roadbook Navigator.
 - **`beerCssVariablesResolver`:** sets Mantine's CSS variables from the palette roles of each scheme: body and text from `surface` and `onSurface`, `error`, the exact `primary` and `onPrimary`, and the default and disabled variants from the surface containers and outlines. Mantine merges them over its defaults.
-- **Not wired yet:** `MantineProvider` in `src/main.tsx` comes next.
+- **`ThemeProvider`** (`src/ui/theme/theme-provider.tsx`): a `MantineProvider` with the beer theme. The color scheme follows the system setting. `src/main.tsx` wraps the app in it, after importing Mantine's styles (`@mantine/core/styles.css`), and so does `renderWithProviders` in tests.
+- **Tests:** jsdom has no `window.matchMedia`, which Mantine needs; `src/test-setup.ts` adds a stub, so tests always see the light scheme.
 
 ## Design decisions
 
