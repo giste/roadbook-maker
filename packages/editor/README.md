@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -93,6 +93,14 @@ The editor logs through `@giste/logger` (AGENTS.md §7.3). ESLint forbids `conso
 - **Debug logging in production:** run `localStorage.setItem('roadbook-maker.debug', 'true')` in the browser console and reload. Remove the entry to turn it off. If the browser blocks storage, debug logging stays off and the app still starts.
 - **Getting the logger:** `src/main.tsx` wraps the app in a `LoggerProvider`; components call `useLogger()` (`src/ui/logger-context.tsx`). It throws if there is no provider, which is a programming error.
 - **What is logged so far:** errors that MapLibre reports (`MapView`), such as a style or tiles that cannot be loaded. Showing them to the user comes with i18n.
+
+## Theme
+
+`src/ui/theme/mantine-theme.ts` is the Mantine adapter of the beer palette from `@giste/theme` (AGENTS.md §7.1). It lives here until another app needs it; then it moves to its own reusable package.
+
+- **`beerTheme`:** the beer shades as Mantine colors (`bock`, `tripel`, `straw`, `sage`, `kriek`). The primary color is the virtual color `primary`: bock in the light scheme, tripel in the dark one, as in Roadbook Navigator.
+- **`beerCssVariablesResolver`:** sets Mantine's CSS variables from the palette roles of each scheme: body and text from `surface` and `onSurface`, `error`, the exact `primary` and `onPrimary`, and the default and disabled variants from the surface containers and outlines. Mantine merges them over its defaults.
+- **Not wired yet:** `MantineProvider` in `src/main.tsx` comes next.
 
 ## Design decisions
 

@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@giste/logger": "workspace:*",
+    "@giste/theme": "workspace:*",
     "@mantine/core": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
     "maplibre-gl": "^6.21.0",
