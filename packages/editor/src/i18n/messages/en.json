@@ -1,0 +1,9 @@
+{
+  "map": {
+    "title": "Map",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "resetBearing": "Drag to rotate map, click to reset north",
+    "toggleAttribution": "Toggle attribution"
+  }
+}

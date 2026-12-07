@@ -12,6 +12,8 @@ import { createRoot } from 'react-dom/client';
 import './ui/map/maplibre-worker';
 
 import { App } from './app';
+import { I18nProvider } from './i18n/i18n-provider';
+import { chooseLocale } from './i18n/locales';
 import { createAppLogger } from './infrastructure/logging/app-logger';
 import { LoggerProvider } from './ui/logger-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
@@ -22,13 +24,20 @@ if (rootElement === null) {
   throw new Error('Missing #root element in index.html');
 }
 
+// The language follows the browser. Choosing it in the settings comes later.
+const locale = chooseLocale(navigator.languages);
+// Tells the browser and screen readers the page's language (index.html says "en").
+document.documentElement.lang = locale;
+
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
     <LoggerProvider logger={createAppLogger()}>
-      <ThemeProvider>
-        <App />
-      </ThemeProvider>
+      <I18nProvider locale={locale}>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </I18nProvider>
     </LoggerProvider>
   </StrictMode>,
 );

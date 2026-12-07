@@ -4,7 +4,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { type LngLatBoundsLike, MapLibreMap, NavigationControl } from 'maplibre-gl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
 import type { BaseMap } from './base-maps';
@@ -24,12 +25,28 @@ export interface MapViewProps {
  * that element, creates the map in it after the first render, and removes the map when
  * the component unmounts, which frees its WebGL resources.
  *
+ * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
+ * in the app's language. Changing the language creates the map again.
+ *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
  */
 export function MapView({ baseMap, initialBounds }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const logger = useLogger();
+  const t = useTranslations('map');
+  // MapLibre's texts, by MapLibre's keys. useMemo keeps the same object between renders,
+  // so the effect below does not create the map again unless the language changes.
+  const locale = useMemo(
+    () => ({
+      'Map.Title': t('title'),
+      'NavigationControl.ZoomIn': t('zoomIn'),
+      'NavigationControl.ZoomOut': t('zoomOut'),
+      'NavigationControl.ResetBearing': t('resetBearing'),
+      'AttributionControl.ToggleAttribution': t('toggleAttribution'),
+    }),
+    [t],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -41,6 +58,7 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
       bounds: initialBounds,
       // Leave some space around the initial area.
       fitBoundsOptions: { padding: 20 },
+      locale,
     });
     // Zoom buttons and a compass that resets the rotation.
     map.addControl(new NavigationControl(), 'top-right');
@@ -51,9 +69,10 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
     return () => {
       map.remove();
     };
-    // The map is created again only if the base map or the initial area changes.
+    // The map is created again only if the base map, the initial area or the language
+    // changes.
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
-  }, [baseMap.styleUrl, initialBounds, logger]);
+  }, [baseMap.styleUrl, initialBounds, locale, logger]);
 
   return <div ref={containerRef} className="map-view" data-testid="map-view" />;
 }

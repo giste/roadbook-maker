@@ -1,0 +1,9 @@
+{
+  "map": {
+    "title": "Mapa",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "resetBearing": "Arrastra para girar el mapa, haz clic para orientarlo al norte",
+    "toggleAttribution": "Mostrar u ocultar la atribución"
+  }
+}
