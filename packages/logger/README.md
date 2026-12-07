@@ -2,7 +2,7 @@
 
 A small logger with levels, over the browser console.
 
-This is a **reusable package** (AGENTS.md §4.6): it contains nothing specific to Roadbook Maker, and depends on no app package. The app decides the prefix and which levels to write.
+This is a **reusable package** (AGENTS.md §4.3): it contains nothing specific to Roadbook Maker, and depends on no app package. The app decides the prefix and which levels to write.
 
 ## Public API
 

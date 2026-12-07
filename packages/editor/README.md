@@ -54,7 +54,36 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 
 MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `MapLibreMap` instance and add their own sources and layers.
 
-**Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.6) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
+### Future base maps
+
+Satellite imagery:
+
+- Spain: PNOA orthophotos from the IGN (WMTS, CC BY 4.0, attribution "© PNOA – IGN"), limited to Spain with `bounds`.
+- Rest of the world: Esri World Imagery through the ArcGIS Location Platform (`ibasemaps-api.arcgis.com`, needs the user's token).
+- Hybrid view: road and label layers on top of the satellite imagery.
+
+**Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.3) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
+
+## Routing (planned)
+
+How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
+
+- **First provider:** OpenRouteService Directions API (`/v2/directions/{profile}/geojson`), with the user's API key. It sits behind the `RoutingService` port, so GraphHopper (hosted API, or our own engine with custom models) or Esri can be added later.
+- **How it works:**
+  - The user places **control points** in order. They are sent to the router, which returns a LineString (with elevation if requested), the distance per segment, and `way_points` (the indices in the geometry where each control point falls).
+  - Click on the map: add a point at the end. Click on the line: insert an intermediate point (Turf `nearestPointOnLine` plus `way_points` to find the segment). Drag a point: re-route with a debounce (about 300 ms), ideally only the affected segments.
+  - Each segment has a mode: `"routed"`, or `"manual"` (a straight line or drawn by hand, for tracks the router does not know).
+  - Long routes: route in chunks and join the results (the free plan limits points and requests).
+- **The resulting geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
+
+## API keys (planned)
+
+How users will enter their own keys (BYOK, MVP step 3). Moved here from AGENTS.md.
+
+- A settings screen lets the user choose a provider and paste a key, with a link and instructions to get one.
+- Validate the key with a test request when it is saved. Show clear messages when it fails (invalid key, quota exceeded, network error).
+- Store keys only in the browser, with a "remember on this device" option (localStorage or IndexedDB) or for the session only.
+- The app works without a key: map, manual segments, tulip editing, open and save. It asks for a key only when the user tries to route.
 
 ## Logging
 

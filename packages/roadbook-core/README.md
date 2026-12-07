@@ -8,6 +8,15 @@ The roadbook domain model, the JSON format and the calculations, in pure TypeScr
 - **Format** (future): serializing and parsing the roadbook JSON, validation and migrations between format versions.
 - **Shared building blocks:** `Result`, for expected failures.
 
+## Roadbook points (planned)
+
+Moved here from AGENTS.md.
+
+- **Control points** define the route.
+- **Roadbook items** (`items`) do not change the route. They are projected onto it with `nearestPointOnLine`, which gives the distance from the start (the item's total).
+- Types (`type`): `waypoint` (navigation), `note`, `danger`, `fuel`, and so on. The catalogue of types and icons is shared with the Android app (in `roadbook-format`).
+- When the route or a point moves, recompute the totals.
+
 ## Rules
 
 - **No browser, UI, map or storage code** (AGENTS.md §4). This is enforced, not only reviewed:

@@ -26,7 +26,7 @@ A web app to create and edit **roadbooks**. With it you can:
 
 The project is free software under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`), the same licence as Roadbook Navigator. See [LICENSE](LICENSE).
 
-- **Third-party licences:** the app will list its dependencies and their licences in an About dialog (future), as Roadbook Navigator does on its About screen. Data attributions (maps, imagery) are always visible on the map (see [§4.1](#41-maps)).
+- **Third-party licences:** the app will list its dependencies and their licences in an About dialog (future), as Roadbook Navigator does on its About screen. Data attributions (maps, imagery) are always visible on the map (see [§4.1](#41-feature-rules)).
 
 ### 1.3 Glossary (ubiquitous language)
 
@@ -34,7 +34,7 @@ Use these terms consistently in code, the JSON format, the UI and the documentat
 
 | Term              | Meaning                                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Roadbook**      | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.5](#45-domain-modelling)).                                          |
+| **Roadbook**      | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.2](#42-domain-modelling)).                                          |
 | **Route**         | The path to follow: the control points, the segments between them and the resulting geometry.                                                                |
 | **Control point** | A point that shapes the route. It is not shown in the roadbook.                                                                                              |
 | **Segment**       | The part of the route between two consecutive control points. Its mode is `routed` (by the routing provider) or `manual` (a straight line or drawn by hand). |
@@ -114,14 +114,14 @@ packages/
     src/state/          Zustand stores
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations
-  logger/            @giste/logger: reusable logger (see §4.6)
-  theme/             @giste/theme: reusable beer palette and Mantine theme (future, see §4.6 and §7.1)
+  logger/            @giste/logger: reusable logger (see §4.3)
+  theme/             @giste/theme: reusable beer palette and Mantine theme (future, see §4.3 and §7.1)
 ```
 
 ```
 editor  ──▶  roadbook-core  ──▶  roadbook-format
    │
-   └─────▶  logger*, theme*            * reusable package (see §4.6)
+   └─────▶  logger*, theme*            * reusable package (see §4.3)
 ```
 
 Rules:
@@ -135,43 +135,17 @@ Rules:
 - **Do not add use cases for trivial actions.** Simple changes go directly in the Zustand store. A use case holds real logic: calculations, coordination of several ports, or decisions.
 - **The domain model and the JSON format are separate.** The JSON is a versioned contract with the Android app. `roadbook-core/src/format` maps between the two.
 - Do not add new packages without the user's approval.
-- Each package has a `README.md` with its responsibility, public API, design decisions and testing notes. Read it before working in the package.
+- **Package-specific details** (responsibility, public API, how each feature works, design decisions and testing notes) live in each package's `README.md`, not in this file. Read it before working in a package, and update it in the same change.
 
-### 4.1 Maps
+### 4.1 Feature rules
 
-- **Base map:** OpenFreeMap (vector tiles, no API key). The default style is `https://tiles.openfreemap.org/styles/liberty`. `bright` and `positron` are also available.
-- Base maps are defined in a **configuration list** (id, i18n name key, raster/vector type, URL, attribution), and the user picks one with a layer selector. Adding a map must only mean adding an entry.
-- **Always show the attribution that each provider requires.**
-- **Future, satellite:**
-  - Spain: PNOA orthophotos from the IGN (WMTS, CC BY 4.0, attribution "© PNOA – IGN"), limited to Spain with `bounds`.
-  - Rest of the world: Esri World Imagery through the ArcGIS Location Platform (`ibasemaps-api.arcgis.com`, needs the user's token).
-  - Hybrid view: road and label layers on top of the satellite imagery.
+Rules that apply across the app. How each feature works is described in the README of the package that implements it: [`packages/editor/README.md`](packages/editor/README.md) (maps, routing, API keys) and [`packages/roadbook-core/README.md`](packages/roadbook-core/README.md) (roadbook points and totals).
 
-### 4.2 Routing (snapping to roads)
+- **Always show the attribution that each map or data provider requires.**
+- **The routed geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
+- **The app works without an API key:** map, manual segments, tulip editing, open and save. It asks for a key only when the user tries to route. Keys are never stored outside the browser (rule 5).
 
-- **First provider:** OpenRouteService Directions API (`/v2/directions/{profile}/geojson`), with the user's API key. It sits behind the `RoutingService` port, so GraphHopper (hosted API, or our own engine with custom models) or Esri can be added later.
-- **How it works:**
-  - The user places **control points** in order. They are sent to the router, which returns a LineString (with elevation if requested), the distance per segment, and `way_points` (the indices in the geometry where each control point falls).
-  - Click on the map: add a point at the end. Click on the line: insert an intermediate point (Turf `nearestPointOnLine` plus `way_points` to find the segment). Drag a point: re-route with a debounce (about 300 ms), ideally only the affected segments.
-  - Each segment has a mode: `"routed"`, or `"manual"` (a straight line or drawn by hand, for tracks the router does not know).
-  - Long routes: route in chunks and join the results (the free plan limits points and requests).
-- **The resulting geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
-
-### 4.3 User API keys (BYOK)
-
-- A settings screen lets the user choose a provider and paste a key, with a link and instructions to get one.
-- Validate the key with a test request when it is saved. Show clear messages when it fails (invalid key, quota exceeded, network error).
-- Store keys only in the browser, with a "remember on this device" option (localStorage or IndexedDB) or for the session only.
-- The app works without a key: map, manual segments, tulip editing, open and save. It asks for a key only when the user tries to route.
-
-### 4.4 Roadbook points
-
-- **Control points** define the route.
-- **Roadbook items** (`items`) do not change the route. They are projected onto it with `nearestPointOnLine`, which gives the distance from the start (the item's total).
-- Types (`type`): `waypoint` (navigation), `note`, `danger`, `fuel`, and so on. The catalogue of types and icons is shared with the Android app (in `roadbook-format`).
-- When the route or a point moves, recompute the totals.
-
-### 4.5 Domain modelling
+### 4.2 Domain modelling
 
 - **`Roadbook` is the aggregate root.** It owns the route, its control points and segments, and the items. Every change goes through functions on the roadbook (for example `addControlPoint(roadbook, …)`), which return a new roadbook and keep the derived data (geometry, distances, totals) consistent.
 - **Immutable data.** Domain types are `readonly`, and changes create new objects instead of mutating them. This also makes undo/redo simple: each history entry is just a previous roadbook.
@@ -180,7 +154,7 @@ Rules:
 - **Derived data is computed, never edited.** Distances, totals and partials are computed by `roadbook-core` functions from the route and the items.
 - Use the terms of the [glossary](#13-glossary-ubiquitous-language).
 
-### 4.6 Reusable packages
+### 4.3 Reusable packages
 
 Some packages are meant to be reused by other apps, not only by Roadbook Maker, as Roadbook Navigator's reusable modules are. For now: `@giste/logger`, and later `@giste/theme`. Besides every other rule in this file, a reusable package:
 
@@ -245,7 +219,7 @@ Some packages are meant to be reused by other apps, not only by Roadbook Maker, 
 The app has a clean, modern look, and shares its visual identity with Roadbook Navigator.
 
 - **Palette:** the Giste beer palette (bock, tripel, straw, sage, kriek, on foam or stout), ported from Roadbook Navigator's `:core` (`core/src/main/java/dev/giste/core/ui/theme/ui/BeerColorScheme.kt`). Its comments explain why each color was chosen.
-  - The colors are defined once, in the reusable package `@giste/theme` (see [§4.6](#46-reusable-packages)), in two parts: the palette as neutral tokens (plain color values, independent of any framework), and a Mantine adapter that builds the Mantine theme from them. Say where the colors come from in a comment there.
+  - The colors are defined once, in the reusable package `@giste/theme` (see [§4.3](#43-reusable-packages)), in two parts: the palette as neutral tokens (plain color values, independent of any framework), and a Mantine adapter that builds the Mantine theme from them. Say where the colors come from in a comment there.
   - Roadbook Navigator keeps its own copy in Kotlin. When a color changes in one app, change it in the other too. (Generating both from one shared token file may come later.)
 - **Light and dark themes**, following the system setting by default. Every color works in both.
 - **Spacing:** Mantine's default spacing sizes (`xs` to `xl`). Its components are tuned for them.
@@ -258,7 +232,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - **Settings** (base map, routing provider, language, theme…) live in a settings store. Every setting has a documented default, and the app works with the defaults before anything has been stored. The UI reacts to every change at once.
 - **Where things are stored:**
   - Settings: `localStorage`.
-  - API keys: see [§4.3](#43-user-api-keys-byok).
+  - API keys: only in the browser (rule 5). See [`packages/editor/README.md`](packages/editor/README.md).
   - The roadbook being edited: autosaved to IndexedDB (debounced), so that closing the tab or a crash loses no work. On start, the app offers to restore it. Saving to a file is still the user's action.
 - **Stored data is versioned.** The autosaved roadbook uses the JSON format, with its `version` and the same migrations. Settings carry their own version number.
 - **Storage never crashes the app.** Unreadable, corrupt or unknown data falls back to the defaults, and the user is told when something could not be restored. Storage failures (for example quota exceeded) are typed results.
@@ -267,7 +241,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 
 ### 7.3 Logging
 
-- **Log only through the `Logger` interface** of the reusable package `@giste/logger` (see [§4.6](#46-reusable-packages)), never with bare `console.log` in committed code. Code receives a `Logger` (for example as a parameter or through a React context), so tests can pass a `FakeLogger`.
+- **Log only through the `Logger` interface** of the reusable package `@giste/logger` (see [§4.3](#43-reusable-packages)), never with bare `console.log` in committed code. Code receives a `Logger` (for example as a parameter or through a React context), so tests can pass a `FakeLogger`.
 - **Logs go only to the browser's developer console.** No remote logging, error-reporting or analytics services ([§1.1](#11-principles), privacy). A user who reports a bug can copy the console output.
 - **Levels:** `debug`, `info`, `warn` and `error`.
   - In development (`pnpm dev`), every level is shown.
@@ -437,17 +411,3 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - `../roadbook-navigator/AGENTS.md`: the Android app's conventions. This file follows the same philosophy.
 - Roadbook Navigator's theme (`../roadbook-navigator/core/src/main/java/dev/giste/core/ui/theme/`): the source of the palette (see [§7.1](#71-look-and-feel)).
 - [Mantine documentation](https://mantine.dev/).
-
----
-
-## 15. First goal (MVP)
-
-Each item is delivered as several small changes (see [§13](#13-agent-workflow)).
-
-0. Development environment: Node.js LTS and pnpm installed, Git repository initialized, `.gitignore`.
-1. Monorepo with pnpm, Vite + React + TypeScript, ESLint, Prettier, Vitest, and the scripts in [§13](#13-agent-workflow), including `pnpm check`.
-2. MapLibre map with OpenFreeMap, centred on Spain.
-3. Settings to enter the OpenRouteService key.
-4. Click to add control points, draggable markers, and a route that follows roads drawn on the map.
-5. Route length and distance per segment.
-6. Save and open the roadbook as JSON (format version 1).
