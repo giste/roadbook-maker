@@ -1,0 +1,19 @@
+{
+  "name": "@giste/logger",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small logger with levels, over the browser console",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

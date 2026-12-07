@@ -30,6 +30,7 @@ The code is a pnpm monorepo:
 | -------------------------------------------------- | -------------------------------------------------------------- |
 | [`packages/roadbook-core`](packages/roadbook-core) | Domain model, JSON format and calculations, in pure TypeScript |
 | [`packages/editor`](packages/editor)               | The web app (React + Vite)                                     |
+| [`packages/logger`](packages/logger)               | `@giste/logger`: reusable logger with levels                   |
 
 ## Contributing
 
