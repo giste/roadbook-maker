@@ -1,0 +1,6 @@
+# Every folder under packages/ is a package of this monorepo.
+packages:
+  - packages/*
+
+# Refuse to install with a Node.js version outside package.json's "engines".
+engineStrict: true

@@ -1,0 +1,11 @@
+{
+  "name": "roadbook-maker",
+  "private": true,
+  "description": "Web app to create and edit rally roadbooks",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24"
+  }
+}
