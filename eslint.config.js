@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import js from '@eslint/js';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+
+export default defineConfig(
+  // Generated files are never linted.
+  globalIgnores(['**/dist/', '**/coverage/']),
+
+  // ESLint's recommended rules for JavaScript.
+  js.configs.recommended,
+
+  // typescript-eslint's strictest rule set. "Type-checked" rules use the TypeScript
+  // types, so they catch bugs such as a forgotten await or an always-true condition.
+  tseslint.configs.strictTypeChecked,
+  {
+    languageOptions: {
+      // Find the tsconfig.json of each file automatically.
+      parserOptions: { projectService: true },
+    },
+  },
+
+  // Plain JavaScript files (like this one) are in no tsconfig, so no type information.
+  {
+    files: ['**/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+
+  // roadbook-core is pure TypeScript: no UI, map, storage or editor code (AGENTS.md §4).
+  // Its tsconfig already removes the browser types; this forbids the libraries.
+  {
+    files: ['packages/roadbook-core/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'react',
+                'react-*',
+                'react/*',
+                '@mantine/*',
+                'maplibre-gl',
+                'konva',
+                'zustand',
+                'zustand/*',
+                'idb',
+                'dexie',
+                '@roadbook-maker/editor',
+                '@roadbook-maker/editor/*',
+              ],
+              message: 'roadbook-core must not depend on UI, map, storage or editor code.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+);
