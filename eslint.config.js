@@ -35,6 +35,24 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended],
   },
 
+  // Reusable packages never depend on an app package (AGENTS.md §4.6).
+  {
+    files: ['packages/logger/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@roadbook-maker/*'],
+              message: 'Reusable packages must not depend on app packages.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // roadbook-core is pure TypeScript: no UI, map, storage or editor code (AGENTS.md §4).
   // Its tsconfig already removes the browser types; this forbids the libraries.
   {

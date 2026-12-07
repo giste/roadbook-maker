@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The logger writes to the browser console, so it needs the DOM types (for `console`).
+    "lib": ["ES2023", "DOM"],
+    // No automatic @types packages.
+    "types": []
+  },
+  "include": ["src"]
+}
