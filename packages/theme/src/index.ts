@@ -10,3 +10,12 @@
 
 export { contrastRatio, relativeLuminance } from './contrast';
 export { type ColorScheme, colorScheme, DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from './palette';
+export {
+  BOCK_SHADES,
+  KRIEK_SHADES,
+  SAGE_SHADES,
+  SHADE_TONES,
+  type Shades,
+  STRAW_SHADES,
+  TRIPEL_SHADES,
+} from './shades';

@@ -115,7 +115,7 @@ packages/
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations
   logger/            @giste/logger: reusable logger (see §4.3)
-  theme/             @giste/theme: reusable beer palette, and its Mantine theme (see §4.3 and §7.1)
+  theme/             @giste/theme: reusable beer palette (see §4.3 and §7.1)
 ```
 
 ```
@@ -156,11 +156,11 @@ Rules that apply across the app. How each feature works is described in the READ
 
 ### 4.3 Reusable packages
 
-Some packages are meant to be reused by other apps, not only by Roadbook Maker, as Roadbook Navigator's reusable modules are. For now: `@giste/logger`, and later `@giste/theme`. Besides every other rule in this file, a reusable package:
+Some packages are meant to be reused by other apps, not only by Roadbook Maker, as Roadbook Navigator's reusable modules are. For now: `@giste/logger` and `@giste/theme`. Besides every other rule in this file, a reusable package:
 
 - Is named `@giste/<name>`, in the folder `packages/<name>`. App packages are named `@roadbook-maker/<name>`.
 - Contains **nothing specific to Roadbook Maker**: no app names, rally terms or app-specific defaults. The app passes in what is specific to it, for example the logger's prefix.
-- Depends **only on other reusable packages**, never on an app package. A library that the app must also use (such as Mantine for the theme) is a _peer dependency_: the app installs it, and the package uses the app's copy.
+- Depends **only on other reusable packages**, never on an app package. A library that the app must also use (such as React for a package of components) is a _peer dependency_: the app installs it, and the package uses the app's copy.
 - Has its own README, tests and public API (`src/index.ts`), like any other package, and keeps that API small and stable.
 - Stays in this monorepo while Roadbook Maker is its only user. When a second app needs it, it moves to its own repository and is published to a registry (npm or GitHub Packages), with semantic versioning and a changelog. Ask the user before doing so, and decide its licence then: GPL forces every app that uses it to be GPL, so libraries are often MIT or LGPL.
 - Do not copy reusable code between apps, and do not use Git submodules for it.
@@ -219,7 +219,8 @@ Some packages are meant to be reused by other apps, not only by Roadbook Maker, 
 The app has a clean, modern look, and shares its visual identity with Roadbook Navigator.
 
 - **Palette:** the Giste beer palette (bock, tripel, straw, sage, kriek, on foam or stout), ported from Roadbook Navigator's `:core` (`core/src/main/java/dev/giste/core/ui/theme/ui/BeerColorScheme.kt`). Its comments explain why each color was chosen.
-  - The colors are defined once, in the reusable package `@giste/theme` (see [§4.3](#43-reusable-packages)), in two parts: the palette as neutral tokens (plain color values, independent of any framework), and a Mantine adapter that builds the Mantine theme from them. Say where the colors come from in a comment there.
+  - The colors are defined once, in the reusable package `@giste/theme` (see [§4.3](#43-reusable-packages)), as neutral tokens (plain color values, independent of any framework). Say where the colors come from in a comment there.
+  - The Mantine adapter, which builds the Mantine theme from the tokens, lives in the editor for now. Move it to its own reusable package (for example `@giste/theme-mantine`) when another app needs it.
   - Roadbook Navigator keeps its own copy in Kotlin. When a color changes in one app, change it in the other too. (Generating both from one shared token file may come later.)
 - **Light and dark themes**, following the system setting by default. Every color works in both.
 - **Spacing:** Mantine's default spacing sizes (`xs` to `xl`). Its components are tuned for them.
