@@ -6,6 +6,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import './ui/map/maplibre-worker';
+
 import { App } from './app';
 
 const rootElement = document.getElementById('root');

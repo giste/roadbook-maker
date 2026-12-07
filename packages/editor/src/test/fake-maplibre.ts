@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+/**
+ * A fake of the parts of `maplibre-gl` that the editor uses.
+ *
+ * jsdom has no WebGL, so the real MapLibre cannot run in tests. `test-setup.ts` replaces
+ * `maplibre-gl` with this module in every test file. Tests check what our code asked
+ * MapLibre to do: the options a map was created with, its controls, and its removal.
+ */
+
+import type { ControlPosition, IControl, MapOptions } from 'maplibre-gl';
+
+/** Fake `MapLibreMap`. Every instance is recorded in {@link FakeMapLibreMap.instances}. */
+export class FakeMapLibreMap {
+  /** The maps created since the last {@link FakeMapLibreMap.reset}, oldest first. */
+  static instances: FakeMapLibreMap[] = [];
+
+  /** Forgets the recorded maps. Called after each test. */
+  static reset(): void {
+    FakeMapLibreMap.instances = [];
+  }
+
+  readonly controls: { control: IControl; position: ControlPosition | undefined }[] = [];
+  removed = false;
+
+  constructor(readonly options: MapOptions) {
+    FakeMapLibreMap.instances.push(this);
+  }
+
+  addControl(control: IControl, position?: ControlPosition): this {
+    this.controls.push({ control, position });
+    return this;
+  }
+
+  remove(): void {
+    this.removed = true;
+  }
+}
+
+/** Fake `NavigationControl`: a control that draws an empty element. */
+export class FakeNavigationControl implements IControl {
+  onAdd(): HTMLElement {
+    return document.createElement('div');
+  }
+
+  onRemove(): void {
+    // Nothing to clean up.
+  }
+}
+
+/** The module that replaces `maplibre-gl` in tests. */
+export const fakeMaplibreModule = {
+  MapLibreMap: FakeMapLibreMap,
+  NavigationControl: FakeNavigationControl,
+};

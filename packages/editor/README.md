@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component) and `src/ui/map/` (base maps). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map) and `src/ui/map/` (base maps and the map component). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -46,6 +46,14 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 
 **Attribution:** a vector style declares its attribution in its sources (OpenFreeMap: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), and MapLibre shows it automatically, so the list stores none. Raster base maps will carry an explicit attribution, because their tile URLs do not provide one.
 
+### Map component
+
+`MapView` (`src/ui/map/map-view.tsx`) renders an element that fills its parent, creates a MapLibre map in it with the base map's style and an initial area, and removes the map when it unmounts. It shows MapLibre's attribution and its navigation control (zoom and compass). The editor opens on mainland Spain and the Balearic Islands (`INITIAL_BOUNDS` in `src/app.tsx`).
+
+**MapLibre's worker:** MapLibre decodes vector tiles in a Web Worker, and by default looks for the worker file next to its own main file. Vite moves that file when it bundles MapLibre, so `src/ui/map/maplibre-worker.ts` (imported once in `src/main.tsx`) gives MapLibre the worker's real URL with `setWorkerUrl()`, using Vite's `?worker&url` import. Without it, only the raster relief appears and the console shows "Worker failed to load".
+
+MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `MapLibreMap` instance and add their own sources and layers.
+
 **Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.6) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
 
 ## Design decisions
@@ -56,6 +64,7 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 
 - Tests run in **jsdom**, a simulated browser, configured in `vite.config.ts`. `src/test-setup.ts` adds the jest-dom matchers (`toBeInTheDocument()`, …) and cleans the page after each test.
 - Components are tested with **Testing Library**, finding elements the way a user does: by role, label or visible text (AGENTS.md §10.2).
+- **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, removal) through `FakeMapLibreMap.instances`. Check the real map by eye with `pnpm dev`.
 - ESLint enforces the Rules of Hooks for every file in this package.
 
 ```sh

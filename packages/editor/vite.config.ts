@@ -8,6 +8,8 @@ import { defineConfig } from 'vitest/config';
 // Vite configuration: https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Bundle Web Workers as ES modules, like MapLibre's worker (see src/ui/map/maplibre-worker.ts).
+  worker: { format: 'es' },
   test: {
     // Run tests in jsdom, a simulated browser, so components can render.
     environment: 'jsdom',
