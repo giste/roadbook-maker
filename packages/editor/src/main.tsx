@@ -3,6 +3,9 @@
 
 // Entry point: starts React inside the #root element of index.html.
 
+// Mantine's base styles, before any component styles.
+import '@mantine/core/styles.css';
+
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -11,6 +14,7 @@ import './ui/map/maplibre-worker';
 import { App } from './app';
 import { createAppLogger } from './infrastructure/logging/app-logger';
 import { LoggerProvider } from './ui/logger-context';
+import { ThemeProvider } from './ui/theme/theme-provider';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -22,7 +26,9 @@ createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
     <LoggerProvider logger={createAppLogger()}>
-      <App />
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
     </LoggerProvider>
   </StrictMode>,
 );

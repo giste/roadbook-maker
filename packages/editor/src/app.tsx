@@ -3,6 +3,7 @@
 
 import './app.css';
 
+import { AppShell, Group, Title } from '@mantine/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
@@ -18,18 +19,31 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
 ];
 
 /**
+ * The height of the title bar: pixels at the browser's default font size. Mantine
+ * converts it to rem (56 is 3.5rem), so the bar grows with the user's font size.
+ */
+const HEADER_HEIGHT = 56;
+
+/**
  * The root component of the editor: a title bar and the map, which fills the rest of
  * the window.
  */
 export function App() {
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>Roadbook Maker</h1>
-      </header>
-      <main className="app-main">
+    // AppShell lays out the page: a fixed header, and a main area below it.
+    <AppShell header={{ height: HEADER_HEIGHT }}>
+      <AppShell.Header>
+        <Group h="100%" px="md">
+          <Title order={1} size="h3">
+            Roadbook Maker
+          </Title>
+        </Group>
+      </AppShell.Header>
+      {/* The main area is the whole window height, and AppShell pads it below the
+          header, so the map fills exactly the space left. */}
+      <AppShell.Main h="100dvh">
         <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={INITIAL_BOUNDS} />
-      </main>
-    </div>
+      </AppShell.Main>
+    </AppShell>
   );
 }

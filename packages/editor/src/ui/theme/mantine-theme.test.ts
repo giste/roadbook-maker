@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { BOCK_SHADES, DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
+import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
+import { describe, expect, it } from 'vitest';
+
+import { beerCssVariablesResolver, beerTheme } from './mantine-theme';
+
+/** The full Mantine theme: Mantine's defaults with our overrides. */
+const theme = mergeMantineTheme(DEFAULT_THEME, beerTheme);
+
+describe('beerTheme', () => {
+  it('has the beer shades as Mantine colors', () => {
+    expect(theme.colors.bock).toEqual(BOCK_SHADES);
+  });
+
+  it('uses bock as the primary color in light and tripel in dark', () => {
+    expect(theme.primaryColor).toBe('primary');
+    expect(theme.colors.primary).toMatchObject({ light: 'bock', dark: 'tripel' });
+  });
+});
+
+describe.each([
+  { name: 'light', scheme: LIGHT_COLOR_SCHEME },
+  { name: 'dark', scheme: DARK_COLOR_SCHEME },
+] as const)('beerCssVariablesResolver in the $name scheme', ({ name, scheme }) => {
+  const variables = beerCssVariablesResolver(theme)[name];
+
+  // A CSS variable name is any string that starts with `--`.
+  it.each<[`--${string}`, string]>([
+    ['--mantine-color-body', scheme.surface],
+    ['--mantine-color-text', scheme.onSurface],
+    ['--mantine-color-error', scheme.error],
+    ['--mantine-color-primary-filled', scheme.primary],
+    ['--mantine-primary-color-contrast', scheme.onPrimary],
+  ])('sets %s to the palette color %s', (variable, color) => {
+    expect(variables[variable]).toBe(color);
+  });
+});

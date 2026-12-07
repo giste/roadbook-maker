@@ -1,32 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Giste */
 
-/* Layout only: the window is a title bar plus the map, which takes the remaining space.
-   Colors, fonts and spacing will come from the Mantine theme (AGENTS.md §7.1). */
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
-
-.app {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.app-header h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.app-main {
-  /* Fill the rest of the window. min-height: 0 lets it shrink below its content. */
-  flex: 1;
-  min-height: 0;
-}
+/* Mantine's AppShell lays out the page (see app.tsx). The map fills its container. */
 
 .map-view {
   width: 100%;

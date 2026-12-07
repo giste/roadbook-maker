@@ -41,7 +41,7 @@ export default defineConfig(
 
   // Reusable packages never depend on an app package (AGENTS.md §4.6).
   {
-    files: ['packages/logger/**/*.ts'],
+    files: ['packages/logger/**/*.ts', 'packages/theme/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
