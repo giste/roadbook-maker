@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-Only `src/main.tsx` (entry point) and `src/app.tsx` (root component) exist so far. The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component) and `src/ui/map/` (base maps). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                                 |
 | --------------------- | ------------------------------------------------------------------------ |
@@ -28,6 +28,25 @@ pnpm dev                                         # development server at http://
 pnpm build                                       # production build in packages/editor/dist/
 pnpm --filter @roadbook-maker/editor preview     # serve the production build locally
 ```
+
+## Map
+
+### Base maps
+
+The base maps the user can choose are a configuration list in `src/ui/map/base-maps.ts` (`BASE_MAPS`). Adding a base map means adding an entry there.
+
+| Field      | Description                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | Stable identifier, stored in the settings. `getBaseMap(id)` falls back to `DEFAULT_BASE_MAP` when the id is unknown, so an outdated setting never breaks the app. |
+| `name`     | Shown in the layer selector. It is a product name, so it is not translated.                                                                                       |
+| `type`     | `'vector'` for now. Raster base maps (satellite imagery) will add a `'raster'` variant.                                                                           |
+| `styleUrl` | URL of the MapLibre style.                                                                                                                                        |
+
+Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need no API key.
+
+**Attribution:** a vector style declares its attribution in its sources (OpenFreeMap: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), and MapLibre shows it automatically, so the list stores none. Raster base maps will carry an explicit attribution, because their tile URLs do not provide one.
+
+**Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.6) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
 
 ## Design decisions
 
