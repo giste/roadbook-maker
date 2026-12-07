@@ -1,0 +1,24 @@
+# Roadbook Maker
+
+A web app to create and edit rally **roadbooks**, entirely in the browser:
+
+- Draw a route that follows roads, with manual segments for tracks.
+- Add waypoints, notes and other items along the route.
+- Draw the tulips.
+- Save and open roadbooks as JSON files that [Roadbook Navigator](https://github.com/giste/roadbook-navigator), an Android rally navigation app, can import.
+
+No account, no backend: your roadbooks are files on your computer. Services that need an API key (such as routing) use your own key, stored only in your browser.
+
+## Status
+
+Early development. Nothing is usable yet.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first: it describes the architecture, the conventions and the workflow, for people and AI coding agents alike.
+
+## License
+
+Copyright (C) 2026 Giste
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
