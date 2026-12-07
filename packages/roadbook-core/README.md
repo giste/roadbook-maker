@@ -1,0 +1,37 @@
+# @roadbook-maker/core
+
+The roadbook domain model, the JSON format and the calculations, in pure TypeScript.
+
+## Responsibility
+
+- **Domain** (future): `Roadbook`, `Route`, `ControlPoint`, `Item`, `Tulip`, and the calculations on them (distances, totals, partials).
+- **Format** (future): serializing and parsing the roadbook JSON, validation and migrations between format versions.
+- **Shared building blocks:** `Result`, for expected failures.
+
+## Rules
+
+- **No browser, UI, map or storage code** (AGENTS.md §4). This is enforced, not only reviewed:
+  - `tsconfig.json` has no `DOM` types and no automatic `@types`, so `window`, `document`, `fetch` or `console` do not compile.
+  - ESLint forbids importing React, Mantine, MapLibre, Konva, Zustand, idb, Dexie and `@roadbook-maker/editor`.
+- Other packages import only from `src/index.ts`, never from internal files.
+- Aim for full test coverage.
+
+## Public API
+
+| Export                            | Description                                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `Result<T, E>`, `Ok<T>`, `Err<E>` | The outcome of an operation that can fail in an expected way: `{ ok: true, value }` or `{ ok: false, error }`. Check `ok` to narrow it. |
+| `ok(value)`, `err(error)`         | Create a successful or failed `Result`.                                                                                                 |
+
+## Design decisions
+
+- **`Result` is our own type**, not a library: a few lines of plain objects, easy to read, and safe to store in state or compare in tests. A library such as neverthrow may be worth it later if long chains of fallible steps appear.
+
+## Testing
+
+Tests run in Node (no simulated browser), next to the code as `*.test.ts`.
+
+```sh
+pnpm --filter @roadbook-maker/core test          # run once
+pnpm --filter @roadbook-maker/core exec vitest   # watch mode
+```
