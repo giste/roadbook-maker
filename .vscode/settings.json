@@ -1,0 +1,5 @@
+{
+  // Format every file with Prettier when it is saved.
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true
+}

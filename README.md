@@ -13,6 +13,24 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 Early development. Nothing is usable yet.
 
+## Development
+
+Requirements: Node.js 24 or newer and pnpm (the exact version is pinned in `package.json`).
+
+```sh
+pnpm install   # install dependencies
+pnpm dev       # start the editor at http://localhost:5173
+pnpm test      # run the tests
+pnpm check     # run every check: types, lint, formatting, tests and build
+```
+
+The code is a pnpm monorepo:
+
+| Package                                            | Contents                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------- |
+| [`packages/roadbook-core`](packages/roadbook-core) | Domain model, JSON format and calculations, in pure TypeScript |
+| [`packages/editor`](packages/editor)               | The web app (React + Vite)                                     |
+
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) first: it describes the architecture, the conventions and the workflow, for people and AI coding agents alike.

@@ -1,2 +1,16 @@
 # Personal agent instructions
 CLAUDE.local.md
+
+# Dependencies installed by pnpm
+node_modules/
+
+# Build output and test coverage
+dist/
+coverage/
+
+# Local environment files (may contain secrets)
+.env
+.env.*
+
+# Logs
+*.log

@@ -1,0 +1,10 @@
+{
+  // No "DOM" in "lib" (inherited from the base: ES2023 only), so browser APIs
+  // such as window, document or fetch do not exist here (AGENTS.md §4).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // No automatic @types packages either (e.g. Node's), for the same reason.
+    "types": []
+  },
+  "include": ["src"]
+}

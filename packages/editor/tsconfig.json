@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Unlike roadbook-core, the editor runs in the browser: add the DOM types.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    // Compile JSX (<h1>…</h1> in .tsx files) with React's automatic runtime.
+    "jsx": "react-jsx",
+    // Types for Vite features such as import.meta.env.
+    "types": ["vite/client"]
+  },
+  "include": ["src", "vite.config.ts"]
+}

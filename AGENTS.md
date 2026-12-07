@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents (and humans) working on this repository. Read this file completely before making any change. In this file, *the user* means the person directing the agent. If an instruction here conflicts with a request, stop and ask the user.
+Guidance for AI coding agents (and humans) working on this repository. Read this file completely before making any change. In this file, _the user_ means the person directing the agent. If an instruction here conflicts with a request, stop and ask the user.
 
 ---
 
@@ -32,21 +32,21 @@ The project is free software under the **GNU General Public License v3.0 or late
 
 Use these terms consistently in code, the JSON format, the UI and the documentation. Do not invent synonyms. Where possible, they are the terms that Roadbook Navigator uses (in its `roadbook` module), so that the editor, the format and the Android app speak the same language. This is a first version: refine it when the JSON format is defined from the Android model.
 
-| Term | Meaning |
-|---|---|
-| **Roadbook** | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.5](#45-domain-modelling)). |
-| **Route** | The path to follow: the control points, the segments between them and the resulting geometry. |
-| **Control point** | A point that shapes the route. It is not shown in the roadbook. |
-| **Segment** | The part of the route between two consecutive control points. Its mode is `routed` (by the routing provider) or `manual` (a straight line or drawn by hand). |
-| **Geometry** | The list of `[lon, lat, ele?]` coordinates that the route follows. |
-| **Item** | Something placed along the route that does not change it, with a type (`waypoint`, `note`, `danger`, `fuel`, …). |
-| **Waypoint** | An item that is a numbered entry of the roadbook, with its tulip and notes. Same meaning as in Roadbook Navigator. |
-| **Tulip** | The diagram of a waypoint: the junction, the road in and out, the other roads and tracks, icons and texts. |
-| **Notes** | The column next to the tulip, with icons and texts. |
-| **Total** | The distance along the route from the start to an item: what the odometer's total shows when the item is reached. Same meaning as in Roadbook Navigator. |
-| **Route length** | The distance along the whole route, from the start to the end. Not called *total*, to avoid confusing the two. |
-| **Partial** | The distance from the last waypoint that resets it (or from the start). |
-| **CAP (heading)** | The compass bearing of the road out of a waypoint. |
+| Term              | Meaning                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Roadbook**      | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.5](#45-domain-modelling)).                                          |
+| **Route**         | The path to follow: the control points, the segments between them and the resulting geometry.                                                                |
+| **Control point** | A point that shapes the route. It is not shown in the roadbook.                                                                                              |
+| **Segment**       | The part of the route between two consecutive control points. Its mode is `routed` (by the routing provider) or `manual` (a straight line or drawn by hand). |
+| **Geometry**      | The list of `[lon, lat, ele?]` coordinates that the route follows.                                                                                           |
+| **Item**          | Something placed along the route that does not change it, with a type (`waypoint`, `note`, `danger`, `fuel`, …).                                             |
+| **Waypoint**      | An item that is a numbered entry of the roadbook, with its tulip and notes. Same meaning as in Roadbook Navigator.                                           |
+| **Tulip**         | The diagram of a waypoint: the junction, the road in and out, the other roads and tracks, icons and texts.                                                   |
+| **Notes**         | The column next to the tulip, with icons and texts.                                                                                                          |
+| **Total**         | The distance along the route from the start to an item: what the odometer's total shows when the item is reached. Same meaning as in Roadbook Navigator.     |
+| **Route length**  | The distance along the whole route, from the start to the end. Not called _total_, to avoid confusing the two.                                               |
+| **Partial**       | The distance from the last waypoint that resets it (or from the start).                                                                                      |
+| **CAP (heading)** | The compass bearing of the road out of a waypoint.                                                                                                           |
 
 ---
 
@@ -68,22 +68,22 @@ Use these terms consistently in code, the JSON format, the UI and the documentat
 
 ## 3. Tech stack
 
-| Concern | Technology |
-|---|---|
-| Language | TypeScript (strict) |
-| Frontend | React + Vite |
-| State | Zustand, with undo/redo history |
-| Map | MapLibre GL JS |
-| Geographic calculations | Turf.js |
-| Tulip editor | Konva (react-konva) |
-| Format validation | JSON Schema + Ajv |
-| Local persistence | IndexedDB (idb or Dexie) for autosave. File System Access API to open and save files, with classic download/upload as a fallback (Firefox, Safari) |
-| Tests | Vitest (plus React Testing Library for components) |
-| UI components | Mantine, themed with our own palette (see [§7.1](#71-look-and-feel)) |
-| Lint and format | ESLint, Prettier |
-| Package manager | pnpm (monorepo with workspaces) |
-| Runtime for tooling | Node.js LTS, version pinned in the repository |
-| Deployment | Static web (Cloudflare Pages or GitHub Pages) |
+| Concern                 | Technology                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language                | TypeScript (strict)                                                                                                                                |
+| Frontend                | React + Vite                                                                                                                                       |
+| State                   | Zustand, with undo/redo history                                                                                                                    |
+| Map                     | MapLibre GL JS                                                                                                                                     |
+| Geographic calculations | Turf.js                                                                                                                                            |
+| Tulip editor            | Konva (react-konva)                                                                                                                                |
+| Format validation       | JSON Schema + Ajv                                                                                                                                  |
+| Local persistence       | IndexedDB (idb or Dexie) for autosave. File System Access API to open and save files, with classic download/upload as a fallback (Firefox, Safari) |
+| Tests                   | Vitest (plus React Testing Library for components)                                                                                                 |
+| UI components           | Mantine, themed with our own palette (see [§7.1](#71-look-and-feel))                                                                               |
+| Lint and format         | ESLint, Prettier                                                                                                                                   |
+| Package manager         | pnpm (monorepo with workspaces)                                                                                                                    |
+| Runtime for tooling     | Node.js LTS, version pinned in the repository                                                                                                      |
+| Deployment              | Static web (Cloudflare Pages or GitHub Pages)                                                                                                      |
 
 Every package in this table is still subject to rule 1: ask before you install it. Before you add the first library for a concern, confirm the choice (for example idb or Dexie).
 
@@ -171,7 +171,7 @@ Rules:
 - **`Roadbook` is the aggregate root.** It owns the route, its control points and segments, and the items. Every change goes through functions on the roadbook (for example `addControlPoint(roadbook, …)`), which return a new roadbook and keep the derived data (geometry, distances, totals) consistent.
 - **Immutable data.** Domain types are `readonly`, and changes create new objects instead of mutating them. This also makes undo/redo simple: each history entry is just a previous roadbook.
 - **Invariants are checked on creation.** Functions that build domain objects from untrusted data (a file, a routing response) return a `Result` (see [§6](#6-error-handling)). Inside the domain, objects are always valid.
-- **Typed IDs and values.** IDs are *branded types* (a TypeScript technique that makes, for example, `ItemId` and `ControlPointId` incompatible although both are strings), so they cannot be mixed up. Units are documented in TSDoc: metres for distances, degrees for angles and bearings.
+- **Typed IDs and values.** IDs are _branded types_ (a TypeScript technique that makes, for example, `ItemId` and `ControlPointId` incompatible although both are strings), so they cannot be mixed up. Units are documented in TSDoc: metres for distances, degrees for angles and bearings.
 - **Derived data is computed, never edited.** Distances, totals and partials are computed by `roadbook-core` functions from the route and the items.
 - Use the terms of the [glossary](#13-glossary-ubiquitous-language).
 
@@ -265,7 +265,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 ## 9. Documentation
 
 - **Exported API:** TSDoc on every exported function, type, interface, class and property. Explain behaviour, units, parameters, the return value and the error cases.
-- **Internal code:** comments that explain *why*, not *what*. Document non-trivial algorithms in detail (geometry, totals, segment routing).
+- **Internal code:** comments that explain _why_, not _what_. Document non-trivial algorithms in detail (geometry, totals, segment routing).
 - Each package has a `README.md` (see [§4](#4-packages-and-dependency-rules)). Update it in the same change whenever its API or design decisions change.
 - No commented-out code. A `TODO` must say what is missing and why.
 - **Licence header:** every source file (`.ts`, `.tsx`, `.css`, config scripts) starts with:
@@ -285,12 +285,12 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 
 ### 10.1 Test types
 
-| Type | Where | What |
-|---|---|---|
-| Unit | next to the code, `*.test.ts` | `roadbook-core` domain and format (parsing, validation, migrations, totals, geometry), use cases with fake ports, stores and their actions (including undo/redo), adapters with a fake `fetch` |
-| Fixture | `roadbook-format/fixtures` | Valid, invalid and edge-case roadbook files, used by core and editor tests (and by the Android app) |
-| Component | next to the component, `*.test.tsx` | Components in every state, user interactions and callbacks, using React Testing Library |
-| End-to-end | (future) | Main user flows in a real browser, for example with Playwright, after approval |
+| Type       | Where                               | What                                                                                                                                                                                           |
+| ---------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | next to the code, `*.test.ts`       | `roadbook-core` domain and format (parsing, validation, migrations, totals, geometry), use cases with fake ports, stores and their actions (including undo/redo), adapters with a fake `fetch` |
+| Fixture    | `roadbook-format/fixtures`          | Valid, invalid and edge-case roadbook files, used by core and editor tests (and by the Android app)                                                                                            |
+| Component  | next to the component, `*.test.tsx` | Components in every state, user interactions and callbacks, using React Testing Library                                                                                                        |
+| End-to-end | (future)                            | Main user flows in a real browser, for example with Playwright, after approval                                                                                                                 |
 
 ### 10.2 Conventions
 
@@ -313,17 +313,17 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 - Coordinates are always `[lon, lat]` (GeoJSON/MapLibre order). Distances are metres in the model and are formatted only in the UI.
 - Log only through a small logger in `editor`, never with bare `console.log` in committed code. Never log API keys or the user's files.
 
-| Element | Convention | Example |
-|---|---|---|
-| Files | kebab-case | `compute-item-total.ts`, `route-layer.tsx` |
-| Types, interfaces, components | PascalCase | `Roadbook`, `RoutingService`, `MapView` |
-| Functions, variables | camelCase | `computeItemTotal`, `controlPoints` |
-| Constants | `UPPER_SNAKE_CASE` | `DEFAULT_MAP_STYLE` |
-| Ports and adapters | port name plus a descriptive prefix for the adapter, never `Impl` | `RoutingService`, `OpenRouteServiceAdapter` |
-| Use cases | verb plus noun function | `recomputeRoute`, `importRoadbook` |
-| Zustand hooks | `useXxxStore` | `useRoadbookStore` |
-| Test doubles | `FakeXxx` | `FakeRoutingService` |
-| i18n keys | dotted, by screen or feature | `settings.apiKey.invalid` |
+| Element                       | Convention                                                        | Example                                     |
+| ----------------------------- | ----------------------------------------------------------------- | ------------------------------------------- |
+| Files                         | kebab-case                                                        | `compute-item-total.ts`, `route-layer.tsx`  |
+| Types, interfaces, components | PascalCase                                                        | `Roadbook`, `RoutingService`, `MapView`     |
+| Functions, variables          | camelCase                                                         | `computeItemTotal`, `controlPoints`         |
+| Constants                     | `UPPER_SNAKE_CASE`                                                | `DEFAULT_MAP_STYLE`                         |
+| Ports and adapters            | port name plus a descriptive prefix for the adapter, never `Impl` | `RoutingService`, `OpenRouteServiceAdapter` |
+| Use cases                     | verb plus noun function                                           | `recomputeRoute`, `importRoadbook`          |
+| Zustand hooks                 | `useXxxStore`                                                     | `useRoadbookStore`                          |
+| Test doubles                  | `FakeXxx`                                                         | `FakeRoutingService`                        |
+| i18n keys                     | dotted, by screen or feature                                      | `settings.apiKey.invalid`                   |
 
 ---
 
@@ -347,7 +347,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
   - **Types:** `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `style`.
   - **Scope:** the package (`format`, `core`, `editor`). Omit it for changes that span the whole repository.
   - **Summary:** imperative mood, lowercase, no trailing period, at most 72 characters in the subject line.
-  - **Body** (optional, wrapped at 72 characters): *what* and *why*, not *how*.
+  - **Body** (optional, wrapped at 72 characters): _what_ and _why_, not _how_.
   - **Footer:** `BREAKING CHANGE: <description>` for incompatible changes to the JSON format or a package's public API, plus references such as `Refs: #12`.
 - **Atomic commits:** one logical change per commit, with code and its tests in the same commit. Moves and renames go in their own commit.
 - **Every commit builds and passes the checks** in [§13](#13-agent-workflow).
@@ -385,6 +385,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
    - `pnpm build`
 
    There is no CI yet: these checks run locally. A GitHub Actions workflow that runs `pnpm check` may be added later.
+
 5. **Definition of done:**
    - [ ] Package boundaries respected: `roadbook-core` is free of browser and UI code, and there are no deep imports.
    - [ ] Strict TypeScript, with no unexplained `any`, `!` or `@ts-ignore`.

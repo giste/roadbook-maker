@@ -1,0 +1,4 @@
+{
+  // Extensions that VS Code suggests when this project is opened.
+  "recommendations": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "vitest.explorer"]
+}

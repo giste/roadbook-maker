@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+/**
+ * Public API of `@roadbook-maker/core`: the roadbook domain model, the JSON format
+ * and the calculations, in pure TypeScript with no browser or UI dependencies.
+ *
+ * Other packages import only from here, never from internal files.
+ *
+ * @packageDocumentation
+ */
+
+export { err, ok, type Err, type Ok, type Result } from './result';
