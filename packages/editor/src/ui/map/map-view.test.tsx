@@ -3,6 +3,7 @@
 
 import { act, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
+import { KRIEK_SHADES } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -314,5 +315,68 @@ describe('MapView', () => {
 
     expect(onMarkerDragEnd).not.toHaveBeenCalled();
     expect(logger.entries[0]?.message).toBe('Map position outside valid coordinates');
+  });
+
+  it('draws the selected marker in red and the others in the default color', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        selectedMarkerId="toledo"
+      />,
+    );
+    loadMap();
+
+    expect(FakeMarker.placed().map((marker) => marker.options.color)).toEqual([
+      undefined,
+      KRIEK_SHADES[6],
+    ]);
+  });
+
+  it('draws the markers again when the selection changes', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        selectedMarkerId="madrid"
+      />,
+    );
+
+    expect(FakeMarker.placed().map((marker) => marker.options.color)).toEqual([KRIEK_SHADES[6]]);
+  });
+
+  it('calls onMarkerClick with the id of a clicked marker', () => {
+    const onMarkerClick = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerClick={onMarkerClick}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[0]?.click();
+
+    expect(onMarkerClick).toHaveBeenCalledWith('madrid');
+  });
+
+  it('ignores a marker click when there is no onMarkerClick', () => {
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    expect(() => {
+      FakeMarker.placed()[0]?.click();
+    }).not.toThrow();
   });
 });

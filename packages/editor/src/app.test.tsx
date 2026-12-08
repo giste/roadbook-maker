@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, screen } from '@testing-library/react';
+import { KRIEK_SHADES } from '@giste/theme';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './app';
@@ -17,6 +18,34 @@ function lngLat(lng: number, lat: number) {
 /** A MapLibre click on the map itself (its canvas), at `lng`, `lat`. */
 function clickEvent(lng: number, lat: number) {
   return { lngLat: lngLat(lng, lat), originalEvent: { target: document.createElement('canvas') } };
+}
+
+/**
+ * Renders the App, loads its map and clicks it at each `[lng, lat]`, adding a control
+ * point at each one.
+ */
+function renderWithPoints(...positions: [number, number][]) {
+  const result = renderWithProviders(<App />);
+  const map = FakeMapLibreMap.instances[0];
+  act(() => {
+    map?.fire('load', {});
+  });
+  for (const [lng, lat] of positions) {
+    act(() => {
+      map?.fire('click', clickEvent(lng, lat));
+    });
+  }
+  return { ...result, map };
+}
+
+/** The color of each placed marker; `undefined` is MapLibre's default. */
+const markerColors = () => FakeMarker.placed().map((marker) => marker.options.color);
+
+/** Clicks the placed marker at `index`. It updates React state, so it goes inside act(). */
+function clickMarker(index: number) {
+  act(() => {
+    FakeMarker.placed()[index]?.click();
+  });
 }
 
 describe('App', () => {
@@ -69,6 +98,63 @@ describe('App', () => {
     });
 
     expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-4.0, 39.9]]);
+  });
+
+  it('selects the point of a clicked marker', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+
+    clickMarker(1);
+
+    expect(markerColors()).toEqual([undefined, KRIEK_SHADES[6]]);
+  });
+
+  it('selects another point when its marker is clicked', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+
+    clickMarker(0);
+
+    expect(markerColors()).toEqual([KRIEK_SHADES[6], undefined]);
+  });
+
+  it('clears the selection when the selected marker is clicked again', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    clickMarker(0);
+
+    expect(markerColors()).toEqual([undefined]);
+  });
+
+  it('clears the selection when Escape is pressed', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    fireEvent.keyDown(document.documentElement, { key: 'Escape' });
+
+    expect(markerColors()).toEqual([undefined]);
+  });
+
+  it('adds a point and clears the selection when the map is clicked', () => {
+    const { map } = renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    act(() => {
+      map?.fire('click', clickEvent(-3.6, 40.5));
+    });
+
+    expect(markerColors()).toEqual([undefined, undefined]);
+  });
+
+  it('keeps the selection when a marker is dragged', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    act(() => {
+      FakeMarker.placed()[0]?.drop(lngLat(-4.0, 39.9));
+    });
+
+    expect(markerColors()).toEqual([KRIEK_SHADES[6]]);
   });
 
   it('has a settings button in the title bar', () => {

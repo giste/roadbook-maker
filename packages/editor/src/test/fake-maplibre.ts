@@ -90,6 +90,11 @@ export class FakeMarker {
     for (const listener of this.listeners['dragend'] ?? []) listener();
   }
 
+  /** Test helper: fires `click`, as when the user clicks the marker without dragging it. */
+  click(): void {
+    for (const listener of this.listeners['click'] ?? []) listener();
+  }
+
   setLngLat(lngLat: LngLatLike): this {
     this.lngLat = lngLat;
     return this;

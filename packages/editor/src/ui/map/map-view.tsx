@@ -10,6 +10,7 @@ import {
   Marker,
   NavigationControl,
 } from 'maplibre-gl';
+import { KRIEK_SHADES } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -31,6 +32,8 @@ export interface MapViewProps {
   readonly initialBounds: LngLatBoundsLike;
   /** The markers drawn on the map, if any. */
   readonly markers?: readonly MapMarker[];
+  /** The id of the marker drawn as selected, if any. */
+  readonly selectedMarkerId?: string;
   /** Called with the position the user clicked on the map, if given. */
   readonly onMapClick?: (position: GeoPoint) => void;
   /**
@@ -38,10 +41,15 @@ export interface MapViewProps {
    * Markers can be dragged only when it is given.
    */
   readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
+  /** Called with a marker's id when the user clicks it (not when they drag it). */
+  readonly onMarkerClick?: (id: string) => void;
 }
 
 /** The class MapLibre gives every marker element. */
 const MARKER_CLASS = 'maplibregl-marker';
+
+/** The color of the selected marker: the beer theme's red (kriek), at the primary shade. */
+const SELECTED_MARKER_COLOR = KRIEK_SHADES[6];
 
 /**
  * An interactive MapLibre map that fills its parent element.
@@ -54,8 +62,9 @@ const MARKER_CLASS = 'maplibregl-marker';
  * in the app's language. Changing the language creates the map again.
  *
  * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
- * not. `markers` are drawn once the map has loaded. Dropping a dragged marker calls
- * `onMarkerDragEnd`; the parent then gives the marker its new position.
+ * not. `markers` are drawn once the map has loaded, the selected one in red. Clicking a
+ * marker calls `onMarkerClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
+ * parent then gives the marker its new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
@@ -64,8 +73,10 @@ export function MapView({
   baseMap,
   initialBounds,
   markers,
+  selectedMarkerId,
   onMapClick,
   onMarkerDragEnd,
+  onMarkerClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -110,6 +121,9 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onMarkerDragEnd?.(id, position);
   });
+  const handleMarkerClick = useEffectEvent((id: string) => {
+    onMarkerClick?.(id);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -152,18 +166,24 @@ export function MapView({
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
     const placed = markers.map(({ id, position }) => {
-      const marker = new Marker({ draggable })
+      // Without a color, MapLibre draws its default light blue pin.
+      const color = id === selectedMarkerId ? SELECTED_MARKER_COLOR : undefined;
+      const marker = new Marker({ draggable, color })
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);
       marker.on('dragend', () => {
         handleDragEnd(id, marker.getLngLat());
+      });
+      // MapLibre does not fire it after a drag.
+      marker.on('click', () => {
+        handleMarkerClick(id);
       });
       return marker;
     });
     return () => {
       for (const marker of placed) marker.remove();
     };
-  }, [loadedMap, markers, draggable]);
+  }, [loadedMap, markers, draggable, selectedMarkerId]);
 
   return <div ref={containerRef} className="map-view" data-testid="map-view" />;
 }
