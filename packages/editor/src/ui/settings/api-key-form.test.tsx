@@ -13,8 +13,8 @@ const keyInput = () => screen.getByLabelText<HTMLInputElement>('OpenRouteService
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 /** A storage that the browser blocks, holding `key`. */
-function blockedStorage(key: string | null = null): FakeApiKeyStorage {
-  const storage = new FakeApiKeyStorage(key);
+function blockedStorage(key?: string): FakeApiKeyStorage {
+  const storage = new FakeApiKeyStorage(key === undefined ? {} : { openRouteService: key });
   storage.blocked = true;
   return storage;
 }
@@ -29,7 +29,9 @@ describe('ApiKeyForm', () => {
   });
 
   it('starts with the saved key, and Remove', () => {
-    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: new FakeApiKeyStorage('saved-key') });
+    renderWithProviders(<ApiKeyForm />, {
+      apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'saved-key' }),
+    });
 
     expect(keyInput().value).toBe('saved-key');
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
@@ -57,7 +59,7 @@ describe('ApiKeyForm', () => {
     fireEvent.change(keyInput(), { target: { value: '  new-key  ' } });
     fireEvent.click(saveButton());
 
-    expect(apiKeyStorage.key).toBe('new-key');
+    expect(apiKeyStorage.keys.get('openRouteService')).toBe('new-key');
     expect(apiKeyStorage.remember).toBe(true);
     expect(screen.getByRole('status')).toHaveTextContent('Key saved.');
   });
@@ -85,12 +87,12 @@ describe('ApiKeyForm', () => {
 
   it('removes the key, empties the input and says so', () => {
     const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />, {
-      apiKeyStorage: new FakeApiKeyStorage('saved-key'),
+      apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'saved-key' }),
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
-    expect(apiKeyStorage.key).toBeNull();
+    expect(apiKeyStorage.keys.get('openRouteService')).toBeUndefined();
     expect(keyInput().value).toBe('');
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Key removed.');

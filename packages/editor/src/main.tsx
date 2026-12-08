@@ -31,12 +31,8 @@ const locale = chooseLocale(navigator.languages);
 // Tells the browser and screen readers the page's language (index.html says "en").
 document.documentElement.lang = locale;
 
-// The OpenRouteService key is kept in the browser storage.
-const apiKeyStorage = {
-  load: () => loadKey('openRouteService'),
-  save: (key: string, remember: boolean) => saveKey('openRouteService', key, remember),
-  clear: () => clearKey('openRouteService'),
-};
+// API keys are kept in the browser storage.
+const apiKeyStorage = { load: loadKey, save: saveKey, clear: clearKey };
 
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.

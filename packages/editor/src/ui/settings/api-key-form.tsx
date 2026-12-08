@@ -31,7 +31,7 @@ function StatusAlert({ status, message }: { status: Status; message: string }) {
  */
 export function ApiKeyForm() {
   const t = useTranslations('settings.apiKey');
-  const apiKey = useApiKey();
+  const apiKey = useApiKey('openRouteService');
   // What the user is typing, which is only saved when they press Save.
   const [value, setValue] = useState(apiKey.key ?? '');
   const [remember, setRemember] = useState(true);

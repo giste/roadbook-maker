@@ -15,17 +15,17 @@ function blockedStorage(): FakeApiKeyStorage {
   return storage;
 }
 
-/** Renders `useApiKey` inside an `ApiKeyProvider` with the given storage. */
+/** Renders `useApiKey` for OpenRouteService inside an `ApiKeyProvider` with the given storage. */
 function renderUseApiKey(storage: ApiKeyStorage) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiKeyProvider storage={storage}>{children}</ApiKeyProvider>
   );
-  return renderHook(() => useApiKey(), { wrapper });
+  return renderHook(() => useApiKey('openRouteService'), { wrapper });
 }
 
 describe('useApiKey', () => {
   it('starts with the saved key', () => {
-    const { result } = renderUseApiKey(new FakeApiKeyStorage('saved-key'));
+    const { result } = renderUseApiKey(new FakeApiKeyStorage({ openRouteService: 'saved-key' }));
 
     expect(result.current.key).toBe('saved-key');
   });
@@ -47,7 +47,7 @@ describe('useApiKey', () => {
 
     expect(saveResult).toEqual({ ok: true, value: undefined });
     expect(result.current.key).toBe('new-key');
-    expect(storage.key).toBe('new-key');
+    expect(storage.keys.get('openRouteService')).toBe('new-key');
     expect(storage.remember).toBe(true);
   });
 
@@ -64,7 +64,7 @@ describe('useApiKey', () => {
   });
 
   it('clear forgets the key and removes it from storage', () => {
-    const storage = new FakeApiKeyStorage('saved-key');
+    const storage = new FakeApiKeyStorage({ openRouteService: 'saved-key' });
     const { result } = renderUseApiKey(storage);
 
     let clearResult;
@@ -74,7 +74,7 @@ describe('useApiKey', () => {
 
     expect(clearResult).toEqual({ ok: true, value: undefined });
     expect(result.current.key).toBeNull();
-    expect(storage.key).toBeNull();
+    expect(storage.keys.get('openRouteService')).toBeUndefined();
   });
 
   it('clear forgets the key and returns the error when storage fails', () => {
@@ -92,8 +92,17 @@ describe('useApiKey', () => {
     expect(result.current.key).toBeNull();
   });
 
+  it('keeps the same value while the key does not change', () => {
+    const { result, rerender } = renderUseApiKey(new FakeApiKeyStorage());
+    const first = result.current;
+
+    rerender();
+
+    expect(result.current).toBe(first);
+  });
+
   it('throws when there is no ApiKeyProvider', () => {
-    expect(() => renderHook(() => useApiKey())).toThrow(
+    expect(() => renderHook(() => useApiKey('openRouteService'))).toThrow(
       'useApiKey() must be used inside an ApiKeyProvider',
     );
   });
