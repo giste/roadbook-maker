@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { act, fireEvent, screen } from '@testing-library/react';
-import { ok } from '@roadbook-maker/core';
+import { geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -11,6 +11,13 @@ import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
 import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
 
 /** A fake MapLibre `LngLat` that is already in range. */
 function lngLat(lng: number, lat: number) {
@@ -250,7 +257,7 @@ describe('App', () => {
     }
   });
 
-  it('draws a dashed line until a segment is routed, then its route', async () => {
+  it('draws a dashed line until a segment is routed, then its route and points', async () => {
     vi.useFakeTimers();
     try {
       const { routingServices } = renderWithProviders(<App />, {
@@ -286,11 +293,20 @@ describe('App', () => {
       });
       const request = routingServices.requests[0];
       await act(async () => {
-        request?.answer(ok({ coordinates: [request.from, request.to] }));
+        // A line with two calculated points between its ends.
+        const middle = [at(-3.68, 40.42), at(-3.64, 40.47)];
+        request?.answer(ok({ coordinates: [request.from, ...middle, request.to] }));
         await Promise.resolve();
       });
 
       expect(features()).toMatchObject([{ properties: { dashed: false } }]);
+      // The calculated points between the ends, not the ends, which are the markers.
+      expect(map?.getSource('map-view-points')?.data).toMatchObject({
+        features: [
+          { geometry: { coordinates: [-3.68, 40.42] } },
+          { geometry: { coordinates: [-3.64, 40.47] } },
+        ],
+      });
     } finally {
       vi.useRealTimers();
     }

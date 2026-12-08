@@ -23,7 +23,7 @@ import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { type MapLine, type MapMarker, MapView } from './ui/map/map-view';
+import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import type { Selection } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
@@ -89,6 +89,18 @@ export function App() {
           : [{ id, coordinates: segment.geometry }];
       }),
     [route.segments, controlPoints],
+  );
+  // The calculated points of the routed segments, drawn so that any can become a waypoint.
+  // Not the first and last of each line: they meet the control points, drawn as markers.
+  // The ids only tell the points apart on the map; calculated points have none of their own.
+  const calculatedPoints = useMemo<readonly MapPoint[]>(
+    () =>
+      route.segments.flatMap((segment, segmentIndex) =>
+        (segment.geometry ?? [])
+          .slice(1, -1)
+          .map((position, index) => ({ id: `${String(segmentIndex)}:${String(index)}`, position })),
+      ),
+    [route.segments],
   );
 
   function removeSelected() {
@@ -172,6 +184,7 @@ export function App() {
           initialBounds={INITIAL_BOUNDS}
           markers={markers}
           lines={lines}
+          points={calculatedPoints}
           selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}

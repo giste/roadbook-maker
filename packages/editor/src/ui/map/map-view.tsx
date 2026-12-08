@@ -6,6 +6,7 @@ import './map-view.css';
 
 import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import {
+  type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
   type LineLayerSpecification,
@@ -39,6 +40,12 @@ export interface MapLine {
   readonly dashed?: boolean;
 }
 
+/** A small point drawn on the map, identified by `id`, shown only when zoomed in. */
+export interface MapPoint {
+  readonly id: string;
+  readonly position: GeoPoint;
+}
+
 /** Props of {@link MapView}. */
 export interface MapViewProps {
   /** The base map drawn under everything else. */
@@ -49,6 +56,11 @@ export interface MapViewProps {
   readonly markers?: readonly MapMarker[];
   /** The lines drawn on the map, under the markers, if any. */
   readonly lines?: readonly MapLine[];
+  /**
+   * Small points drawn over the lines and under the markers, if any. They grow with the
+   * zoom, and are hidden when zoomed out, where there would be too many to see the lines.
+   */
+  readonly points?: readonly MapPoint[];
   /** The id of the marker drawn as selected, if any. */
   readonly selectedMarkerId?: string;
   /** Called with the position the user clicked on the map, if given. */
@@ -67,6 +79,18 @@ const LINES_SOURCE = 'map-view-lines';
 const LINES_CASING_LAYER = 'map-view-lines-casing';
 const LINES_LAYER = 'map-view-lines';
 const DASHED_LINES_LAYER = 'map-view-lines-dashed';
+
+/** The GeoJSON source of the points, and its layer. */
+const POINTS_SOURCE = 'map-view-points';
+const POINTS_LAYER = 'map-view-points';
+
+/**
+ * A MapLibre expression for a value that grows with the zoom: 0 up to zoom 12, `shown` from
+ * zoom 15, and in proportion in between. MapLibre evaluates it while drawing.
+ */
+function byZoom(shown: number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], 12, 0, 15, shown];
+}
 
 /**
  * The colors of the lines. The base maps are light whatever the app's color scheme, so they
@@ -92,9 +116,33 @@ function linesData(lines: readonly MapLine[]) {
   };
 }
 
-/** Adds the source and the layers of the lines to a map that has loaded. */
-function addLineLayers(map: MapLibreMap, lines: readonly MapLine[]): void {
+/** The points as a GeoJSON feature collection, with `[lon, lat]` positions. */
+function pointsData(points: readonly MapPoint[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: points.map((point) => ({
+      type: 'Feature' as const,
+      id: point.id,
+      properties: {},
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [point.position.lon, point.position.lat],
+      },
+    })),
+  };
+}
+
+/**
+ * Adds the sources and the layers of the lines and the points to a map that has loaded,
+ * in drawing order: the lines first, then the points over them.
+ */
+function addOverlayLayers(
+  map: MapLibreMap,
+  lines: readonly MapLine[],
+  points: readonly MapPoint[],
+): void {
   map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
+  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points) });
   const solid: FilterSpecification = ['!', ['get', 'dashed']];
   // Rounded joins and ends, so the line looks continuous where segments meet.
   const layout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' };
@@ -120,6 +168,18 @@ function addLineLayers(map: MapLibreMap, lines: readonly MapLine[]): void {
     source: LINES_SOURCE,
     filter: ['get', 'dashed'],
     paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
+  });
+  // Light dots with a border in the line's color, so they read as points on the line.
+  map.addLayer({
+    id: POINTS_LAYER,
+    type: 'circle',
+    source: POINTS_SOURCE,
+    paint: {
+      'circle-color': LINE_CASING_COLOR,
+      'circle-radius': byZoom(4),
+      'circle-stroke-color': LINE_COLOR,
+      'circle-stroke-width': byZoom(1.5),
+    },
   });
 }
 
@@ -163,6 +223,7 @@ export function MapView({
   initialBounds,
   markers,
   lines,
+  points,
   selectedMarkerId,
   onMapClick,
   onMarkerDragEnd,
@@ -251,17 +312,22 @@ export function MapView({
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
   }, [baseMap.styleUrl, initialBounds, locale, logger]);
 
-  // Draws the lines: adds their source and layers the first time, and gives the source the
-  // new lines afterwards. A map created again has neither, so they are added to it.
+  // Draws the lines and the points: adds their sources and layers the first time, and gives
+  // the sources the new data afterwards. A map created again has none, so they are added
+  // to it. One effect for both, so the points are always added after the lines, over them.
   useEffect(() => {
-    if (loadedMap === null || lines === undefined) return;
-    const source = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
-    if (source === undefined) {
-      addLineLayers(loadedMap, lines);
-    } else {
-      void source.setData(linesData(lines));
+    if (loadedMap === null) return;
+    const currentLines = lines ?? [];
+    const currentPoints = points ?? [];
+    const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
+    const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
+    if (linesSource === undefined || pointsSource === undefined) {
+      addOverlayLayers(loadedMap, currentLines, currentPoints);
+      return;
     }
-  }, [loadedMap, lines]);
+    void linesSource.setData(linesData(currentLines));
+    void pointsSource.setData(pointsData(currentPoints));
+  }, [loadedMap, lines, points]);
 
   // Draws the markers. When they change, or the map is created again, the cleanup removes
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.

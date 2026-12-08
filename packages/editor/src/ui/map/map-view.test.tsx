@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { type MapLine, type MapMarker, MapView } from './map-view';
+import { type MapLine, type MapMarker, type MapPoint, MapView } from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
@@ -453,7 +453,7 @@ describe('MapView', () => {
       });
     });
 
-    it('draws solid lines in the primary color over a casing, and dashed lines apart', () => {
+    it('draws solid lines in the primary color over a casing, dashed lines apart, then points', () => {
       renderWithProviders(
         <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
       );
@@ -475,6 +475,7 @@ describe('MapView', () => {
           filter: ['get', 'dashed'],
           paint: { 'line-color': LIGHT_COLOR_SCHEME.primary, 'line-dasharray': [2, 2] },
         },
+        { id: 'map-view-points', type: 'circle' },
       ]);
     });
 
@@ -487,7 +488,7 @@ describe('MapView', () => {
       rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[PENDING]} />);
 
       expect(linesData()).toMatchObject({ features: [{ id: 'pending' }] });
-      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(3);
+      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(4);
     });
 
     it('adds the lines to a new map when the map is created again', () => {
@@ -510,6 +511,77 @@ describe('MapView', () => {
       loadMap(newMap);
 
       expect(linesData(newMap)).toMatchObject({ features: [{ id: 'routed' }] });
+    });
+  });
+
+  describe('points', () => {
+    const POINTS: MapPoint[] = [
+      { id: 'p1', position: at(-3.8, 40.2) },
+      { id: 'p2', position: at(-3.9, 40.0) },
+    ];
+
+    /** The data of the points' source, if it was added. */
+    const pointsData = (map = FakeMapLibreMap.instances[0]) =>
+      map?.getSource('map-view-points')?.data;
+
+    it('adds a source with the points as GeoJSON once the map has loaded', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      expect(pointsData()).toBeUndefined();
+
+      loadMap();
+
+      expect(pointsData()).toEqual({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'p1',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
+          },
+          {
+            type: 'Feature',
+            id: 'p2',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
+          },
+        ],
+      });
+    });
+
+    it('draws light circles with a border in the line color, growing with the zoom', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      const layer = FakeMapLibreMap.instances[0]?.layers.at(-1);
+      expect(layer).toMatchObject({
+        id: 'map-view-points',
+        source: 'map-view-points',
+        paint: {
+          'circle-color': LIGHT_COLOR_SCHEME.onPrimary,
+          'circle-stroke-color': LIGHT_COLOR_SCHEME.primary,
+          // Hidden up to zoom 12, full size from zoom 15.
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 4],
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 1.5],
+        },
+      });
+    });
+
+    it('gives the source the new points when they change', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      rerender(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS.slice(1)} />,
+      );
+
+      expect(pointsData()).toMatchObject({ features: [{ id: 'p2' }] });
     });
   });
 });
