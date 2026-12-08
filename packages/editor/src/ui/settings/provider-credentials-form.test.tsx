@@ -99,6 +99,34 @@ describe('ProviderCredentialsForm with an API key provider', () => {
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
   });
 
+  it('saves the key with a warning when its quota is used up', async () => {
+    const keyChecker = new FakeKeyChecker();
+    keyChecker.result = 'quotaExceeded';
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
+      keyChecker,
+    });
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByRole('status')).toHaveTextContent('request limit has been reached');
+    expect(apiKeyStorage.keys.get('openRouteService')).toBe('new-key');
+  });
+
+  it('saves the key with a warning when it could not be checked', async () => {
+    const keyChecker = new FakeKeyChecker();
+    keyChecker.result = 'unchecked';
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
+      keyChecker,
+    });
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByRole('status')).toHaveTextContent('it could not be checked');
+    expect(apiKeyStorage.keys.get('openRouteService')).toBe('new-key');
+  });
+
   it('saves the key only for this session when Remember is unchecked', async () => {
     const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 

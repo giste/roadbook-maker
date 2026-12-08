@@ -18,6 +18,8 @@
       "save": "Guardar",
       "remove": "Quitar",
       "saved": "Clave guardada.",
+      "savedQuotaExceeded": "Clave guardada. El proveedor dice que se ha alcanzado su límite de peticiones por ahora, así que las rutas pueden fallar hasta que se renueve.",
+      "savedUnchecked": "Clave guardada, pero no se ha podido comprobar porque no se ha podido contactar con el proveedor. Si las rutas fallan, revisa la clave.",
       "removed": "Clave quitada.",
       "saveFailed": "Este navegador no deja que la aplicación guarde la clave. Funcionará hasta que cierres esta pestaña.",
       "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador.",

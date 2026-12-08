@@ -5,6 +5,7 @@ import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } fr
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { KeyCheck } from '../../routing/check-api-key';
 import type { RoutingProvider } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
 import { useKeyChecker } from '../key-checker-context';
@@ -42,14 +43,43 @@ function NoCredentials({ provider }: ProviderCredentialsFormProps) {
 }
 
 /** The message shown after the last action, if any. */
-type Status = 'saved' | 'removed' | 'saveFailed' | 'removeFailed' | 'invalidKey';
+type Status =
+  | 'saved'
+  | 'savedQuotaExceeded'
+  | 'savedUnchecked'
+  | 'removed'
+  | 'saveFailed'
+  | 'removeFailed'
+  | 'invalidKey';
 
-/** Shows the result of the last action: failures in the error color, read out at once. */
+/** How a {@link Status} is shown: as a success, a warning or an error. */
+type Tone = 'success' | 'warning' | 'error';
+
+const STATUS_TONE: Record<Status, Tone> = {
+  saved: 'success',
+  removed: 'success',
+  savedQuotaExceeded: 'warning',
+  savedUnchecked: 'warning',
+  saveFailed: 'error',
+  removeFailed: 'error',
+  invalidKey: 'error',
+};
+
+// sage, straw and kriek are the beer theme's green, amber and red (src/ui/theme/mantine-theme.ts).
+const TONE_COLOR: Record<Tone, string> = { success: 'sage', warning: 'straw', error: 'kriek' };
+
+/** The status after saving a key, for each check answer that lets it be saved. */
+const SAVED_STATUS: Record<Exclude<KeyCheck, 'invalidKey'>, Status> = {
+  valid: 'saved',
+  quotaExceeded: 'savedQuotaExceeded',
+  unchecked: 'savedUnchecked',
+};
+
+/** Shows the result of the last action in the color of its tone. Errors are read out at once. */
 function StatusAlert({ status, message }: { status: Status; message: string }) {
-  const failed = status === 'saveFailed' || status === 'removeFailed' || status === 'invalidKey';
+  const tone = STATUS_TONE[status];
   return (
-    // kriek and sage are the beer theme's red and green (src/ui/theme/mantine-theme.ts).
-    <Alert color={failed ? 'kriek' : 'sage'} role={failed ? 'alert' : 'status'}>
+    <Alert color={TONE_COLOR[tone]} role={tone === 'error' ? 'alert' : 'status'}>
       {message}
     </Alert>
   );
@@ -63,7 +93,8 @@ interface ApiKeyFieldsProps extends ProviderCredentialsFormProps {
 
 /**
  * Fields to enter, save and remove a provider's API key, with a link to get one. Save
- * checks the key with the provider first, and does not save a key the provider rejects.
+ * checks the key with the provider first, and does not save a key the provider rejects. It
+ * saves it with a warning when its quota is used up or it could not be checked.
  * They tell the user whether the key was saved, or that it only lasts until the tab is
  * closed because the browser blocks storage.
  */
@@ -97,8 +128,9 @@ function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
       setStatus('invalidKey');
       return;
     }
+    // `check` cannot be 'invalidKey' here, so TypeScript accepts it as a key of SAVED_STATUS.
     const result = apiKey.save(key, remember);
-    setStatus(result.ok ? 'saved' : 'saveFailed');
+    setStatus(result.ok ? SAVED_STATUS[check] : 'saveFailed');
   }
 
   function handleRemove() {
