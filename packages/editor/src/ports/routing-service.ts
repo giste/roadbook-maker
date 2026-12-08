@@ -4,6 +4,12 @@
 import type { GeoPoint, Result } from '@roadbook-maker/core';
 
 /**
+ * Identifies a routing provider, for example in the name of the storage entry of its API
+ * key. One value per provider the app supports; for now, only OpenRouteService.
+ */
+export type RoutingProviderId = 'openRouteService';
+
+/**
  * The control points of a route, in order. The type requires at least two: a start and
  * an end, with any number of points in between.
  */

@@ -4,11 +4,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  apiKeyStorageKey,
   clearKey,
   type GetStorage,
   type KeyStorage,
   loadKey,
-  ORS_KEY_STORAGE_KEY,
   saveKey,
   type StorageKind,
 } from './api-key-storage';
@@ -47,66 +47,78 @@ const throwingGetStorage: GetStorage = () => {
   throw new Error('SecurityError');
 };
 
+/** The storage entry of the OpenRouteService key, used by every test. */
+const ORS_ENTRY = apiKeyStorageKey('openRouteService');
+
+describe('apiKeyStorageKey', () => {
+  it('names the entry after the provider', () => {
+    // Saved keys depend on this name: changing it would lose them.
+    expect(apiKeyStorageKey('openRouteService')).toBe('roadbook-maker.apiKey.openRouteService');
+  });
+});
+
 describe('loadKey', () => {
   it('returns null when no key is saved', () => {
-    expect(loadKey(storages(memoryStorage(), memoryStorage()))).toBeNull();
+    expect(loadKey('openRouteService', storages(memoryStorage(), memoryStorage()))).toBeNull();
   });
 
   it('returns the key from localStorage', () => {
-    const local = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'local-key' });
+    const local = memoryStorage({ [ORS_ENTRY]: 'local-key' });
 
-    expect(loadKey(storages(local, memoryStorage()))).toBe('local-key');
+    expect(loadKey('openRouteService', storages(local, memoryStorage()))).toBe('local-key');
   });
 
   it('returns the key from sessionStorage', () => {
-    const session = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'session-key' });
+    const session = memoryStorage({ [ORS_ENTRY]: 'session-key' });
 
-    expect(loadKey(storages(memoryStorage(), session))).toBe('session-key');
+    expect(loadKey('openRouteService', storages(memoryStorage(), session))).toBe('session-key');
   });
 
   it('returns the key from sessionStorage when localStorage cannot be read', () => {
-    const session = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'session-key' });
+    const session = memoryStorage({ [ORS_ENTRY]: 'session-key' });
 
-    expect(loadKey(storages(blockedStorage, session))).toBe('session-key');
+    expect(loadKey('openRouteService', storages(blockedStorage, session))).toBe('session-key');
   });
 
   it('returns null when accessing the storage throws', () => {
-    expect(loadKey(throwingGetStorage)).toBeNull();
+    expect(loadKey('openRouteService', throwingGetStorage)).toBeNull();
   });
 });
 
 describe('saveKey', () => {
   it('with remember, saves the key in localStorage and removes it from sessionStorage', () => {
     const local = memoryStorage();
-    const session = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'old-key' });
+    const session = memoryStorage({ [ORS_ENTRY]: 'old-key' });
 
-    const result = saveKey('new-key', true, storages(local, session));
+    const result = saveKey('openRouteService', 'new-key', true, storages(local, session));
 
     expect(result).toEqual({ ok: true, value: undefined });
-    expect(local.getItem(ORS_KEY_STORAGE_KEY)).toBe('new-key');
-    expect(session.getItem(ORS_KEY_STORAGE_KEY)).toBeNull();
+    expect(local.getItem(ORS_ENTRY)).toBe('new-key');
+    expect(session.getItem(ORS_ENTRY)).toBeNull();
   });
 
   it('without remember, saves the key in sessionStorage and removes it from localStorage', () => {
-    const local = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'old-key' });
+    const local = memoryStorage({ [ORS_ENTRY]: 'old-key' });
     const session = memoryStorage();
 
-    const result = saveKey('new-key', false, storages(local, session));
+    const result = saveKey('openRouteService', 'new-key', false, storages(local, session));
 
     expect(result).toEqual({ ok: true, value: undefined });
-    expect(session.getItem(ORS_KEY_STORAGE_KEY)).toBe('new-key');
-    expect(local.getItem(ORS_KEY_STORAGE_KEY)).toBeNull();
+    expect(session.getItem(ORS_ENTRY)).toBe('new-key');
+    expect(local.getItem(ORS_ENTRY)).toBeNull();
   });
 
   it('returns storageUnavailable when the storage throws', () => {
-    expect(saveKey('key', true, storages(blockedStorage, blockedStorage))).toEqual({
+    expect(
+      saveKey('openRouteService', 'key', true, storages(blockedStorage, blockedStorage)),
+    ).toEqual({
       ok: false,
       error: { kind: 'storageUnavailable' },
     });
   });
 
   it('returns storageUnavailable when accessing the storage throws', () => {
-    expect(saveKey('key', false, throwingGetStorage)).toEqual({
+    expect(saveKey('openRouteService', 'key', false, throwingGetStorage)).toEqual({
       ok: false,
       error: { kind: 'storageUnavailable' },
     });
@@ -115,18 +127,18 @@ describe('saveKey', () => {
 
 describe('clearKey', () => {
   it('removes the key from both storages', () => {
-    const local = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'local-key' });
-    const session = memoryStorage({ [ORS_KEY_STORAGE_KEY]: 'session-key' });
+    const local = memoryStorage({ [ORS_ENTRY]: 'local-key' });
+    const session = memoryStorage({ [ORS_ENTRY]: 'session-key' });
 
-    const result = clearKey(storages(local, session));
+    const result = clearKey('openRouteService', storages(local, session));
 
     expect(result).toEqual({ ok: true, value: undefined });
-    expect(local.getItem(ORS_KEY_STORAGE_KEY)).toBeNull();
-    expect(session.getItem(ORS_KEY_STORAGE_KEY)).toBeNull();
+    expect(local.getItem(ORS_ENTRY)).toBeNull();
+    expect(session.getItem(ORS_ENTRY)).toBeNull();
   });
 
   it('returns storageUnavailable when the storage throws', () => {
-    expect(clearKey(storages(blockedStorage, blockedStorage))).toEqual({
+    expect(clearKey('openRouteService', storages(blockedStorage, blockedStorage))).toEqual({
       ok: false,
       error: { kind: 'storageUnavailable' },
     });
@@ -140,11 +152,11 @@ describe('with the browser storages', () => {
   });
 
   it('saves, loads and clears the key', () => {
-    expect(saveKey('browser-key', true).ok).toBe(true);
-    expect(localStorage.getItem(ORS_KEY_STORAGE_KEY)).toBe('browser-key');
-    expect(loadKey()).toBe('browser-key');
+    expect(saveKey('openRouteService', 'browser-key', true).ok).toBe(true);
+    expect(localStorage.getItem(ORS_ENTRY)).toBe('browser-key');
+    expect(loadKey('openRouteService')).toBe('browser-key');
 
-    expect(clearKey().ok).toBe(true);
-    expect(loadKey()).toBeNull();
+    expect(clearKey('openRouteService').ok).toBe(true);
+    expect(loadKey('openRouteService')).toBeNull();
   });
 });

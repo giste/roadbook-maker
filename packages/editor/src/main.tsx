@@ -32,7 +32,11 @@ const locale = chooseLocale(navigator.languages);
 document.documentElement.lang = locale;
 
 // The OpenRouteService key is kept in the browser storage.
-const apiKeyStorage = { load: loadKey, save: saveKey, clear: clearKey };
+const apiKeyStorage = {
+  load: () => loadKey('openRouteService'),
+  save: (key: string, remember: boolean) => saveKey('openRouteService', key, remember),
+  clear: () => clearKey('openRouteService'),
+};
 
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
