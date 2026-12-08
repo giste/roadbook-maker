@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing-planned)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                            |
 | --------------------- | ------------------------------------------------------------------- |
@@ -65,9 +65,9 @@ Satellite imagery:
 
 **Generic code:** `src/ui/map/` contains only generic map code (base maps, the map component, the layer selector), with no roadbook terms, so that it can become a reusable package (AGENTS.md §4.3) once its API is stable. Roadbook-specific layers and interactions go elsewhere (for example `src/ui/route/`).
 
-## Routing (planned)
+## Routing
 
-How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
+How routes are snapped to roads (MVP step 4). The port and the OpenRouteService adapter exist; the map does not use them yet, so **How it works** below is still planned. Moved here from AGENTS.md.
 
 - **First provider:** OpenRouteService Directions API, run by HeiGIT, at `https://api.heigit.org/openrouteservice/v2/directions` (the old host `api.openrouteservice.org` was removed in November 2026), with the user's API key. Users get a key with a free HeiGIT account at `https://account.heigit.org/signup`. It sits behind the `RoutingService` port, so GraphHopper (hosted API, or our own engine with custom models) or Esri can be added later.
 - **How it works:**
@@ -79,6 +79,11 @@ How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
 - **Self-contained folder:** `src/routing/` holds the `RoutingService` port, the provider descriptions and the adapters, together and not split across `ports/` and `infrastructure/`. It does not import React, the UI or roadbook terms, and only the rest of the app imports from it. Once the OpenRouteService adapter works and the API is stable, it is meant to become a reusable package, `@giste/routing`, with `GeoPoint` moved to a `@giste/geo` package that both it and `roadbook-core` use (both need approval, AGENTS.md §4).
 - **Providers** (`src/routing/routing-providers.ts`): `ROUTING_PROVIDERS` describes each provider by id: its product name and what it needs from the user (`auth`: `none`, or `apiKey` with a sign-up link). `RoutingProviderId` comes from `ROUTING_PROVIDER_IDS`. For now there is only OpenRouteService.
 - **The port** (`src/routing/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
+- **The OpenRouteService adapter** (`src/routing/openrouteservice/`): `OpenRouteServiceRouting` implements the port. It is created with the user's key (and, in tests, a fake `fetch`); when the key changes, the app creates a new one.
+  - **Request:** `POST https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson`, with the control points as `[lon, lat]` and the raw key in the `Authorization` header (no `Bearer`). The profile is fixed to `driving-car` for now.
+  - **Success:** `parseDirectionsResponse` reads the GeoJSON body. It trusts nothing: every coordinate goes through `geoPoint`, and `way_points` must give one in-range, ordered index per control point. Anything else is a `serviceError`.
+  - **Errors:** `mapErrorResponse` reads both error body shapes, `{ error: "message" }` (API gateway) and `{ error: { code, message } }` (routing engine). 401 (no key) and 403 (wrong key) are `invalidKey`, except a 403 whose message mentions the quota (daily limit), which is `quotaExceeded` like 429 (per-minute limit). Codes 2009 (route not found) and 2010 (point more than 350 m from a road) are `noRouteFound`; anything else is a `serviceError`. If `fetch` rejects (no answer, for example offline), the result is `network`.
+  - **Limits:** at most 50 coordinates per request, so long routes will be routed in chunks.
 
 ## API keys
 
@@ -129,9 +134,11 @@ The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library)
 - Components are tested with **Testing Library**, finding elements the way a user does: by role, label or visible text (AGENTS.md §10.2).
 - **Render components with `renderWithProviders()`** (`src/test/render.tsx`): it wraps them in the providers of `src/main.tsx`, with fakes, and returns the `FakeLogger` so tests can check what was logged.
 - **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, event listeners, removal) through `FakeMapLibreMap.instances`, and can trigger MapLibre events with `fire()`. Check the real map by eye with `pnpm dev`.
+- **Routing tests use a fake `fetch`** and make no network calls. The opt-in tests in `openrouteservice-routing.integration.test.ts` call the real OpenRouteService API: they run only when the `ORS_API_KEY` environment variable holds a key, and are skipped otherwise (CI included). Each run makes two requests from the key's quota.
 - ESLint enforces the Rules of Hooks for every file in this package.
 
 ```sh
 pnpm --filter @roadbook-maker/editor test          # run once
 pnpm --filter @roadbook-maker/editor exec vitest   # watch mode
+ORS_API_KEY=your-key pnpm --filter @roadbook-maker/editor exec vitest run integration   # real API
 ```
