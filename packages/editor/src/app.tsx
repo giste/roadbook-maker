@@ -8,11 +8,13 @@ import { useHotkeys } from '@mantine/hooks';
 import {
   addControlPoint,
   type ControlPoint,
+  EMPTY_ROUTE,
   controlPointId,
   type ControlPointId,
   type GeoPoint,
   moveControlPoint,
   removeControlPoint,
+  type Route,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
@@ -52,8 +54,11 @@ const SIDE_PANEL_WIDTH = 360;
  * shows the selected point; Delete (or Backspace) removes it.
  */
 export function App() {
-  // The control points of the route, in order. App keeps them, and gives them to the map.
-  const [controlPoints, setControlPoints] = useState<readonly ControlPoint[]>([]);
+  // The route: its control points, in order, and the segments between them. App keeps it,
+  // and gives its points to the map and the side panel. Routing a segment keeps the same
+  // `controlPoints` array, so the markers are not drawn again for it.
+  const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
+  const { controlPoints } = route;
   const [selection, setSelection] = useState<Selection>(null);
   // Each control point is drawn as a marker with its number. useMemo keeps the same list
   // until the points change, so the map does not draw its markers again on every render.
@@ -81,8 +86,8 @@ export function App() {
 
   function handleMapClick(position: GeoPoint) {
     const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
-    // The updater form gets the current list, so quick clicks never lose a point.
-    setControlPoints((points) => addControlPoint(points, point));
+    // The updater form gets the current route, so quick clicks never lose a point.
+    setRoute((current) => addControlPoint(current, point));
     setSelection(null);
   }
 
@@ -97,13 +102,13 @@ export function App() {
   }
 
   function handleRemoveControlPoint(id: ControlPointId) {
-    setControlPoints((points) => removeControlPoint(points, id));
+    setRoute((current) => removeControlPoint(current, id));
     setSelection(null);
   }
 
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
-    setControlPoints((points) => moveControlPoint(points, controlPointId(id), position));
+    setRoute((current) => moveControlPoint(current, controlPointId(id), position));
   }
 
   return (
