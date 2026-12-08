@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 
 import { FakeApiKeyStorage } from '../../test/fake-api-key-storage';
 import { renderWithProviders } from '../../test/render';
-import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
-import { ApiKeyForm } from './api-key-form';
+import { type RoutingProvider, ROUTING_PROVIDERS } from '../../routing/routing-providers';
+import { ProviderCredentialsForm } from './provider-credentials-form';
+
+const ORS = ROUTING_PROVIDERS.openRouteService;
 
 /** The key input, found by its label. */
 const keyInput = () => screen.getByLabelText<HTMLInputElement>('OpenRouteService API key');
@@ -20,9 +22,9 @@ function blockedStorage(key?: string): FakeApiKeyStorage {
   return storage;
 }
 
-describe('ApiKeyForm', () => {
+describe('ProviderCredentialsForm with an API key provider', () => {
   it('starts empty, with Save disabled and no Remove, when there is no key', () => {
-    renderWithProviders(<ApiKeyForm />);
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     expect(keyInput().value).toBe('');
     expect(saveButton()).toBeDisabled();
@@ -30,7 +32,7 @@ describe('ApiKeyForm', () => {
   });
 
   it('starts with the saved key, and Remove', () => {
-    renderWithProviders(<ApiKeyForm />, {
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
       apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'saved-key' }),
     });
 
@@ -38,16 +40,16 @@ describe('ApiKeyForm', () => {
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it('links to the OpenRouteService sign-up page in a new tab', () => {
-    renderWithProviders(<ApiKeyForm />);
+  it("links to the provider's sign-up page in a new tab", () => {
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
-    const link = screen.getByRole('link', { name: 'Get a free key' });
-    expect(link).toHaveAttribute('href', ROUTING_PROVIDERS.openRouteService.auth.signupUrl);
+    const link = screen.getByRole('link', { name: 'Get a key' });
+    expect(link).toHaveAttribute('href', ORS.auth.signupUrl);
     expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('keeps Save disabled when the key is only spaces', () => {
-    renderWithProviders(<ApiKeyForm />);
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     fireEvent.change(keyInput(), { target: { value: '   ' } });
 
@@ -55,7 +57,7 @@ describe('ApiKeyForm', () => {
   });
 
   it('saves the trimmed key on this device and says so', () => {
-    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />);
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     fireEvent.change(keyInput(), { target: { value: '  new-key  ' } });
     fireEvent.click(saveButton());
@@ -66,7 +68,7 @@ describe('ApiKeyForm', () => {
   });
 
   it('saves the key only for this session when Remember is unchecked', () => {
-    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />);
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     fireEvent.change(keyInput(), { target: { value: 'new-key' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Remember on this device' }));
@@ -76,7 +78,9 @@ describe('ApiKeyForm', () => {
   });
 
   it('warns that the key only lasts until the tab is closed when storage is blocked', () => {
-    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: blockedStorage() });
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
+      apiKeyStorage: blockedStorage(),
+    });
 
     fireEvent.change(keyInput(), { target: { value: 'new-key' } });
     fireEvent.click(saveButton());
@@ -87,7 +91,7 @@ describe('ApiKeyForm', () => {
   });
 
   it('removes the key, empties the input and says so', () => {
-    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />, {
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
       apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'saved-key' }),
     });
 
@@ -100,7 +104,9 @@ describe('ApiKeyForm', () => {
   });
 
   it('says the key could not be removed when storage is blocked', () => {
-    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: blockedStorage('saved-key') });
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
+      apiKeyStorage: blockedStorage('saved-key'),
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
@@ -110,9 +116,24 @@ describe('ApiKeyForm', () => {
   });
 
   it('shows its texts in Spanish', () => {
-    renderWithProviders(<ApiKeyForm />, { locale: 'es' });
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />, { locale: 'es' });
 
     expect(screen.getByLabelText('Clave de API de OpenRouteService')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+});
+
+describe('ProviderCredentialsForm with a provider that needs nothing', () => {
+  const provider: RoutingProvider = {
+    id: 'openRouteService',
+    name: 'Test router',
+    auth: { type: 'none' },
+  };
+
+  it('says no setup is needed, with no key input', () => {
+    renderWithProviders(<ProviderCredentialsForm provider={provider} />);
+
+    expect(screen.getByText('Test router needs no setup.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/API key/)).not.toBeInTheDocument();
   });
 });

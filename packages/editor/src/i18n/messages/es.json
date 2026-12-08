@@ -7,17 +7,18 @@
     "toggleAttribution": "Mostrar u ocultar la atribución"
   },
   "settings": {
-    "apiKey": {
-      "label": "Clave de API de OpenRouteService",
-      "description": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",
-      "getKey": "Consigue una clave gratuita",
+    "credentials": {
+      "apiKeyLabel": "Clave de API de {provider}",
+      "apiKeyDescription": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",
+      "getKey": "Consigue una clave",
       "remember": "Recordar en este dispositivo",
       "save": "Guardar",
       "remove": "Quitar",
       "saved": "Clave guardada.",
       "removed": "Clave quitada.",
       "saveFailed": "Este navegador no deja que la aplicación guarde la clave. Funcionará hasta que cierres esta pestaña.",
-      "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador."
+      "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador.",
+      "noneNeeded": "{provider} no necesita configuración."
     }
   }
 }

@@ -1,15 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
+import type { RoutingProvider } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
 
-/** The provider whose key this form edits. It becomes a prop when the form is generic. */
-const PROVIDER = ROUTING_PROVIDERS.openRouteService;
+/** Props of {@link ProviderCredentialsForm}. */
+export interface ProviderCredentialsFormProps {
+  /** The provider whose credentials the form edits. */
+  readonly provider: RoutingProvider;
+}
+
+/**
+ * Lets the user enter what a routing provider needs before it can route, according to
+ * its `auth`: an API key, or nothing.
+ */
+export function ProviderCredentialsForm({ provider }: ProviderCredentialsFormProps) {
+  const { auth } = provider;
+  switch (auth.type) {
+    case 'none':
+      return <NoCredentials provider={provider} />;
+    case 'apiKey':
+      return <ApiKeyFields provider={provider} signupUrl={auth.signupUrl} />;
+    default: {
+      // Every `auth.type` is handled above, so `auth` is `never` here. A new type that is
+      // not handled makes this assignment a compile error.
+      const unhandled: never = auth;
+      return unhandled;
+    }
+  }
+}
+
+/** Says that the provider can be used without any setup. */
+function NoCredentials({ provider }: ProviderCredentialsFormProps) {
+  const t = useTranslations('settings.credentials');
+  return <Text>{t('noneNeeded', { provider: provider.name })}</Text>;
+}
 
 /** The message shown after the last action, if any. */
 type Status = 'saved' | 'removed' | 'saveFailed' | 'removeFailed';
@@ -25,14 +54,20 @@ function StatusAlert({ status, message }: { status: Status; message: string }) {
   );
 }
 
+/** Props of {@link ApiKeyFields}. */
+interface ApiKeyFieldsProps extends ProviderCredentialsFormProps {
+  /** Where the user gets a key. */
+  readonly signupUrl: string;
+}
+
 /**
- * A form to enter, save and remove the OpenRouteService API key, with a link to get one.
- * It tells the user whether the key was saved, or that it only lasts until the tab is
- * closed because the browser blocks storage.
+ * Fields to enter, save and remove a provider's API key, with a link to get one. They tell
+ * the user whether the key was saved, or that it only lasts until the tab is closed
+ * because the browser blocks storage.
  */
-export function ApiKeyForm() {
-  const t = useTranslations('settings.apiKey');
-  const apiKey = useApiKey(PROVIDER.id);
+function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
+  const t = useTranslations('settings.credentials');
+  const apiKey = useApiKey(provider.id);
   // What the user is typing, which is only saved when they press Save.
   const [value, setValue] = useState(apiKey.key ?? '');
   const [remember, setRemember] = useState(true);
@@ -57,15 +92,15 @@ export function ApiKeyForm() {
     <form onSubmit={handleSubmit}>
       <Stack>
         <PasswordInput
-          label={t('label')}
-          description={t('description')}
+          label={t('apiKeyLabel', { provider: provider.name })}
+          description={t('apiKeyDescription')}
           value={value}
           onChange={(event) => {
             setValue(event.currentTarget.value);
           }}
           autoComplete="off"
         />
-        <Anchor href={PROVIDER.auth.signupUrl} target="_blank" rel="noreferrer" size="sm">
+        <Anchor href={signupUrl} target="_blank" rel="noreferrer" size="sm">
           {t('getKey')}
         </Anchor>
         <Checkbox
