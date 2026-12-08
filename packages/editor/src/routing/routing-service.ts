@@ -38,8 +38,9 @@ export type RoutingError =
 
 /**
  * A service that computes routes along roads, such as OpenRouteService. Each provider is an
- * adapter in `src/infrastructure` that implements this interface; the rest of the app only
- * uses the interface, so providers can be swapped.
+ * adapter in its own folder under `src/routing/` (such as `openrouteservice/`) that
+ * implements this interface; the rest of the app only uses the interface, so providers can
+ * be swapped.
  */
 export interface RoutingService {
   /**
