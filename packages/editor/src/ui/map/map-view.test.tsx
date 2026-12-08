@@ -40,8 +40,17 @@ const placedPositions = () => FakeMarker.placed().map((marker) => marker.lngLat)
  * A MapLibre click event at `lngLat`. `wrap()` returns `wrapped`, the position MapLibre
  * would bring the longitude back to (the same one by default).
  */
-function clickEvent(lngLat: { lng: number; lat: number }, wrapped = lngLat) {
-  return { lngLat: { ...lngLat, wrap: () => wrapped } };
+function clickEvent(
+  lngLat: { lng: number; lat: number },
+  wrapped = lngLat,
+  target: EventTarget = document.createElement('canvas'),
+) {
+  return { lngLat: { ...lngLat, wrap: () => wrapped }, originalEvent: { target } };
+}
+
+/** A fake MapLibre `LngLat` whose `wrap()` returns `wrapped`. */
+function lngLat(lng: number, lat: number, wrapped = { lng, lat }) {
+  return { lng, lat, wrap: () => wrapped };
 }
 
 describe('MapView', () => {
@@ -155,6 +164,25 @@ describe('MapView', () => {
     }).not.toThrow();
   });
 
+  it('ignores a click on a marker', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+    // The pin inside a marker element, as MapLibre builds it.
+    const marker = document.createElement('div');
+    marker.className = 'maplibregl-marker';
+    const pin = document.createElement('svg');
+    marker.append(pin);
+
+    FakeMapLibreMap.instances[0]?.fire(
+      'click',
+      clickEvent({ lng: -3.7, lat: 40.4 }, undefined, pin),
+    );
+
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+
   it('logs a click outside valid coordinates and does not call onMapClick', () => {
     const onMapClick = vi.fn();
     const { logger } = renderWithProviders(
@@ -167,7 +195,7 @@ describe('MapView', () => {
     expect(logger.entries).toEqual([
       {
         level: 'error',
-        message: 'Map click outside valid coordinates',
+        message: 'Map position outside valid coordinates',
         details: [{ lng: 0, lat: 95 }],
       },
     ]);
@@ -232,5 +260,59 @@ describe('MapView', () => {
     loadMap(newMap);
 
     expect(FakeMarker.placed().map((marker) => marker.map)).toEqual([newMap]);
+  });
+
+  it('makes markers draggable only when onMarkerDragEnd is given', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+    expect(FakeMarker.placed()[0]?.options.draggable).toBe(false);
+
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        onMarkerDragEnd={vi.fn()}
+      />,
+    );
+
+    expect(FakeMarker.placed()[0]?.options.draggable).toBe(true);
+  });
+
+  it('calls onMarkerDragEnd with the id and wrapped position of a dropped marker', () => {
+    const onMarkerDragEnd = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDragEnd={onMarkerDragEnd}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[1]?.drop(lngLat(356, 39.9, { lng: -4, lat: 39.9 }));
+
+    expect(onMarkerDragEnd).toHaveBeenCalledWith('toledo', { lon: -4, lat: 39.9 });
+  });
+
+  it('logs a dropped marker outside valid coordinates and does not report it', () => {
+    const onMarkerDragEnd = vi.fn();
+    const { logger } = renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        onMarkerDragEnd={onMarkerDragEnd}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[0]?.drop(lngLat(0, 95));
+
+    expect(onMarkerDragEnd).not.toHaveBeenCalled();
+    expect(logger.entries[0]?.message).toBe('Map position outside valid coordinates');
   });
 });

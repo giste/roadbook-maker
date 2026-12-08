@@ -10,7 +10,7 @@
  * their removal.
  */
 
-import type { ControlPosition, IControl, LngLatLike, MapOptions } from 'maplibre-gl';
+import type { ControlPosition, IControl, LngLatLike, MapOptions, MarkerOptions } from 'maplibre-gl';
 
 /** Fake `MapLibreMap`. Every instance is recorded in {@link FakeMapLibreMap.instances}. */
 export class FakeMapLibreMap {
@@ -64,9 +64,30 @@ export class FakeMarker {
   lngLat: LngLatLike | null = null;
   map: FakeMapLibreMap | null = null;
   removed = false;
+  private dropped: unknown = null;
+  private readonly listeners: Record<string, (() => void)[]> = {};
 
-  constructor() {
+  constructor(readonly options: MarkerOptions = {}) {
     FakeMarker.instances.push(this);
+  }
+
+  on(type: string, listener: () => void): this {
+    (this.listeners[type] ??= []).push(listener);
+    return this;
+  }
+
+  /** The position given to the last {@link FakeMarker.drop}, as MapLibre's `LngLat`. */
+  getLngLat(): unknown {
+    return this.dropped;
+  }
+
+  /**
+   * Test helper: drops the marker as if the user had dragged it to `lngLat`, a fake
+   * MapLibre `LngLat` (it needs `wrap()`), and fires `dragend`.
+   */
+  drop(lngLat: unknown): void {
+    this.dropped = lngLat;
+    for (const listener of this.listeners['dragend'] ?? []) listener();
   }
 
   setLngLat(lngLat: LngLatLike): this {

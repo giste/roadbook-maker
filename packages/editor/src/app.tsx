@@ -9,6 +9,7 @@ import {
   type ControlPoint,
   controlPointId,
   type GeoPoint,
+  moveControlPoint,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useState } from 'react';
@@ -36,7 +37,7 @@ const HEADER_HEIGHT = 56;
 /**
  * The root component of the editor: a title bar, with the settings button, and the map,
  * which fills the rest of the window. A click on the map adds a control point at the end
- * of the route, drawn as a marker.
+ * of the route, drawn as a marker; dragging a marker moves its point.
  */
 export function App() {
   // The control points of the route, in order. App keeps them, and gives them to the map.
@@ -46,6 +47,11 @@ export function App() {
     const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
     // The updater form gets the current list, so quick clicks never lose a point.
     setControlPoints((points) => addControlPoint(points, point));
+  }
+
+  function handleMarkerDragEnd(id: string, position: GeoPoint) {
+    // The markers are the control points, so their ids are control point ids.
+    setControlPoints((points) => moveControlPoint(points, controlPointId(id), position));
   }
 
   return (
@@ -69,6 +75,7 @@ export function App() {
           initialBounds={INITIAL_BOUNDS}
           markers={controlPoints}
           onMapClick={handleMapClick}
+          onMarkerDragEnd={handleMarkerDragEnd}
         />
       </AppShell.Main>
     </AppShell>

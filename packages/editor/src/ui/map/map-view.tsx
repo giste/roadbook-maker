@@ -3,7 +3,13 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { type LngLatBoundsLike, MapLibreMap, Marker, NavigationControl } from 'maplibre-gl';
+import {
+  type LngLat,
+  type LngLatBoundsLike,
+  MapLibreMap,
+  Marker,
+  NavigationControl,
+} from 'maplibre-gl';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -27,7 +33,15 @@ export interface MapViewProps {
   readonly markers?: readonly MapMarker[];
   /** Called with the position the user clicked on the map, if given. */
   readonly onMapClick?: (position: GeoPoint) => void;
+  /**
+   * Called with a marker's id and new position when the user drops it after dragging it.
+   * Markers can be dragged only when it is given.
+   */
+  readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
 }
+
+/** The class MapLibre gives every marker element. */
+const MARKER_CLASS = 'maplibregl-marker';
 
 /**
  * An interactive MapLibre map that fills its parent element.
@@ -39,13 +53,20 @@ export interface MapViewProps {
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
- * A click on the map calls `onMapClick` with the clicked position. `markers` are drawn once
- * the map has loaded.
+ * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
+ * not. `markers` are drawn once the map has loaded. Dropping a dragged marker calls
+ * `onMarkerDragEnd`; the parent then gives the marker its new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
  */
-export function MapView({ baseMap, initialBounds, markers, onMapClick }: MapViewProps) {
+export function MapView({
+  baseMap,
+  initialBounds,
+  markers,
+  onMapClick,
+  onMarkerDragEnd,
+}: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
@@ -63,16 +84,31 @@ export function MapView({ baseMap, initialBounds, markers, onMapClick }: MapView
     }),
     [t],
   );
-  // An effect event always sees the latest props, but is not a dependency of the effect, so
-  // a new `onMapClick` on each render does not create the map again.
-  const handleClick = useEffectEvent((lng: number, lat: number) => {
+  const draggable = onMarkerDragEnd !== undefined;
+
+  /** Turns a MapLibre position into a GeoPoint, or logs why it cannot and returns null. */
+  function toGeoPoint(lngLat: LngLat): GeoPoint | null {
+    // Past the antimeridian the map repeats the world, and longitudes go beyond ±180.
+    // wrap() brings them back into range.
+    const { lng, lat } = lngLat.wrap();
     const position = geoPoint({ lon: lng, lat });
     if (!position.ok) {
-      // MapLibre gives a wrapped longitude and a latitude within the map, so this is a bug.
-      logger.error('Map click outside valid coordinates', { lng, lat });
-      return;
+      // MapLibre gives a latitude within the map, so this is a bug.
+      logger.error('Map position outside valid coordinates', { lng, lat });
+      return null;
     }
-    onMapClick?.(position.value);
+    return position.value;
+  }
+
+  // Effect events always see the latest props, but are not dependencies of the effects, so
+  // new callbacks on each render do not create the map or the markers again.
+  const handleClick = useEffectEvent((lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onMapClick?.(position);
+  });
+  const handleDragEnd = useEffectEvent((id: string, lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onMarkerDragEnd?.(id, position);
   });
 
   useEffect(() => {
@@ -96,10 +132,10 @@ export function MapView({ baseMap, initialBounds, markers, onMapClick }: MapView
       setLoadedMap(map);
     });
     map.on('click', (event) => {
-      // Past the antimeridian the map repeats the world, and longitudes go beyond ±180.
-      // wrap() brings them back into range.
-      const { lng, lat } = event.lngLat.wrap();
-      handleClick(lng, lat);
+      // A click on a marker reaches the map too, also when a dragged marker is dropped.
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
+      handleClick(event.lngLat);
     });
 
     return () => {
@@ -115,13 +151,19 @@ export function MapView({ baseMap, initialBounds, markers, onMapClick }: MapView
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ position }) =>
-      new Marker().setLngLat([position.lon, position.lat]).addTo(loadedMap),
-    );
+    const placed = markers.map(({ id, position }) => {
+      const marker = new Marker({ draggable })
+        .setLngLat([position.lon, position.lat])
+        .addTo(loadedMap);
+      marker.on('dragend', () => {
+        handleDragEnd(id, marker.getLngLat());
+      });
+      return marker;
+    });
     return () => {
       for (const marker of placed) marker.remove();
     };
-  }, [loadedMap, markers]);
+  }, [loadedMap, markers, draggable]);
 
   return <div ref={containerRef} className="map-view" data-testid="map-view" />;
 }
