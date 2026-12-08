@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Giste
 
 import { act, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
+import { FakeApiKeyStorage } from './test/fake-api-key-storage';
 import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
+import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 
 /** A fake MapLibre `LngLat` that is already in range. */
@@ -213,6 +215,38 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
     expect(selectedFlags()).toEqual([false]);
+  });
+
+  it('routes the segment between the first two points with the saved key', () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+
+      expect(routingServices.requests.map((request) => [request.from, request.to])).toEqual([
+        [
+          { lon: -3.7, lat: 40.4 },
+          { lon: -3.6, lat: 40.5 },
+        ],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('has a settings button in the title bar', () => {

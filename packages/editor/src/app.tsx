@@ -15,6 +15,8 @@ import {
   moveControlPoint,
   removeControlPoint,
   type Route,
+  type SegmentEnds,
+  setSegmentGeometry,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
@@ -22,6 +24,7 @@ import { useMemo, useState } from 'react';
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { type MapMarker, MapView } from './ui/map/map-view';
+import { useSegmentRouting } from './ui/route/use-segment-routing';
 import type { Selection } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { SettingsButton } from './ui/settings/settings-button';
@@ -60,6 +63,11 @@ export function App() {
   const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
   const { controlPoints } = route;
   const [selection, setSelection] = useState<Selection>(null);
+  // Routes the segments that need it, and gives each its line. The failures are shown
+  // later.
+  useSegmentRouting(route, (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
+    setRoute((current) => setSegmentGeometry(current, ends, geometry));
+  });
   // Each control point is drawn as a marker with its number. useMemo keeps the same list
   // until the points change, so the map does not draw its markers again on every render.
   const markers = useMemo<readonly MapMarker[]>(
