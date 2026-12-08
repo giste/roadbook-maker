@@ -5,10 +5,11 @@ import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack } from '@m
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
 
-/** Where users sign up for a free OpenRouteService API key. */
-export const ORS_SIGNUP_URL = 'https://openrouteservice.org/dev/#/signup';
+/** The provider whose key this form edits. It becomes a prop when the form is generic. */
+const PROVIDER = ROUTING_PROVIDERS.openRouteService;
 
 /** The message shown after the last action, if any. */
 type Status = 'saved' | 'removed' | 'saveFailed' | 'removeFailed';
@@ -31,7 +32,7 @@ function StatusAlert({ status, message }: { status: Status; message: string }) {
  */
 export function ApiKeyForm() {
   const t = useTranslations('settings.apiKey');
-  const apiKey = useApiKey('openRouteService');
+  const apiKey = useApiKey(PROVIDER.id);
   // What the user is typing, which is only saved when they press Save.
   const [value, setValue] = useState(apiKey.key ?? '');
   const [remember, setRemember] = useState(true);
@@ -64,7 +65,7 @@ export function ApiKeyForm() {
           }}
           autoComplete="off"
         />
-        <Anchor href={ORS_SIGNUP_URL} target="_blank" rel="noreferrer" size="sm">
+        <Anchor href={PROVIDER.auth.signupUrl} target="_blank" rel="noreferrer" size="sm">
           {t('getKey')}
         </Anchor>
         <Checkbox

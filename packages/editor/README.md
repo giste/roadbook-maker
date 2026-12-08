@@ -69,7 +69,7 @@ Satellite imagery:
 
 How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
 
-- **First provider:** OpenRouteService Directions API (`/v2/directions/{profile}/geojson`), with the user's API key. It sits behind the `RoutingService` port, so GraphHopper (hosted API, or our own engine with custom models) or Esri can be added later.
+- **First provider:** OpenRouteService Directions API, run by HeiGIT, at `https://api.heigit.org/openrouteservice/v2/directions` (the old host `api.openrouteservice.org` was removed in November 2026), with the user's API key. Users get a key with a free HeiGIT account at `https://account.heigit.org/signup`. It sits behind the `RoutingService` port, so GraphHopper (hosted API, or our own engine with custom models) or Esri can be added later.
 - **How it works:**
   - The user places **control points** in order. They are sent to the router, which returns a LineString (with elevation if requested), the distance per segment, and `way_points` (the indices in the geometry where each control point falls).
   - Click on the map: add a point at the end. Click on the line: insert an intermediate point (Turf `nearestPointOnLine` plus `way_points` to find the segment). Drag a point: re-route with a debounce (about 300 ms), ideally only the affected segments.
@@ -77,6 +77,7 @@ How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
   - Long routes: route in chunks and join the results (the free plan limits points and requests).
 - **The resulting geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
 - **Self-contained folder:** `src/routing/` holds the `RoutingService` port, the provider descriptions and the adapters, together and not split across `ports/` and `infrastructure/`. It does not import React, the UI or roadbook terms, and only the rest of the app imports from it. Once the OpenRouteService adapter works and the API is stable, it is meant to become a reusable package, `@giste/routing`, with `GeoPoint` moved to a `@giste/geo` package that both it and `roadbook-core` use (both need approval, AGENTS.md §4).
+- **Providers** (`src/routing/routing-providers.ts`): `ROUTING_PROVIDERS` describes each provider by id: its product name and what it needs from the user (`auth`: `none`, or `apiKey` with a sign-up link). `RoutingProviderId` comes from `ROUTING_PROVIDER_IDS`. For now there is only OpenRouteService.
 - **The port** (`src/routing/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
 
 ## API keys (planned)

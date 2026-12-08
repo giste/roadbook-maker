@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FakeApiKeyStorage } from '../../test/fake-api-key-storage';
 import { renderWithProviders } from '../../test/render';
-import { ApiKeyForm, ORS_SIGNUP_URL } from './api-key-form';
+import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
+import { ApiKeyForm } from './api-key-form';
 
 /** The key input, found by its label. */
 const keyInput = () => screen.getByLabelText<HTMLInputElement>('OpenRouteService API key');
@@ -41,7 +42,7 @@ describe('ApiKeyForm', () => {
     renderWithProviders(<ApiKeyForm />);
 
     const link = screen.getByRole('link', { name: 'Get a free key' });
-    expect(link).toHaveAttribute('href', ORS_SIGNUP_URL);
+    expect(link).toHaveAttribute('href', ROUTING_PROVIDERS.openRouteService.auth.signupUrl);
     expect(link).toHaveAttribute('target', '_blank');
   });
 

@@ -3,7 +3,7 @@
 
 import { err, ok, type Result } from '@roadbook-maker/core';
 
-import type { RoutingProviderId } from '../../routing/routing-service';
+import type { RoutingProviderId } from '../../routing/routing-providers';
 
 /**
  * The name of the browser storage entry that holds a provider's API key, one per provider.
