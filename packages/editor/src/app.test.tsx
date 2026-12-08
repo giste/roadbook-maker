@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { act, fireEvent, screen } from '@testing-library/react';
+import { ok } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -244,6 +245,52 @@ describe('App', () => {
           { lon: -3.6, lat: 40.5 },
         ],
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a dashed line until a segment is routed, then its route', async () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+      const features = () =>
+        (map?.getSource('map-view-lines')?.data as { features: unknown[] }).features;
+
+      expect(features()).toMatchObject([
+        {
+          properties: { dashed: true },
+          geometry: {
+            coordinates: [
+              [-3.7, 40.4],
+              [-3.6, 40.5],
+            ],
+          },
+        },
+      ]);
+
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+      const request = routingServices.requests[0];
+      await act(async () => {
+        request?.answer(ok({ coordinates: [request.from, request.to] }));
+        await Promise.resolve();
+      });
+
+      expect(features()).toMatchObject([{ properties: { dashed: false } }]);
     } finally {
       vi.useRealTimers();
     }

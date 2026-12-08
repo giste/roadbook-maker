@@ -4,7 +4,11 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map-view.css';
 
+import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import {
+  type FilterSpecification,
+  type GeoJSONSource,
+  type LineLayerSpecification,
   type LngLat,
   type LngLatBoundsLike,
   MapLibreMap,
@@ -26,6 +30,15 @@ export interface MapMarker {
   readonly label?: string;
 }
 
+/** A line drawn on the map, identified by `id`. */
+export interface MapLine {
+  readonly id: string;
+  /** Its points, in order. */
+  readonly coordinates: readonly GeoPoint[];
+  /** Drawn dashed and thinner, for example for a line that is not final yet. */
+  readonly dashed?: boolean;
+}
+
 /** Props of {@link MapView}. */
 export interface MapViewProps {
   /** The base map drawn under everything else. */
@@ -34,6 +47,8 @@ export interface MapViewProps {
   readonly initialBounds: LngLatBoundsLike;
   /** The markers drawn on the map, if any. */
   readonly markers?: readonly MapMarker[];
+  /** The lines drawn on the map, under the markers, if any. */
+  readonly lines?: readonly MapLine[];
   /** The id of the marker drawn as selected, if any. */
   readonly selectedMarkerId?: string;
   /** Called with the position the user clicked on the map, if given. */
@@ -45,6 +60,67 @@ export interface MapViewProps {
   readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
   /** Called with a marker's id when the user clicks it (not when they drag it). */
   readonly onMarkerClick?: (id: string) => void;
+}
+
+/** The GeoJSON source of the lines, and its layers. */
+const LINES_SOURCE = 'map-view-lines';
+const LINES_CASING_LAYER = 'map-view-lines-casing';
+const LINES_LAYER = 'map-view-lines';
+const DASHED_LINES_LAYER = 'map-view-lines-dashed';
+
+/**
+ * The colors of the lines. The base maps are light whatever the app's color scheme, so they
+ * use the light scheme's primary, with its content color as a casing that sets the line
+ * apart from the roads under it.
+ */
+const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
+const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
+
+/** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
+function linesData(lines: readonly MapLine[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: lines.map((line) => ({
+      type: 'Feature' as const,
+      id: line.id,
+      properties: { dashed: line.dashed ?? false },
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: line.coordinates.map(({ lon, lat }) => [lon, lat]),
+      },
+    })),
+  };
+}
+
+/** Adds the source and the layers of the lines to a map that has loaded. */
+function addLineLayers(map: MapLibreMap, lines: readonly MapLine[]): void {
+  map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
+  const solid: FilterSpecification = ['!', ['get', 'dashed']];
+  // Rounded joins and ends, so the line looks continuous where segments meet.
+  const layout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' };
+  map.addLayer({
+    id: LINES_CASING_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: solid,
+    layout,
+    paint: { 'line-color': LINE_CASING_COLOR, 'line-width': 8 },
+  });
+  map.addLayer({
+    id: LINES_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: solid,
+    layout,
+    paint: { 'line-color': LINE_COLOR, 'line-width': 5 },
+  });
+  map.addLayer({
+    id: DASHED_LINES_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: ['get', 'dashed'],
+    paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
+  });
 }
 
 /** The class MapLibre gives every marker element. */
@@ -86,6 +162,7 @@ export function MapView({
   baseMap,
   initialBounds,
   markers,
+  lines,
   selectedMarkerId,
   onMapClick,
   onMarkerDragEnd,
@@ -173,6 +250,18 @@ export function MapView({
     // changes.
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
   }, [baseMap.styleUrl, initialBounds, locale, logger]);
+
+  // Draws the lines: adds their source and layers the first time, and gives the source the
+  // new lines afterwards. A map created again has neither, so they are added to it.
+  useEffect(() => {
+    if (loadedMap === null || lines === undefined) return;
+    const source = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
+    if (source === undefined) {
+      addLineLayers(loadedMap, lines);
+    } else {
+      void source.setData(linesData(lines));
+    }
+  }, [loadedMap, lines]);
 
   // Draws the markers. When they change, or the map is created again, the cleanup removes
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.

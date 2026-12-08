@@ -10,7 +10,24 @@
  * their removal.
  */
 
-import type { ControlPosition, IControl, LngLatLike, MapOptions, MarkerOptions } from 'maplibre-gl';
+import type {
+  AddLayerObject,
+  ControlPosition,
+  IControl,
+  LngLatLike,
+  MapOptions,
+  MarkerOptions,
+} from 'maplibre-gl';
+
+/** Fake `GeoJSONSource`: it keeps the last data it was given. */
+export class FakeGeoJSONSource {
+  constructor(public data: unknown) {}
+
+  setData(data: unknown): this {
+    this.data = data;
+    return this;
+  }
+}
 
 /** Fake `MapLibreMap`. Every instance is recorded in {@link FakeMapLibreMap.instances}. */
 export class FakeMapLibreMap {
@@ -24,6 +41,10 @@ export class FakeMapLibreMap {
   }
 
   readonly controls: { control: IControl; position: ControlPosition | undefined }[] = [];
+  /** The GeoJSON sources added, by id. */
+  readonly sources = new Map<string, FakeGeoJSONSource>();
+  /** The layers added, in order (the last is drawn on top). */
+  readonly layers: AddLayerObject[] = [];
   removed = false;
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
@@ -38,6 +59,20 @@ export class FakeMapLibreMap {
 
   on(type: string, listener: (event: unknown) => void): this {
     (this.listeners[type] ??= []).push(listener);
+    return this;
+  }
+
+  addSource(id: string, source: { data: unknown }): this {
+    this.sources.set(id, new FakeGeoJSONSource(source.data));
+    return this;
+  }
+
+  getSource(id: string): FakeGeoJSONSource | undefined {
+    return this.sources.get(id);
+  }
+
+  addLayer(layer: AddLayerObject): this {
+    this.layers.push(layer);
     return this;
   }
 

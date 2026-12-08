@@ -23,7 +23,7 @@ import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { type MapMarker, MapView } from './ui/map/map-view';
+import { type MapLine, type MapMarker, MapView } from './ui/map/map-view';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import type { Selection } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
@@ -73,6 +73,22 @@ export function App() {
   const markers = useMemo<readonly MapMarker[]>(
     () => controlPoints.map((point, index) => ({ ...point, label: String(index + 1) })),
     [controlPoints],
+  );
+  // Each segment is drawn as a line: its route along the roads once routed, or a dashed
+  // straight line between its two points while it needs routing.
+  const lines = useMemo<readonly MapLine[]>(
+    () =>
+      route.segments.flatMap((segment, index) => {
+        const from = controlPoints[index];
+        const to = controlPoints[index + 1];
+        // Both exist by the route's rule; the check narrows them for the compiler.
+        if (from === undefined || to === undefined) return [];
+        const id = `${from.id}>${to.id}`;
+        return segment.geometry === null
+          ? [{ id, coordinates: [from.position, to.position], dashed: true }]
+          : [{ id, coordinates: segment.geometry }];
+      }),
+    [route.segments, controlPoints],
   );
 
   function removeSelected() {
@@ -155,6 +171,7 @@ export function App() {
           baseMap={DEFAULT_BASE_MAP}
           initialBounds={INITIAL_BOUNDS}
           markers={markers}
+          lines={lines}
           selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}

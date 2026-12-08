@@ -3,13 +3,14 @@
 
 import { act, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
+import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { type MapMarker, MapView } from './map-view';
+import { type MapLine, type MapMarker, MapView } from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
@@ -395,5 +396,120 @@ describe('MapView', () => {
     expect(() => {
       FakeMarker.placed()[0]?.click();
     }).not.toThrow();
+  });
+
+  describe('lines', () => {
+    const ROUTED: MapLine = {
+      id: 'routed',
+      coordinates: [MADRID.position, at(-3.8, 40.2), TOLEDO.position],
+    };
+    const PENDING: MapLine = {
+      id: 'pending',
+      coordinates: [TOLEDO.position, MADRID.position],
+      dashed: true,
+    };
+
+    /** The data of the lines' source, if it was added. */
+    const linesData = (map = FakeMapLibreMap.instances[0]) =>
+      map?.getSource('map-view-lines')?.data;
+
+    it('adds a source with the lines as GeoJSON once the map has loaded', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED, PENDING]} />,
+      );
+      expect(linesData()).toBeUndefined();
+
+      loadMap();
+
+      expect(linesData()).toEqual({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'routed',
+            properties: { dashed: false },
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-3.7, 40.4],
+                [-3.8, 40.2],
+                [-4.0, 39.9],
+              ],
+            },
+          },
+          {
+            type: 'Feature',
+            id: 'pending',
+            properties: { dashed: true },
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-4.0, 39.9],
+                [-3.7, 40.4],
+              ],
+            },
+          },
+        ],
+      });
+    });
+
+    it('draws solid lines in the primary color over a casing, and dashed lines apart', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.layers).toMatchObject([
+        {
+          id: 'map-view-lines-casing',
+          filter: ['!', ['get', 'dashed']],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.onPrimary },
+        },
+        {
+          id: 'map-view-lines',
+          filter: ['!', ['get', 'dashed']],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.primary },
+        },
+        {
+          id: 'map-view-lines-dashed',
+          filter: ['get', 'dashed'],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.primary, 'line-dasharray': [2, 2] },
+        },
+      ]);
+    });
+
+    it('gives the source the new lines when they change, without adding layers again', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[PENDING]} />);
+
+      expect(linesData()).toMatchObject({ features: [{ id: 'pending' }] });
+      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(3);
+    });
+
+    it('adds the lines to a new map when the map is created again', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={[
+            [0, 0],
+            [1, 1],
+          ]}
+          lines={[ROUTED]}
+        />,
+      );
+      const newMap = FakeMapLibreMap.instances[1];
+      loadMap(newMap);
+
+      expect(linesData(newMap)).toMatchObject({ features: [{ id: 'routed' }] });
+    });
   });
 });
