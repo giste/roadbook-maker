@@ -11,14 +11,14 @@ import {
 } from '@roadbook-maker/core';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RoutedPath } from '../../routing/routing-service';
 import { FakeApiKeyStorage } from '../../test/fake-api-key-storage';
 import { type FakeRouteRequest, FakeRoutingServices } from '../../test/fake-routing-services';
 import { ApiKeyProvider } from '../api-key-context';
 import { RoutingServiceProvider } from '../routing-service-context';
-import { useRoute } from './use-route';
+import { ROUTE_DEBOUNCE_MS, useRoute } from './use-route';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -69,7 +69,22 @@ async function answer(
   });
 }
 
+/** Moves the fake clock forward. Timers update React state, so it goes inside act(). */
+function wait(milliseconds: number) {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+}
+
 describe('useRoute', () => {
+  // Fake timers, so the tests move the clock instead of waiting for the debounce.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([{ points: [] }, { points: [A] }])(
     'is idle and asks nothing with $points.length points',
     ({ points }) => {
@@ -115,11 +130,24 @@ describe('useRoute', () => {
     expect(result.current).toEqual({ status: 'failed', error: { kind: 'noRouteFound' } });
   });
 
-  it('routes again when the points change, and is routing until the new answer', async () => {
+  it('routes the first points at once', () => {
+    const { routingServices } = renderUseRoute([A, B]);
+
+    expect(routingServices.requests).toHaveLength(1);
+  });
+
+  it('routes changed points once they have stayed the same for the debounce time', async () => {
     const { result, rerender, routingServices } = renderUseRoute([A, B]);
     await answer(routingServices.requests[0], ok(PATH));
 
     rerender({ points: [A, B, C] });
+    wait(ROUTE_DEBOUNCE_MS - 1);
+
+    // Still the old answer's points: waiting, so routing, and nothing asked yet.
+    expect(result.current).toEqual({ status: 'routing' });
+    expect(routingServices.requests).toHaveLength(1);
+
+    wait(1);
 
     expect(result.current).toEqual({ status: 'routing' });
     expect(routingServices.requests).toHaveLength(2);
@@ -130,9 +158,34 @@ describe('useRoute', () => {
     ]);
   });
 
+  it('routes quick changes once, with the last points', () => {
+    const { rerender, routingServices } = renderUseRoute([A, B]);
+
+    rerender({ points: [A, C] });
+    wait(ROUTE_DEBOUNCE_MS / 2);
+    rerender({ points: [B, C] });
+    wait(ROUTE_DEBOUNCE_MS / 2);
+    rerender({ points: [A, B, C] });
+    wait(ROUTE_DEBOUNCE_MS);
+
+    expect(routingServices.requests.map((request) => request.controlPoints)).toEqual([
+      [A.position, B.position],
+      [A.position, B.position, C.position],
+    ]);
+  });
+
+  it('is idle at once when the points drop below two, without waiting', () => {
+    const { result, rerender } = renderUseRoute([A, B]);
+
+    rerender({ points: [A] });
+
+    expect(result.current).toEqual({ status: 'idle' });
+  });
+
   it('ignores the answer for points that changed before it arrived', async () => {
     const { result, rerender, routingServices } = renderUseRoute([A, B]);
     rerender({ points: [A, B, C] });
+    wait(ROUTE_DEBOUNCE_MS);
     const [oldRequest, newRequest] = routingServices.requests;
 
     await answer(newRequest, ok(PATH));
