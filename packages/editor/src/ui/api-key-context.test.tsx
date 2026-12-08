@@ -1,44 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { err, ok } from '@roadbook-maker/core';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { FakeApiKeyStorage } from '../test/fake-api-key-storage';
 import { ApiKeyProvider, type ApiKeyStorage, useApiKey } from './api-key-context';
 
-/** A storage kept in memory, that remembers where the key was saved. */
-class FakeApiKeyStorage implements ApiKeyStorage {
-  key: string | null;
-  remember: boolean | null = null;
-
-  constructor(key: string | null = null) {
-    this.key = key;
-  }
-
-  load() {
-    return this.key;
-  }
-
-  save(key: string, remember: boolean) {
-    this.key = key;
-    this.remember = remember;
-    return ok(undefined);
-  }
-
-  clear() {
-    this.key = null;
-    return ok(undefined);
-  }
+/** A storage that the browser blocks: nothing can be saved or removed. */
+function blockedStorage(): FakeApiKeyStorage {
+  const storage = new FakeApiKeyStorage();
+  storage.blocked = true;
+  return storage;
 }
-
-/** A storage that the browser blocks: nothing can be read, saved or removed. */
-const blockedStorage: ApiKeyStorage = {
-  load: () => null,
-  save: () => err({ kind: 'storageUnavailable' }),
-  clear: () => err({ kind: 'storageUnavailable' }),
-};
 
 /** Renders `useApiKey` inside an `ApiKeyProvider` with the given storage. */
 function renderUseApiKey(storage: ApiKeyStorage) {
@@ -77,7 +52,7 @@ describe('useApiKey', () => {
   });
 
   it('save sets the key in memory and returns the error when storage fails', () => {
-    const { result } = renderUseApiKey(blockedStorage);
+    const { result } = renderUseApiKey(blockedStorage());
 
     let saveResult;
     act(() => {
@@ -103,7 +78,7 @@ describe('useApiKey', () => {
   });
 
   it('clear forgets the key and returns the error when storage fails', () => {
-    const { result } = renderUseApiKey(blockedStorage);
+    const { result } = renderUseApiKey(blockedStorage());
     act(() => {
       result.current.save('new-key', false);
     });

@@ -5,5 +5,19 @@
     "zoomOut": "Zoom out",
     "resetBearing": "Drag to rotate map, click to reset north",
     "toggleAttribution": "Toggle attribution"
+  },
+  "settings": {
+    "apiKey": {
+      "label": "OpenRouteService API key",
+      "description": "Needed to draw routes that follow roads. It is stored only in this browser.",
+      "getKey": "Get a free key",
+      "remember": "Remember on this device",
+      "save": "Save",
+      "remove": "Remove",
+      "saved": "Key saved.",
+      "removed": "Key removed.",
+      "saveFailed": "This browser does not let the app store the key. It will work until you close this tab.",
+      "removeFailed": "The key could not be removed from this browser's storage."
+    }
   }
 }

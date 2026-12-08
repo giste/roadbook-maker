@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { FakeApiKeyStorage } from '../../test/fake-api-key-storage';
+import { renderWithProviders } from '../../test/render';
+import { ApiKeyForm, ORS_SIGNUP_URL } from './api-key-form';
+
+/** The key input, found by its label. */
+const keyInput = () => screen.getByLabelText<HTMLInputElement>('OpenRouteService API key');
+const saveButton = () => screen.getByRole('button', { name: 'Save' });
+
+/** A storage that the browser blocks, holding `key`. */
+function blockedStorage(key: string | null = null): FakeApiKeyStorage {
+  const storage = new FakeApiKeyStorage(key);
+  storage.blocked = true;
+  return storage;
+}
+
+describe('ApiKeyForm', () => {
+  it('starts empty, with Save disabled and no Remove, when there is no key', () => {
+    renderWithProviders(<ApiKeyForm />);
+
+    expect(keyInput().value).toBe('');
+    expect(saveButton()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('starts with the saved key, and Remove', () => {
+    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: new FakeApiKeyStorage('saved-key') });
+
+    expect(keyInput().value).toBe('saved-key');
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+  });
+
+  it('links to the OpenRouteService sign-up page in a new tab', () => {
+    renderWithProviders(<ApiKeyForm />);
+
+    const link = screen.getByRole('link', { name: 'Get a free key' });
+    expect(link).toHaveAttribute('href', ORS_SIGNUP_URL);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('keeps Save disabled when the key is only spaces', () => {
+    renderWithProviders(<ApiKeyForm />);
+
+    fireEvent.change(keyInput(), { target: { value: '   ' } });
+
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('saves the trimmed key on this device and says so', () => {
+    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />);
+
+    fireEvent.change(keyInput(), { target: { value: '  new-key  ' } });
+    fireEvent.click(saveButton());
+
+    expect(apiKeyStorage.key).toBe('new-key');
+    expect(apiKeyStorage.remember).toBe(true);
+    expect(screen.getByRole('status')).toHaveTextContent('Key saved.');
+  });
+
+  it('saves the key only for this session when Remember is unchecked', () => {
+    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />);
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Remember on this device' }));
+    fireEvent.click(saveButton());
+
+    expect(apiKeyStorage.remember).toBe(false);
+  });
+
+  it('warns that the key only lasts until the tab is closed when storage is blocked', () => {
+    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: blockedStorage() });
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.click(saveButton());
+
+    expect(screen.getByRole('alert')).toHaveTextContent('It will work until you close this tab.');
+    // The key is still usable, so Remove appears.
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+  });
+
+  it('removes the key, empties the input and says so', () => {
+    const { apiKeyStorage } = renderWithProviders(<ApiKeyForm />, {
+      apiKeyStorage: new FakeApiKeyStorage('saved-key'),
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(apiKeyStorage.key).toBeNull();
+    expect(keyInput().value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Key removed.');
+  });
+
+  it('says the key could not be removed when storage is blocked', () => {
+    renderWithProviders(<ApiKeyForm />, { apiKeyStorage: blockedStorage('saved-key') });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The key could not be removed from this browser's storage.",
+    );
+  });
+
+  it('shows its texts in Spanish', () => {
+    renderWithProviders(<ApiKeyForm />, { locale: 'es' });
+
+    expect(screen.getByLabelText('Clave de API de OpenRouteService')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument();
+  });
+});
