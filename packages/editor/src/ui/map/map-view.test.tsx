@@ -3,7 +3,7 @@
 
 import { screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FakeMapLibreMap, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
@@ -14,6 +14,14 @@ const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
   [5, 44],
 ];
+
+/**
+ * A MapLibre click event at `lngLat`. `wrap()` returns `wrapped`, the position MapLibre
+ * would bring the longitude back to (the same one by default).
+ */
+function clickEvent(lngLat: { lng: number; lat: number }, wrapped = lngLat) {
+  return { lngLat: { ...lngLat, wrap: () => wrapped } };
+}
 
 describe('MapView', () => {
   it('creates a map in its container with the base map style and the initial bounds', () => {
@@ -76,5 +84,71 @@ describe('MapView', () => {
     FakeMapLibreMap.instances[0]?.fire('error', { error: failure });
 
     expect(logger.entries).toEqual([{ level: 'error', message: 'Map error', details: [failure] }]);
+  });
+
+  it('calls onMapClick with the clicked position', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
+  });
+
+  it('wraps the longitude of a click past the antimeridian', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire(
+      'click',
+      clickEvent({ lng: 356.3, lat: 40.4 }, { lng: -3.7, lat: 40.4 }),
+    );
+
+    expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
+  });
+
+  it('uses the latest onMapClick without creating the map again', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={first} />,
+    );
+
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={second} />);
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(FakeMapLibreMap.instances).toHaveLength(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a click when there is no onMapClick', () => {
+    renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+
+    expect(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    }).not.toThrow();
+  });
+
+  it('logs a click outside valid coordinates and does not call onMapClick', () => {
+    const onMapClick = vi.fn();
+    const { logger } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: 0, lat: 95 }));
+
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(logger.entries).toEqual([
+      {
+        level: 'error',
+        message: 'Map click outside valid coordinates',
+        details: [{ lng: 0, lat: 95 }],
+      },
+    ]);
   });
 });

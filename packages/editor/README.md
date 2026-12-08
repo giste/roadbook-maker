@@ -51,6 +51,8 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 
 `MapView` (`src/ui/map/map-view.tsx`) renders an element that fills its parent, creates a MapLibre map in it with the base map's style and an initial area, and removes the map when it unmounts. It shows MapLibre's attribution and its navigation control (zoom and compass). The editor opens on mainland Spain and the Balearic Islands (`INITIAL_BOUNDS` in `src/app.tsx`).
 
+**Clicks:** `onMapClick(position)` receives the clicked position as a `GeoPoint`, with the longitude wrapped into [-180, 180] (past the antimeridian the map repeats the world). It is read through `useEffectEvent`, so a new callback on each render does not create the map again. The map knows nothing about control points: `App` decides what a click does.
+
 **MapLibre's worker:** MapLibre decodes vector tiles in a Web Worker, and by default looks for the worker file next to its own main file. Vite moves that file when it bundles MapLibre, so `src/ui/map/maplibre-worker.ts` (imported once in `src/main.tsx`) gives MapLibre the worker's real URL with `setWorkerUrl()`, using Vite's `?worker&url` import. Without it, only the raster relief appears and the console shows "Worker failed to load".
 
 MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `MapLibreMap` instance and add their own sources and layers.

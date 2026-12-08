@@ -4,7 +4,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { type LngLatBoundsLike, MapLibreMap, NavigationControl } from 'maplibre-gl';
-import { useEffect, useMemo, useRef } from 'react';
+import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
@@ -16,6 +17,8 @@ export interface MapViewProps {
   readonly baseMap: BaseMap;
   /** The area shown when the map opens, as `[[west, south], [east, north]]` in degrees. */
   readonly initialBounds: LngLatBoundsLike;
+  /** Called with the position the user clicked on the map, if given. */
+  readonly onMapClick?: (position: GeoPoint) => void;
 }
 
 /**
@@ -28,10 +31,12 @@ export interface MapViewProps {
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
+ * A click on the map calls `onMapClick` with the clicked position.
+ *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
  */
-export function MapView({ baseMap, initialBounds }: MapViewProps) {
+export function MapView({ baseMap, initialBounds, onMapClick }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const logger = useLogger();
   const t = useTranslations('map');
@@ -47,6 +52,17 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
     }),
     [t],
   );
+  // An effect event always sees the latest props, but is not a dependency of the effect, so
+  // a new `onMapClick` on each render does not create the map again.
+  const handleClick = useEffectEvent((lng: number, lat: number) => {
+    const position = geoPoint({ lon: lng, lat });
+    if (!position.ok) {
+      // MapLibre gives a wrapped longitude and a latitude within the map, so this is a bug.
+      logger.error('Map click outside valid coordinates', { lng, lat });
+      return;
+    }
+    onMapClick?.(position.value);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,6 +80,12 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
     map.addControl(new NavigationControl(), 'top-right');
     map.on('error', (event) => {
       logger.error('Map error', event.error);
+    });
+    map.on('click', (event) => {
+      // Past the antimeridian the map repeats the world, and longitudes go beyond ±180.
+      // wrap() brings them back into range.
+      const { lng, lat } = event.lngLat.wrap();
+      handleClick(lng, lat);
     });
 
     return () => {
