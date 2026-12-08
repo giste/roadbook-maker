@@ -31,22 +31,17 @@ function point(lon: number, lat: number): GeoPoint {
 
 describe.skipIf(apiKey === null)('OpenRouteServiceRouting against the real API', () => {
   it(
-    'routes through Madrid: start, a point in between, and end',
+    'routes through Madrid along the roads',
     async () => {
       const routing = new OpenRouteServiceRouting({ apiKey: apiKey ?? '' });
-      const result = await routing.route([
+      const result = await routing.route(
         point(-3.7038, 40.4168), // Puerta del Sol
-        point(-3.6921, 40.4194), // Cibeles
         point(-3.6883, 40.4531), // Santiago Bernabéu
-      ]);
+      );
 
       if (!result.ok) throw new Error(`Routing failed: ${result.error.kind}`);
-      const { coordinates, controlPointIndices } = result.value;
-      expect(coordinates.length).toBeGreaterThan(2);
-      // One index per control point: the first at the start of the line, the last at its end.
-      expect(controlPointIndices).toHaveLength(3);
-      expect(controlPointIndices[0]).toBe(0);
-      expect(controlPointIndices[2]).toBe(coordinates.length - 1);
+      // Along the roads, so with points in between, not a straight line.
+      expect(result.value.coordinates.length).toBeGreaterThan(2);
     },
     TIMEOUT_MS,
   );
@@ -55,7 +50,7 @@ describe.skipIf(apiKey === null)('OpenRouteServiceRouting against the real API',
     'answers invalidKey to a wrong key',
     async () => {
       const routing = new OpenRouteServiceRouting({ apiKey: 'not-a-real-key' });
-      const result = await routing.route([point(-3.7038, 40.4168), point(-3.6883, 40.4531)]);
+      const result = await routing.route(point(-3.7038, 40.4168), point(-3.6883, 40.4531));
 
       expect(result).toEqual({ ok: false, error: { kind: 'invalidKey' } });
     },

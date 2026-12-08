@@ -16,19 +16,22 @@ function failingWith(error: RoutingError): RoutingService {
 describe('checkApiKey', () => {
   it('is valid when the service returns a route', async () => {
     const service: RoutingService = {
-      route: () => Promise.resolve(ok({ coordinates: [], controlPointIndices: [] })),
+      route: () => Promise.resolve(ok({ coordinates: [] })),
     };
     expect(await checkApiKey(service)).toBe('valid');
   });
 
-  it('asks for a route through two points', async () => {
+  it('asks for one route between two points', async () => {
     const route = vi.fn<RoutingService['route']>(() =>
       Promise.resolve(err({ kind: 'network' } as const)),
     );
     await checkApiKey({ route });
 
     expect(route).toHaveBeenCalledOnce();
-    expect(route.mock.calls[0]?.[0]).toHaveLength(2);
+    // Two different points, so the service has a route to compute.
+    const [from, to] = route.mock.calls[0] ?? [];
+    expect(from).toBeDefined();
+    expect(from).not.toEqual(to);
   });
 
   it.each([
