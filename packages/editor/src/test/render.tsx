@@ -10,9 +10,11 @@ import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locales';
 import { ApiKeyProvider } from '../ui/api-key-context';
 import { KeyCheckerProvider } from '../ui/key-checker-context';
 import { LoggerProvider } from '../ui/logger-context';
+import { RoutingServiceProvider } from '../ui/routing-service-context';
 import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
 import { FakeKeyChecker } from './fake-key-checker';
+import { FakeRoutingServices } from './fake-routing-services';
 
 /** Options of {@link renderWithProviders}. */
 export interface RenderWithProvidersOptions {
@@ -22,6 +24,8 @@ export interface RenderWithProvidersOptions {
   readonly apiKeyStorage?: FakeApiKeyStorage;
   /** What checks API keys. A {@link FakeKeyChecker} that finds every key valid if absent. */
   readonly keyChecker?: FakeKeyChecker;
+  /** The routing services. A {@link FakeRoutingServices} if absent. */
+  readonly routingServices?: FakeRoutingServices;
 }
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
@@ -32,12 +36,14 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly apiKeyStorage: FakeApiKeyStorage;
   /** The key checker, to check which keys were checked. */
   readonly keyChecker: FakeKeyChecker;
+  /** The routing services, to check and answer route requests. */
+  readonly routingServices: FakeRoutingServices;
 }
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
- * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage}
- * and a {@link FakeKeyChecker}. The providers are a Testing Library `wrapper`, so `rerender`
+ * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage},
+ * a {@link FakeKeyChecker} and {@link FakeRoutingServices}. The providers are a Testing Library `wrapper`, so `rerender`
  * keeps them.
  *
  * @param ui - The component to render.
@@ -51,6 +57,7 @@ export function renderWithProviders(
     locale = DEFAULT_LOCALE,
     apiKeyStorage = new FakeApiKeyStorage(),
     keyChecker = new FakeKeyChecker(),
+    routingServices = new FakeRoutingServices(),
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
@@ -61,7 +68,11 @@ export function renderWithProviders(
         <I18nProvider locale={locale}>
           <ThemeProvider>
             <ApiKeyProvider storage={apiKeyStorage}>
-              <KeyCheckerProvider checker={keyChecker}>{children}</KeyCheckerProvider>
+              <KeyCheckerProvider checker={keyChecker}>
+                <RoutingServiceProvider createService={routingServices.create}>
+                  {children}
+                </RoutingServiceProvider>
+              </KeyCheckerProvider>
             </ApiKeyProvider>
           </ThemeProvider>
         </I18nProvider>
@@ -70,5 +81,5 @@ export function renderWithProviders(
   }
 
   const result = render(ui, { wrapper: Providers });
-  return { ...result, logger, apiKeyStorage, keyChecker };
+  return { ...result, logger, apiKeyStorage, keyChecker, routingServices };
 }

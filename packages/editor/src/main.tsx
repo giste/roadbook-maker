@@ -21,6 +21,7 @@ import { createRoutingService } from './routing/create-routing-service';
 import { ApiKeyProvider } from './ui/api-key-context';
 import { type KeyChecker, KeyCheckerProvider } from './ui/key-checker-context';
 import { LoggerProvider } from './ui/logger-context';
+import { RoutingServiceProvider } from './ui/routing-service-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
 
 const rootElement = document.getElementById('root');
@@ -50,7 +51,9 @@ createRoot(rootElement).render(
         <ThemeProvider>
           <ApiKeyProvider storage={apiKeyStorage}>
             <KeyCheckerProvider checker={keyChecker}>
-              <App />
+              <RoutingServiceProvider createService={createRoutingService}>
+                <App />
+              </RoutingServiceProvider>
             </KeyCheckerProvider>
           </ApiKeyProvider>
         </ThemeProvider>
