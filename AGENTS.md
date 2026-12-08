@@ -109,8 +109,9 @@ packages/
     src/export/      GPX (future)
   editor/            The web app (Vite + React)
     src/application/    Use cases with real logic: recompute route and totals, move point, import with migration
-    src/ports/          Interfaces: RoutingService, RoadbookStorage, ElevationService
-    src/infrastructure/ Adapters: OpenRouteServiceAdapter, IndexedDbStorage, FileStorage
+    src/ports/          Interfaces: RoadbookStorage, ElevationService
+    src/infrastructure/ Adapters: IndexedDbStorage, FileStorage
+    src/routing/        RoutingService port, provider descriptions and adapters (a future reusable package)
     src/state/          Zustand stores
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations

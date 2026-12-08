@@ -5,7 +5,7 @@ import type { Result } from '@roadbook-maker/core';
 import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react';
 
 import type { KeyStorageError } from '../infrastructure/storage/api-key-storage';
-import { ROUTING_PROVIDER_IDS, type RoutingProviderId } from '../ports/routing-service';
+import { ROUTING_PROVIDER_IDS, type RoutingProviderId } from '../routing/routing-service';
 
 /**
  * Where API keys are kept between visits, one per provider. The app uses the browser

@@ -8,16 +8,17 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing-planned)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
-| Folder                | Contents                                                                 |
-| --------------------- | ------------------------------------------------------------------------ |
-| `src/application/`    | Use cases with real logic                                                |
-| `src/ports/`          | Interfaces to the outside world (`RoutingService`, `RoadbookStorage`, …) |
-| `src/infrastructure/` | Adapters that implement the ports                                        |
-| `src/state/`          | Zustand stores                                                           |
-| `src/ui/`             | React components, map, tulip editor                                      |
-| `src/i18n/`           | Translations                                                             |
+| Folder                | Contents                                                            |
+| --------------------- | ------------------------------------------------------------------- |
+| `src/application/`    | Use cases with real logic                                           |
+| `src/ports/`          | Interfaces to the outside world (`RoadbookStorage`, …)              |
+| `src/infrastructure/` | Adapters that implement the ports                                   |
+| `src/routing/`        | Routing port, provider descriptions and adapters (a future package) |
+| `src/state/`          | Zustand stores                                                      |
+| `src/ui/`             | React components, map, tulip editor                                 |
+| `src/i18n/`           | Translations                                                        |
 
 ## Running
 
@@ -75,7 +76,8 @@ How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
   - Each segment has a mode: `"routed"`, or `"manual"` (a straight line or drawn by hand, for tracks the router does not know).
   - Long routes: route in chunks and join the results (the free plan limits points and requests).
 - **The resulting geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
-- **The port** (`src/ports/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
+- **Self-contained folder:** `src/routing/` holds the `RoutingService` port, the provider descriptions and the adapters, together and not split across `ports/` and `infrastructure/`. It does not import React, the UI or roadbook terms, and only the rest of the app imports from it. Once the OpenRouteService adapter works and the API is stable, it is meant to become a reusable package, `@giste/routing`, with `GeoPoint` moved to a `@giste/geo` package that both it and `roadbook-core` use (both need approval, AGENTS.md §4).
+- **The port** (`src/routing/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
 
 ## API keys (planned)
 

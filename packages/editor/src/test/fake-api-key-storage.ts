@@ -4,7 +4,7 @@
 import { err, ok, type Result } from '@roadbook-maker/core';
 
 import type { KeyStorageError } from '../infrastructure/storage/api-key-storage';
-import type { RoutingProviderId } from '../ports/routing-service';
+import type { RoutingProviderId } from '../routing/routing-service';
 import type { ApiKeyStorage } from '../ui/api-key-context';
 
 /**
