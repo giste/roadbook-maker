@@ -16,7 +16,10 @@ import { I18nProvider } from './i18n/i18n-provider';
 import { chooseLocale } from './i18n/locales';
 import { createAppLogger } from './infrastructure/logging/app-logger';
 import { clearKey, loadKey, saveKey } from './infrastructure/storage/api-key-storage';
+import { checkApiKey } from './routing/check-api-key';
+import { createRoutingService } from './routing/create-routing-service';
 import { ApiKeyProvider } from './ui/api-key-context';
+import { type KeyChecker, KeyCheckerProvider } from './ui/key-checker-context';
 import { LoggerProvider } from './ui/logger-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
 
@@ -34,6 +37,11 @@ document.documentElement.lang = locale;
 // API keys are kept in the browser storage.
 const apiKeyStorage = { load: loadKey, save: saveKey, clear: clearKey };
 
+// API keys are checked with the real provider before they are saved.
+const keyChecker: KeyChecker = {
+  check: (providerId, apiKey) => checkApiKey(createRoutingService(providerId, apiKey)),
+};
+
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
@@ -41,7 +49,9 @@ createRoot(rootElement).render(
       <I18nProvider locale={locale}>
         <ThemeProvider>
           <ApiKeyProvider storage={apiKeyStorage}>
-            <App />
+            <KeyCheckerProvider checker={keyChecker}>
+              <App />
+            </KeyCheckerProvider>
           </ApiKeyProvider>
         </ThemeProvider>
       </I18nProvider>

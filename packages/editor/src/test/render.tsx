@@ -8,9 +8,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { I18nProvider } from '../i18n/i18n-provider';
 import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locales';
 import { ApiKeyProvider } from '../ui/api-key-context';
+import { KeyCheckerProvider } from '../ui/key-checker-context';
 import { LoggerProvider } from '../ui/logger-context';
 import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
+import { FakeKeyChecker } from './fake-key-checker';
 
 /** Options of {@link renderWithProviders}. */
 export interface RenderWithProvidersOptions {
@@ -18,6 +20,8 @@ export interface RenderWithProvidersOptions {
   readonly locale?: AppLocale;
   /** Where the API key is kept. An empty {@link FakeApiKeyStorage} if absent. */
   readonly apiKeyStorage?: FakeApiKeyStorage;
+  /** What checks API keys. A {@link FakeKeyChecker} that finds every key valid if absent. */
+  readonly keyChecker?: FakeKeyChecker;
 }
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
@@ -26,22 +30,27 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly logger: FakeLogger;
   /** The storage of the API key, to check what was saved. */
   readonly apiKeyStorage: FakeApiKeyStorage;
+  /** The key checker, to check which keys were checked. */
+  readonly keyChecker: FakeKeyChecker;
 }
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
- * a {@link FakeLogger}, the messages of a language, the real theme and a {@link FakeApiKeyStorage}. The providers are
- * a Testing Library `wrapper`, so `rerender` keeps them.
+ * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage}
+ * and a {@link FakeKeyChecker}. The providers are a Testing Library `wrapper`, so `rerender`
+ * keeps them.
  *
  * @param ui - The component to render.
  * @param options - See {@link RenderWithProvidersOptions}.
- * @returns Testing Library's render result, and the fakes to check what was logged or saved.
+ * @returns Testing Library's render result, and the fakes to check what was logged, saved or
+ *   checked.
  */
 export function renderWithProviders(
   ui: ReactElement,
   {
     locale = DEFAULT_LOCALE,
     apiKeyStorage = new FakeApiKeyStorage(),
+    keyChecker = new FakeKeyChecker(),
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
@@ -51,7 +60,9 @@ export function renderWithProviders(
       <LoggerProvider logger={logger}>
         <I18nProvider locale={locale}>
           <ThemeProvider>
-            <ApiKeyProvider storage={apiKeyStorage}>{children}</ApiKeyProvider>
+            <ApiKeyProvider storage={apiKeyStorage}>
+              <KeyCheckerProvider checker={keyChecker}>{children}</KeyCheckerProvider>
+            </ApiKeyProvider>
           </ThemeProvider>
         </I18nProvider>
       </LoggerProvider>
@@ -59,5 +70,5 @@ export function renderWithProviders(
   }
 
   const result = render(ui, { wrapper: Providers });
-  return { ...result, logger, apiKeyStorage };
+  return { ...result, logger, apiKeyStorage, keyChecker };
 }
