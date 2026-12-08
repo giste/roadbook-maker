@@ -5,6 +5,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { FakeApiKeyStorage } from '../../test/fake-api-key-storage';
+import { FakeKeyChecker } from '../../test/fake-key-checker';
 import { renderWithProviders } from '../../test/render';
 import { type RoutingProvider, ROUTING_PROVIDERS } from '../../routing/routing-providers';
 import { ProviderCredentialsForm } from './provider-credentials-form';
@@ -56,28 +57,60 @@ describe('ProviderCredentialsForm with an API key provider', () => {
     expect(saveButton()).toBeDisabled();
   });
 
-  it('saves the trimmed key on this device and says so', () => {
-    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
+  it('checks the trimmed key, then saves it on this device and says so', async () => {
+    const { apiKeyStorage, keyChecker } = renderWithProviders(
+      <ProviderCredentialsForm provider={ORS} />,
+    );
 
     fireEvent.change(keyInput(), { target: { value: '  new-key  ' } });
     fireEvent.click(saveButton());
 
+    // Saving waits for the check, so the test waits for the message.
+    expect(await screen.findByRole('status')).toHaveTextContent('Key saved.');
+    expect(keyChecker.checked).toEqual([{ providerId: 'openRouteService', apiKey: 'new-key' }]);
     expect(apiKeyStorage.keys.get('openRouteService')).toBe('new-key');
     expect(apiKeyStorage.remember).toBe(true);
-    expect(screen.getByRole('status')).toHaveTextContent('Key saved.');
   });
 
-  it('saves the key only for this session when Remember is unchecked', () => {
+  it('disables Save while the key is being checked', async () => {
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.click(saveButton());
+
+    // The fake answers in a promise, so right after the click the check is still running.
+    expect(saveButton()).toBeDisabled();
+    await screen.findByRole('status');
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('does not save a key the provider rejects, and says so', async () => {
+    const keyChecker = new FakeKeyChecker();
+    keyChecker.result = 'invalidKey';
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
+      keyChecker,
+    });
+
+    fireEvent.change(keyInput(), { target: { value: 'wrong-key' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The provider rejected this key');
+    expect(apiKeyStorage.keys.get('openRouteService')).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('saves the key only for this session when Remember is unchecked', async () => {
     const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     fireEvent.change(keyInput(), { target: { value: 'new-key' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Remember on this device' }));
     fireEvent.click(saveButton());
 
+    await screen.findByRole('status');
     expect(apiKeyStorage.remember).toBe(false);
   });
 
-  it('warns that the key only lasts until the tab is closed when storage is blocked', () => {
+  it('warns that the key only lasts until the tab is closed when storage is blocked', async () => {
     renderWithProviders(<ProviderCredentialsForm provider={ORS} />, {
       apiKeyStorage: blockedStorage(),
     });
@@ -85,7 +118,9 @@ describe('ProviderCredentialsForm with an API key provider', () => {
     fireEvent.change(keyInput(), { target: { value: 'new-key' } });
     fireEvent.click(saveButton());
 
-    expect(screen.getByRole('alert')).toHaveTextContent('It will work until you close this tab.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'It will work until you close this tab.',
+    );
     // The key is still usable, so Remove appears.
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });

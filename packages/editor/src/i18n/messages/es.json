@@ -21,6 +21,7 @@
       "removed": "Clave quitada.",
       "saveFailed": "Este navegador no deja que la aplicación guarde la clave. Funcionará hasta que cierres esta pestaña.",
       "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador.",
+      "invalidKey": "El proveedor ha rechazado esta clave, así que no se ha guardado. Comprueba que la has copiado entera.",
       "noneNeeded": "{provider} no necesita configuración."
     }
   }

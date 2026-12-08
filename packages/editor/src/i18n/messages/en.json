@@ -21,6 +21,7 @@
       "removed": "Key removed.",
       "saveFailed": "This browser does not let the app store the key. It will work until you close this tab.",
       "removeFailed": "The key could not be removed from this browser's storage.",
+      "invalidKey": "The provider rejected this key, so it was not saved. Check that you copied all of it.",
       "noneNeeded": "{provider} needs no setup."
     }
   }
