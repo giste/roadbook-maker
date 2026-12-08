@@ -84,6 +84,8 @@ How routes are snapped to roads (MVP step 4). The port and the OpenRouteService 
   - **Success:** `parseDirectionsResponse` reads the GeoJSON body. It trusts nothing: every coordinate goes through `geoPoint`, and `way_points` must give one in-range, ordered index per control point. Anything else is a `serviceError`.
   - **Errors:** `mapErrorResponse` reads both error body shapes, `{ error: "message" }` (API gateway) and `{ error: { code, message } }` (routing engine). 401 (no key) and 403 (wrong key) are `invalidKey`, except a 403 whose message mentions the quota (daily limit), which is `quotaExceeded` like 429 (per-minute limit). Codes 2009 (route not found) and 2010 (point more than 350 m from a road) are `noRouteFound`; anything else is a `serviceError`. If `fetch` rejects (no answer, for example offline), the result is `network`.
   - **Limits:** at most 50 coordinates per request, so long routes will be routed in chunks.
+- **Creating a service** (`src/routing/create-routing-service.ts`): `createRoutingService(providerId, apiKey)` returns the adapter of a provider, so the rest of the app does not need to know which one it uses. It keeps a `Record` of factories, so a new provider id does not compile until it has one.
+- **Checking a key** (`src/routing/check-api-key.ts`): `checkApiKey(service)` asks for a short route in the centre of Madrid, which costs one request from the key's quota, and returns a `KeyCheck`: `valid` (also when no route is found, since the key was accepted), `invalidKey`, `quotaExceeded`, or `unchecked` (`network` or `serviceError`: the service could not be reached or failed). It never rejects.
 
 ## API keys
 
@@ -92,7 +94,8 @@ How users enter their own keys (BYOK, MVP step 3). Moved here from AGENTS.md.
 - **Settings:** the settings button in the title bar (`src/ui/settings/settings-button.tsx`) opens a modal with a `ProviderCredentialsForm` per routing provider. The form shows what the provider's `auth` asks for: for an API key, a password input, a link to get a key, "Remember on this device" (checked by default), and Save and Remove buttons.
 - **Storage** (`src/infrastructure/storage/api-key-storage.ts`): only in the browser, one entry per provider, `roadbook-maker.apiKey.<providerId>`, in localStorage ("remember on this device") or sessionStorage (this session only), never both. Storage failures never throw: reading falls back to no key, and saving or removing returns `storageUnavailable`.
 - **In the app** (`src/ui/api-key-context.tsx`): `ApiKeyProvider` loads every provider's key once; `useApiKey(providerId)` gives `{ key, save, clear }`. If the browser blocks storage, the key still works until the tab is closed, and the form tells the user.
-- **Planned:** validate the key with a test request when it is saved, with clear messages when it fails (invalid key, quota exceeded, network error), once the OpenRouteService adapter exists.
+- **Checked before saving:** Save first checks the key with the provider (`checkApiKey`, one test route). While it waits, Save shows a spinner and is disabled. Only a key the provider rejects (`invalidKey`) is blocked: it is not saved and the form shows an error. A key whose quota is used up (`quotaExceeded`), or that could not be checked (`unchecked`), is saved with a warning, since it may well be valid.
+- **The checker is injected** (`src/ui/key-checker-context.tsx`): the form gets a `KeyChecker` from `useKeyChecker()`, given by `KeyCheckerProvider`. `src/main.tsx` builds the real one from `createRoutingService` and `checkApiKey`; tests give a fake, so the form never calls the network in tests.
 - The app works without a key: map, manual segments, tulip editing, open and save. It asks for a key only when the user tries to route.
 
 ## Logging
@@ -132,7 +135,7 @@ The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library)
 
 - Tests run in **jsdom**, a simulated browser, configured in `vite.config.ts`. `src/test-setup.ts` adds the jest-dom matchers (`toBeInTheDocument()`, …) and cleans the page after each test.
 - Components are tested with **Testing Library**, finding elements the way a user does: by role, label or visible text (AGENTS.md §10.2).
-- **Render components with `renderWithProviders()`** (`src/test/render.tsx`): it wraps them in the providers of `src/main.tsx`, with fakes, and returns the `FakeLogger` so tests can check what was logged.
+- **Render components with `renderWithProviders()`** (`src/test/render.tsx`): it wraps them in the providers of `src/main.tsx`, with fakes, and returns the fakes so tests can check what was logged, saved or checked: `FakeLogger`, `FakeApiKeyStorage` and `FakeKeyChecker`. Pass `apiKeyStorage` or `keyChecker` to start from a given state, for example a `FakeKeyChecker` whose `result` is `invalidKey`.
 - **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, event listeners, removal) through `FakeMapLibreMap.instances`, and can trigger MapLibre events with `fire()`. Check the real map by eye with `pnpm dev`.
 - **Routing tests use a fake `fetch`** and make no network calls. The opt-in tests in `openrouteservice-routing.integration.test.ts` call the real OpenRouteService API: they run only when the `ORS_API_KEY` environment variable holds a key, and are skipped otherwise (CI included). Each run makes two requests from the key's quota.
 - ESLint enforces the Rules of Hooks for every file in this package.

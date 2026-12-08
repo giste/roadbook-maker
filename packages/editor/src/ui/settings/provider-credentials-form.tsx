@@ -5,8 +5,10 @@ import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } fr
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { KeyCheck } from '../../routing/check-api-key';
 import type { RoutingProvider } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
+import { useKeyChecker } from '../key-checker-context';
 
 /** Props of {@link ProviderCredentialsForm}. */
 export interface ProviderCredentialsFormProps {
@@ -41,14 +43,43 @@ function NoCredentials({ provider }: ProviderCredentialsFormProps) {
 }
 
 /** The message shown after the last action, if any. */
-type Status = 'saved' | 'removed' | 'saveFailed' | 'removeFailed';
+type Status =
+  | 'saved'
+  | 'savedQuotaExceeded'
+  | 'savedUnchecked'
+  | 'removed'
+  | 'saveFailed'
+  | 'removeFailed'
+  | 'invalidKey';
 
-/** Shows the result of the last action: failures in the error color, read out at once. */
+/** How a {@link Status} is shown: as a success, a warning or an error. */
+type Tone = 'success' | 'warning' | 'error';
+
+const STATUS_TONE: Record<Status, Tone> = {
+  saved: 'success',
+  removed: 'success',
+  savedQuotaExceeded: 'warning',
+  savedUnchecked: 'warning',
+  saveFailed: 'error',
+  removeFailed: 'error',
+  invalidKey: 'error',
+};
+
+// sage, straw and kriek are the beer theme's green, amber and red (src/ui/theme/mantine-theme.ts).
+const TONE_COLOR: Record<Tone, string> = { success: 'sage', warning: 'straw', error: 'kriek' };
+
+/** The status after saving a key, for each check answer that lets it be saved. */
+const SAVED_STATUS: Record<Exclude<KeyCheck, 'invalidKey'>, Status> = {
+  valid: 'saved',
+  quotaExceeded: 'savedQuotaExceeded',
+  unchecked: 'savedUnchecked',
+};
+
+/** Shows the result of the last action in the color of its tone. Errors are read out at once. */
 function StatusAlert({ status, message }: { status: Status; message: string }) {
-  const failed = status === 'saveFailed' || status === 'removeFailed';
+  const tone = STATUS_TONE[status];
   return (
-    // kriek and sage are the beer theme's red and green (src/ui/theme/mantine-theme.ts).
-    <Alert color={failed ? 'kriek' : 'sage'} role={failed ? 'alert' : 'status'}>
+    <Alert color={TONE_COLOR[tone]} role={tone === 'error' ? 'alert' : 'status'}>
       {message}
     </Alert>
   );
@@ -61,25 +92,45 @@ interface ApiKeyFieldsProps extends ProviderCredentialsFormProps {
 }
 
 /**
- * Fields to enter, save and remove a provider's API key, with a link to get one. They tell
- * the user whether the key was saved, or that it only lasts until the tab is closed
- * because the browser blocks storage.
+ * Fields to enter, save and remove a provider's API key, with a link to get one. Save
+ * checks the key with the provider first, and does not save a key the provider rejects. It
+ * saves it with a warning when its quota is used up or it could not be checked.
+ * They tell the user whether the key was saved, or that it only lasts until the tab is
+ * closed because the browser blocks storage.
  */
 function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
   const t = useTranslations('settings.credentials');
   const apiKey = useApiKey(provider.id);
+  const keyChecker = useKeyChecker();
   // What the user is typing, which is only saved when they press Save.
   const [value, setValue] = useState(apiKey.key ?? '');
   const [remember, setRemember] = useState(true);
   const [status, setStatus] = useState<Status | null>(null);
+  // True while the provider is checking the key, so it is not sent twice.
+  const [checking, setChecking] = useState(false);
 
   const trimmed = value.trim();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     // Stop the browser from sending the form and reloading the page.
     event.preventDefault();
-    const result = apiKey.save(trimmed, remember);
-    setStatus(result.ok ? 'saved' : 'saveFailed');
+    // React does not wait for a promise returned by an event handler, so the check runs on
+    // its own and `checking` tracks it. `void` marks the promise as deliberately not awaited.
+    void checkAndSave(trimmed);
+  }
+
+  async function checkAndSave(key: string) {
+    setStatus(null);
+    setChecking(true);
+    const check = await keyChecker.check(provider.id, key);
+    setChecking(false);
+    if (check === 'invalidKey') {
+      setStatus('invalidKey');
+      return;
+    }
+    // `check` cannot be 'invalidKey' here, so TypeScript accepts it as a key of SAVED_STATUS.
+    const result = apiKey.save(key, remember);
+    setStatus(result.ok ? SAVED_STATUS[check] : 'saveFailed');
   }
 
   function handleRemove() {
@@ -111,7 +162,8 @@ function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
           }}
         />
         <Group>
-          <Button type="submit" disabled={trimmed === ''}>
+          {/* `loading` shows a spinner and disables the button while the key is checked. */}
+          <Button type="submit" disabled={trimmed === ''} loading={checking}>
             {t('save')}
           </Button>
           {apiKey.key !== null && (
