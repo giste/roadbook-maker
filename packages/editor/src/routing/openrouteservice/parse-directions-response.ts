@@ -4,11 +4,7 @@
 import { err, type GeoPoint, geoPoint, ok, type Result } from '@roadbook-maker/core';
 
 import type { RoutedPath, RoutingError } from '../routing-service';
-
-/** Tells whether `value` is a plain object, so its properties can be read. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isRecord } from './is-record';
 
 /** Tells whether `value` is an integer from 0 to `max`, both included. */
 function isIndexUpTo(value: unknown, max: number): value is number {
