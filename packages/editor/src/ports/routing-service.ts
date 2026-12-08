@@ -4,13 +4,6 @@
 import type { GeoPoint, Result } from '@roadbook-maker/core';
 
 /**
- * A raw coordinate of a line, as `[longitude, latitude]` in degrees: GeoJSON's `Position`,
- * in the order MapLibre and Turf use. Used for bulk geometry, which is not checked point by
- * point like a {@link GeoPoint}.
- */
-export type Position = readonly [lon: number, lat: number];
-
-/**
  * The control points of a route, in order. The type requires at least two: a start and
  * an end, with any number of points in between.
  */
@@ -18,8 +11,11 @@ export type ControlPoints = readonly [GeoPoint, GeoPoint, ...GeoPoint[]];
 
 /** A route that follows roads through the control points, as a routing service returns it. */
 export interface RoutedPath {
-  /** The points of the line, from the first control point to the last. */
-  readonly coordinates: readonly Position[];
+  /**
+   * The points of the line, from the first control point to the last. The adapter builds
+   * each one with `geoPoint`, so a response with an invalid coordinate is a `serviceError`.
+   */
+  readonly coordinates: readonly GeoPoint[];
   /**
    * Where each control point falls on the line: an index into {@link coordinates}, one per
    * control point, in the same order. Used to find which segment a point of the line is in.

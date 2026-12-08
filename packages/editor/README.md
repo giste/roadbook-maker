@@ -75,7 +75,7 @@ How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
   - Each segment has a mode: `"routed"`, or `"manual"` (a straight line or drawn by hand, for tracks the router does not know).
   - Long routes: route in chunks and join the results (the free plan limits points and requests).
 - **The resulting geometry is stored in the roadbook.** Opening a roadbook never re-routes it.
-- **The port** (`src/ports/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, as GeoJSON-style `[lon, lat]` `Position`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Elevation and cancelling a request are left out until they are needed.
+- **The port** (`src/ports/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
 
 ## API keys (planned)
 

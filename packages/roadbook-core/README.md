@@ -35,7 +35,7 @@ Moved here from AGENTS.md.
 
 ## Design decisions
 
-- **`GeoPoint` is a branded object, not a `[lon, lat]` tuple.** Named fields make the order impossible to mix up (web maps and GeoJSON use `[lon, lat]`, while people and Android usually say lat, lon). The brand means a `GeoPoint` can only come from `geoPoint`, so it is always within range, like a Kotlin value class with an `init` check. Bulk route geometry stays as GeoJSON-style `[lon, lat]` tuples, converted only where it enters or leaves the domain.
+- **`GeoPoint` is a branded object, not a `[lon, lat]` tuple.** Named fields make the order impossible to mix up (web maps and GeoJSON use `[lon, lat]`, while people and Android usually say lat, lon). The brand means a `GeoPoint` can only come from `geoPoint`, so it is always within range, like a Kotlin value class with an `init` check. Route geometry is `GeoPoint`s too. `[lon, lat]` tuples (GeoJSON, MapLibre, Turf, our JSON format) exist only at the edges: routing adapters, the map layer and the format code convert to and from them.
 - **`Result` is our own type**, not a library: a few lines of plain objects, easy to read, and safe to store in state or compare in tests. A library such as neverthrow may be worth it later if long chains of fallible steps appear.
 
 ## Testing
