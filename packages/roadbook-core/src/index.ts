@@ -10,4 +10,5 @@
  * @packageDocumentation
  */
 
+export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { err, ok, type Err, type Ok, type Result } from './result';

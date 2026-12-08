@@ -27,13 +27,15 @@ Moved here from AGENTS.md.
 
 ## Public API
 
-| Export                            | Description                                                                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `Result<T, E>`, `Ok<T>`, `Err<E>` | The outcome of an operation that can fail in an expected way: `{ ok: true, value }` or `{ ok: false, error }`. Check `ok` to narrow it. |
-| `ok(value)`, `err(error)`         | Create a successful or failed `Result`.                                                                                                 |
+| Export                                                | Description                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Result<T, E>`, `Ok<T>`, `Err<E>`                     | The outcome of an operation that can fail in an expected way: `{ ok: true, value }` or `{ ok: false, error }`. Check `ok` to narrow it.                                                                            |
+| `ok(value)`, `err(error)`                             | Create a successful or failed `Result`.                                                                                                                                                                            |
+| `GeoPoint`, `geoPoint({ lon, lat })`, `GeoPointError` | A valid position in degrees, with named `lon` and `lat`. Create it with `geoPoint`, which returns `longitudeOutOfRange` or `latitudeOutOfRange` for values outside [-180, 180] and [-90, 90], `NaN` or infinities. |
 
 ## Design decisions
 
+- **`GeoPoint` is a branded object, not a `[lon, lat]` tuple.** Named fields make the order impossible to mix up (web maps and GeoJSON use `[lon, lat]`, while people and Android usually say lat, lon). The brand means a `GeoPoint` can only come from `geoPoint`, so it is always within range, like a Kotlin value class with an `init` check. Bulk route geometry stays as GeoJSON-style `[lon, lat]` tuples, converted only where it enters or leaves the domain.
 - **`Result` is our own type**, not a library: a few lines of plain objects, easy to read, and safe to store in state or compare in tests. A library such as neverthrow may be worth it later if long chains of fallible steps appear.
 
 ## Testing
