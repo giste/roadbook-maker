@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { renderWithProviders } from '../../test/render';
+import { SettingsButton } from './settings-button';
+
+describe('SettingsButton', () => {
+  it('starts with the settings closed', () => {
+    renderWithProviders(<SettingsButton />);
+
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the settings, with the credentials of each routing provider', async () => {
+    renderWithProviders(<SettingsButton />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByLabelText('OpenRouteService API key')).toBeInTheDocument();
+  });
+
+  it('closes the settings with the close button', async () => {
+    renderWithProviders(<SettingsButton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
+    await screen.findByRole('dialog');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close settings' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows its texts in Spanish', async () => {
+    renderWithProviders(<SettingsButton />, { locale: 'es' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir los ajustes' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument();
+  });
+});

@@ -80,6 +80,7 @@ Use these terms consistently in code, the JSON format, the UI and the documentat
 | Local persistence       | IndexedDB (idb or Dexie) for autosave. File System Access API to open and save files, with classic download/upload as a fallback (Firefox, Safari) |
 | Tests                   | Vitest (plus React Testing Library for components)                                                                                                 |
 | UI components           | Mantine, themed with our own palette (see [§7.1](#71-look-and-feel))                                                                               |
+| Icons                   | Tabler Icons (`@tabler/icons-react`), the usual pairing with Mantine                                                                               |
 | Lint and format         | ESLint, Prettier                                                                                                                                   |
 | Package manager         | pnpm (monorepo with workspaces)                                                                                                                    |
 | Runtime for tooling     | Node.js LTS, version pinned in the repository                                                                                                      |
@@ -109,8 +110,9 @@ packages/
     src/export/      GPX (future)
   editor/            The web app (Vite + React)
     src/application/    Use cases with real logic: recompute route and totals, move point, import with migration
-    src/ports/          Interfaces: RoutingService, RoadbookStorage, ElevationService
-    src/infrastructure/ Adapters: OpenRouteServiceAdapter, IndexedDbStorage, FileStorage
+    src/ports/          Interfaces: RoadbookStorage, ElevationService
+    src/infrastructure/ Adapters: IndexedDbStorage, FileStorage
+    src/routing/        RoutingService port, provider descriptions and adapters (a future reusable package)
     src/state/          Zustand stores
     src/ui/             React components, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations

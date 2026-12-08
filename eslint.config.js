@@ -18,8 +18,13 @@ export default defineConfig(
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
-      // Find the tsconfig.json of each file automatically.
-      parserOptions: { projectService: true },
+      parserOptions: {
+        projectService: {
+          // Find the tsconfig.json of each file automatically. Files that are in no
+          // tsconfig, like the root vitest.config.ts, use the default compiler settings.
+          allowDefaultProject: ['vitest.config.ts'],
+        },
+      },
     },
   },
 

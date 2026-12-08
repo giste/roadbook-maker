@@ -5,5 +5,23 @@
     "zoomOut": "Zoom out",
     "resetBearing": "Drag to rotate map, click to reset north",
     "toggleAttribution": "Toggle attribution"
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Open settings",
+    "close": "Close settings",
+    "credentials": {
+      "apiKeyLabel": "{provider} API key",
+      "apiKeyDescription": "Needed to draw routes that follow roads. It is stored only in this browser.",
+      "getKey": "Get a key",
+      "remember": "Remember on this device",
+      "save": "Save",
+      "remove": "Remove",
+      "saved": "Key saved.",
+      "removed": "Key removed.",
+      "saveFailed": "This browser does not let the app store the key. It will work until you close this tab.",
+      "removeFailed": "The key could not be removed from this browser's storage.",
+      "noneNeeded": "{provider} needs no setup."
+    }
   }
 }
