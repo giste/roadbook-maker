@@ -7,6 +7,9 @@
     "toggleAttribution": "Toggle attribution"
   },
   "settings": {
+    "title": "Settings",
+    "open": "Open settings",
+    "close": "Close settings",
     "credentials": {
       "apiKeyLabel": "{provider} API key",
       "apiKeyDescription": "Needed to draw routes that follow roads. It is stored only in this browser.",

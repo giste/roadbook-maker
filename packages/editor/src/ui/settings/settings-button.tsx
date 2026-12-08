@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { ActionIcon, Modal, Stack } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { IconSettings } from '@tabler/icons-react';
+import { useTranslations } from 'use-intl';
+
+import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
+import { ProviderCredentialsForm } from './provider-credentials-form';
+
+/**
+ * A button that opens the settings in a modal: for now, what each routing provider needs
+ * from the user, such as an API key.
+ */
+export function SettingsButton() {
+  const t = useTranslations('settings');
+  // `opened` is the modal's state; `open` and `close` change it.
+  const [opened, { open, close }] = useDisclosure(false);
+
+  return (
+    <>
+      <ActionIcon variant="subtle" size="lg" aria-label={t('open')} onClick={open}>
+        {/* Mantine's recommended way to size an icon to its ActionIcon. */}
+        <IconSettings style={{ width: '70%', height: '70%' }} />
+      </ActionIcon>
+      <Modal
+        opened={opened}
+        onClose={close}
+        title={t('title')}
+        closeButtonProps={{ 'aria-label': t('close') }}
+      >
+        <Stack>
+          {Object.values(ROUTING_PROVIDERS).map((provider) => (
+            <ProviderCredentialsForm key={provider.id} provider={provider} />
+          ))}
+        </Stack>
+      </Modal>
+    </>
+  );
+}

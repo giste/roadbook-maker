@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing-planned)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing-planned)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                            |
 | --------------------- | ------------------------------------------------------------------- |
@@ -80,13 +80,14 @@ How routes will be snapped to roads (MVP step 4). Moved here from AGENTS.md.
 - **Providers** (`src/routing/routing-providers.ts`): `ROUTING_PROVIDERS` describes each provider by id: its product name and what it needs from the user (`auth`: `none`, or `apiKey` with a sign-up link). `RoutingProviderId` comes from `ROUTING_PROVIDER_IDS`. For now there is only OpenRouteService.
 - **The port** (`src/routing/routing-service.ts`): `RoutingService.route(controlPoints)` takes at least two `GeoPoint`s from `roadbook-core` (the `ControlPoints` type enforces it) and resolves to a `Result`: a `RoutedPath` (the line's coordinates, also as `GeoPoint`s, and the index of each control point on it; distances are computed from the geometry, not taken from the provider) or a `RoutingError` (`network`, `invalidKey`, `quotaExceeded`, `noRouteFound`, `serviceError`). It never rejects. Each adapter converts to and from its provider's format. Elevation and cancelling a request are left out until they are needed.
 
-## API keys (planned)
+## API keys
 
-How users will enter their own keys (BYOK, MVP step 3). Moved here from AGENTS.md.
+How users enter their own keys (BYOK, MVP step 3). Moved here from AGENTS.md.
 
-- A settings screen lets the user choose a provider and paste a key, with a link and instructions to get one.
-- Validate the key with a test request when it is saved. Show clear messages when it fails (invalid key, quota exceeded, network error).
-- Store keys only in the browser, with a "remember on this device" option (localStorage or IndexedDB) or for the session only.
+- **Settings:** the settings button in the title bar (`src/ui/settings/settings-button.tsx`) opens a modal with a `ProviderCredentialsForm` per routing provider. The form shows what the provider's `auth` asks for: for an API key, a password input, a link to get a key, "Remember on this device" (checked by default), and Save and Remove buttons.
+- **Storage** (`src/infrastructure/storage/api-key-storage.ts`): only in the browser, one entry per provider, `roadbook-maker.apiKey.<providerId>`, in localStorage ("remember on this device") or sessionStorage (this session only), never both. Storage failures never throw: reading falls back to no key, and saving or removing returns `storageUnavailable`.
+- **In the app** (`src/ui/api-key-context.tsx`): `ApiKeyProvider` loads every provider's key once; `useApiKey(providerId)` gives `{ key, save, clear }`. If the browser blocks storage, the key still works until the tab is closed, and the form tells the user.
+- **Planned:** validate the key with a test request when it is saved, with clear messages when it fails (invalid key, quota exceeded, network error), once the OpenRouteService adapter exists.
 - The app works without a key: map, manual segments, tulip editing, open and save. It asks for a key only when the user tries to route.
 
 ## Logging

@@ -80,6 +80,7 @@ Use these terms consistently in code, the JSON format, the UI and the documentat
 | Local persistence       | IndexedDB (idb or Dexie) for autosave. File System Access API to open and save files, with classic download/upload as a fallback (Firefox, Safari) |
 | Tests                   | Vitest (plus React Testing Library for components)                                                                                                 |
 | UI components           | Mantine, themed with our own palette (see [§7.1](#71-look-and-feel))                                                                               |
+| Icons                   | Tabler Icons (`@tabler/icons-react`), the usual pairing with Mantine                                                                               |
 | Lint and format         | ESLint, Prettier                                                                                                                                   |
 | Package manager         | pnpm (monorepo with workspaces)                                                                                                                    |
 | Runtime for tooling     | Node.js LTS, version pinned in the repository                                                                                                      |

@@ -22,4 +22,10 @@ describe('App', () => {
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.styleUrl);
   });
+
+  it('has a settings button in the title bar', () => {
+    renderWithProviders(<App />);
+
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeInTheDocument();
+  });
 });

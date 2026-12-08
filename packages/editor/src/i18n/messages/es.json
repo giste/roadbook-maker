@@ -7,6 +7,9 @@
     "toggleAttribution": "Mostrar u ocultar la atribución"
   },
   "settings": {
+    "title": "Ajustes",
+    "open": "Abrir los ajustes",
+    "close": "Cerrar los ajustes",
     "credentials": {
       "apiKeyLabel": "Clave de API de {provider}",
       "apiKeyDescription": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",
