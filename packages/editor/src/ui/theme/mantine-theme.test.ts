@@ -47,6 +47,8 @@ describe.each([
     ['--mantine-color-error', scheme.error],
     ['--mantine-color-primary-filled', scheme.primary],
     ['--mantine-primary-color-contrast', scheme.onPrimary],
+    ['--beer-secondary', scheme.secondary],
+    ['--beer-on-secondary', scheme.onSecondary],
   ])('sets %s to the palette color %s', (variable, color) => {
     expect(variables[variable]).toBe(color);
   });

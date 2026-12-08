@@ -56,6 +56,9 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
     '--mantine-color-primary-filled': scheme.primary,
     '--mantine-primary-color-contrast': scheme.onPrimary,
     '--mantine-color-primary-contrast': scheme.onPrimary,
+    // The secondary role and its content color, for components that use them directly.
+    '--beer-secondary': scheme.secondary,
+    '--beer-on-secondary': scheme.onSecondary,
     // The "default" variant: inputs and neutral buttons.
     '--mantine-color-default': scheme.surface,
     '--mantine-color-default-hover': scheme.surfaceContainerHigh,

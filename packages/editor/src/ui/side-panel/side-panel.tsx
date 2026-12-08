@@ -92,7 +92,20 @@ function ControlPointDetails({
         <br />
         {t('longitude')}: {degrees(point.position.lon)}
       </Text>
-      <Button color="kriek" variant="light" onClick={onRemove}>
+      {/* Filled with the scheme's secondary role and its content color, which Mantine's own
+          colors cannot give in both schemes (see the editor README, Theme). On hover, a
+          layer of the content color at 8% over the fill, as Material 3 state layers. */}
+      <Button
+        vars={() => ({
+          root: {
+            '--button-bg': 'var(--beer-secondary)',
+            '--button-hover':
+              'color-mix(in srgb, var(--beer-secondary), var(--beer-on-secondary) 8%)',
+            '--button-color': 'var(--beer-on-secondary)',
+          },
+        })}
+        onClick={onRemove}
+      >
         {t('removeControlPoint')}
       </Button>
     </Stack>
