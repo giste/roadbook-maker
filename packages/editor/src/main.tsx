@@ -15,6 +15,8 @@ import { App } from './app';
 import { I18nProvider } from './i18n/i18n-provider';
 import { chooseLocale } from './i18n/locales';
 import { createAppLogger } from './infrastructure/logging/app-logger';
+import { clearKey, loadKey, saveKey } from './infrastructure/storage/api-key-storage';
+import { ApiKeyProvider } from './ui/api-key-context';
 import { LoggerProvider } from './ui/logger-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
 
@@ -29,13 +31,18 @@ const locale = chooseLocale(navigator.languages);
 // Tells the browser and screen readers the page's language (index.html says "en").
 document.documentElement.lang = locale;
 
+// The OpenRouteService key is kept in the browser storage.
+const apiKeyStorage = { load: loadKey, save: saveKey, clear: clearKey };
+
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
     <LoggerProvider logger={createAppLogger()}>
       <I18nProvider locale={locale}>
         <ThemeProvider>
-          <App />
+          <ApiKeyProvider storage={apiKeyStorage}>
+            <App />
+          </ApiKeyProvider>
         </ThemeProvider>
       </I18nProvider>
     </LoggerProvider>
