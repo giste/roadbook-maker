@@ -20,7 +20,7 @@ First goal (MVP), delivered as small steps:
 - [x] **0.** Development environment: Node.js LTS and pnpm installed, Git repository initialized, `.gitignore`.
 - [x] **1.** Monorepo with pnpm, Vite + React + TypeScript, ESLint, Prettier, Vitest, and `pnpm check`.
 - [x] **2.** MapLibre map with OpenFreeMap, centred on Spain.
-- [ ] **3.** Settings to enter the OpenRouteService key.
+- [x] **3.** Settings to enter the OpenRouteService key.
 - [ ] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
 - [ ] **5.** Route length and distance per segment.
 - [ ] **6.** Save and open the roadbook as JSON (format version 1).
