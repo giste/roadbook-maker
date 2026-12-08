@@ -15,11 +15,11 @@ import {
   removeControlPoint,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { MapView } from './ui/map/map-view';
+import { type MapMarker, MapView } from './ui/map/map-view';
 import type { Selection } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { SettingsButton } from './ui/settings/settings-button';
@@ -55,6 +55,12 @@ export function App() {
   // The control points of the route, in order. App keeps them, and gives them to the map.
   const [controlPoints, setControlPoints] = useState<readonly ControlPoint[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
+  // Each control point is drawn as a marker with its number. useMemo keeps the same list
+  // until the points change, so the map does not draw its markers again on every render.
+  const markers = useMemo<readonly MapMarker[]>(
+    () => controlPoints.map((point, index) => ({ ...point, label: String(index + 1) })),
+    [controlPoints],
+  );
 
   function removeSelected() {
     if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
@@ -132,11 +138,10 @@ export function App() {
       {/* The main area is the whole window height, and AppShell pads it below the
           header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
-        {/* A ControlPoint has an id and a position, so it is a MapMarker as it is. */}
         <MapView
           baseMap={DEFAULT_BASE_MAP}
           initialBounds={INITIAL_BOUNDS}
-          markers={controlPoints}
+          markers={markers}
           selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}

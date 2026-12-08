@@ -3,7 +3,6 @@
 
 import { act, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
-import { KRIEK_SHADES } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +35,12 @@ function loadMap(map = FakeMapLibreMap.instances[0]) {
 
 /** Where each placed marker is, as `[lon, lat]`. */
 const placedPositions = () => FakeMarker.placed().map((marker) => marker.lngLat);
+
+/** Whether each placed marker is drawn as selected. */
+const selectedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
+  );
 
 /**
  * A MapLibre click event at `lngLat`. `wrap()` returns `wrapped`, the position MapLibre
@@ -317,7 +322,22 @@ describe('MapView', () => {
     expect(logger.entries[0]?.message).toBe('Map position outside valid coordinates');
   });
 
-  it('draws the selected marker in red and the others in the default color', () => {
+  it('draws each marker as a circle with its label', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[{ ...MADRID, label: '1' }, TOLEDO]}
+      />,
+    );
+    loadMap();
+
+    const elements = FakeMarker.placed().map((marker) => marker.options.element);
+    expect(elements.map((element) => element?.className)).toEqual(['map-marker', 'map-marker']);
+    expect(elements.map((element) => element?.textContent)).toEqual(['1', '']);
+  });
+
+  it('draws the selected marker as selected and the others not', () => {
     renderWithProviders(
       <MapView
         baseMap={DEFAULT_BASE_MAP}
@@ -328,10 +348,7 @@ describe('MapView', () => {
     );
     loadMap();
 
-    expect(FakeMarker.placed().map((marker) => marker.options.color)).toEqual([
-      undefined,
-      KRIEK_SHADES[6],
-    ]);
+    expect(selectedFlags()).toEqual([false, true]);
   });
 
   it('draws the markers again when the selection changes', () => {
@@ -349,7 +366,7 @@ describe('MapView', () => {
       />,
     );
 
-    expect(FakeMarker.placed().map((marker) => marker.options.color)).toEqual([KRIEK_SHADES[6]]);
+    expect(selectedFlags()).toEqual([true]);
   });
 
   it('calls onMarkerClick with the id of a clicked marker', () => {

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './map-view.css';
 
 import {
   type LngLat,
@@ -10,7 +11,6 @@ import {
   Marker,
   NavigationControl,
 } from 'maplibre-gl';
-import { KRIEK_SHADES } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -22,6 +22,8 @@ import type { BaseMap } from './base-maps';
 export interface MapMarker {
   readonly id: string;
   readonly position: GeoPoint;
+  /** A short text shown inside the marker, such as its number. */
+  readonly label?: string;
 }
 
 /** Props of {@link MapView}. */
@@ -48,8 +50,18 @@ export interface MapViewProps {
 /** The class MapLibre gives every marker element. */
 const MARKER_CLASS = 'maplibregl-marker';
 
-/** The color of the selected marker: the beer theme's red (kriek), at the primary shade. */
-const SELECTED_MARKER_COLOR = KRIEK_SHADES[6];
+/** The classes of a marker's element, styled in `map-view.css`. */
+const MARKER_ELEMENT_CLASS = 'map-marker';
+const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
+
+/** Creates the element of a marker: a circle with `label` inside. */
+function createMarkerElement(label: string | undefined, selected: boolean): HTMLElement {
+  const element = document.createElement('div');
+  element.classList.add(MARKER_ELEMENT_CLASS);
+  if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
+  element.textContent = label ?? '';
+  return element;
+}
 
 /**
  * An interactive MapLibre map that fills its parent element.
@@ -62,7 +74,8 @@ const SELECTED_MARKER_COLOR = KRIEK_SHADES[6];
  * in the app's language. Changing the language creates the map again.
  *
  * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
- * not. `markers` are drawn once the map has loaded, the selected one in red. Clicking a
+ * not. `markers` are drawn once the map has loaded, as circles with their label, the
+ * selected one in red. Clicking a
  * marker calls `onMarkerClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
  * parent then gives the marker its new position.
  *
@@ -165,10 +178,9 @@ export function MapView({
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ id, position }) => {
-      // Without a color, MapLibre draws its default light blue pin.
-      const color = id === selectedMarkerId ? SELECTED_MARKER_COLOR : undefined;
-      const marker = new Marker({ draggable, color })
+    const placed = markers.map(({ id, position, label }) => {
+      const element = createMarkerElement(label, id === selectedMarkerId);
+      const marker = new Marker({ element, draggable })
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);
       marker.on('dragend', () => {

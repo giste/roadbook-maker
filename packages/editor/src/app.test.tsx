@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { KRIEK_SHADES } from '@giste/theme';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -38,8 +37,11 @@ function renderWithPoints(...positions: [number, number][]) {
   return { ...result, map };
 }
 
-/** The color of each placed marker; `undefined` is MapLibre's default. */
-const markerColors = () => FakeMarker.placed().map((marker) => marker.options.color);
+/** Whether each placed marker is drawn as selected. */
+const selectedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
+  );
 
 /** Clicks the placed marker at `index`. It updates React state, so it goes inside act(). */
 function clickMarker(index: number) {
@@ -100,12 +102,24 @@ describe('App', () => {
     expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-4.0, 39.9]]);
   });
 
+  it('numbers the markers in the order of the route', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.options.element?.textContent)).toEqual([
+      '1',
+      '2',
+    ]);
+  });
+
   it('selects the point of a clicked marker', () => {
     renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
 
     clickMarker(1);
 
-    expect(markerColors()).toEqual([undefined, KRIEK_SHADES[6]]);
+    expect(selectedFlags()).toEqual([false, true]);
   });
 
   it('selects another point when its marker is clicked', () => {
@@ -114,7 +128,7 @@ describe('App', () => {
 
     clickMarker(0);
 
-    expect(markerColors()).toEqual([KRIEK_SHADES[6], undefined]);
+    expect(selectedFlags()).toEqual([true, false]);
   });
 
   it('clears the selection when the selected marker is clicked again', () => {
@@ -123,7 +137,7 @@ describe('App', () => {
 
     clickMarker(0);
 
-    expect(markerColors()).toEqual([undefined]);
+    expect(selectedFlags()).toEqual([false]);
   });
 
   it('clears the selection when Escape is pressed', () => {
@@ -132,7 +146,7 @@ describe('App', () => {
 
     fireEvent.keyDown(document.documentElement, { key: 'Escape' });
 
-    expect(markerColors()).toEqual([undefined]);
+    expect(selectedFlags()).toEqual([false]);
   });
 
   it('adds a point and clears the selection when the map is clicked', () => {
@@ -143,7 +157,7 @@ describe('App', () => {
       map?.fire('click', clickEvent(-3.6, 40.5));
     });
 
-    expect(markerColors()).toEqual([undefined, undefined]);
+    expect(selectedFlags()).toEqual([false, false]);
   });
 
   it('keeps the selection when a marker is dragged', () => {
@@ -154,7 +168,7 @@ describe('App', () => {
       FakeMarker.placed()[0]?.drop(lngLat(-4.0, 39.9));
     });
 
-    expect(markerColors()).toEqual([KRIEK_SHADES[6]]);
+    expect(selectedFlags()).toEqual([true]);
   });
 
   it('shows the selected point in the side panel', () => {
@@ -198,7 +212,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
-    expect(markerColors()).toEqual([undefined]);
+    expect(selectedFlags()).toEqual([false]);
   });
 
   it('has a settings button in the title bar', () => {
