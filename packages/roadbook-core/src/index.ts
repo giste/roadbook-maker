@@ -10,5 +10,13 @@
  * @packageDocumentation
  */
 
+export {
+  addControlPoint,
+  type ControlPoint,
+  controlPointId,
+  type ControlPointId,
+  moveControlPoint,
+  removeControlPoint,
+} from './domain/control-point';
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { err, ok, type Err, type Ok, type Result } from './result';
