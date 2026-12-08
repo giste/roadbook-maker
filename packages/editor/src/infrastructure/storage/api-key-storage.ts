@@ -4,7 +4,7 @@
 import { err, ok, type Result } from '@roadbook-maker/core';
 
 /** The browser storage entry that holds the user's OpenRouteService API key. */
-export const ORS_KEY_STORAGE_KEY = 'roadbook-maker.openRouteServiceKey';
+export const ORS_KEY_STORAGE_KEY = 'roadbook-maker.apiKey.openRouteService';
 
 /**
  * Which browser storage to use: `local` keeps the key on this device, `session` only
