@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './app';
-import { FakeMapLibreMap } from './test/fake-maplibre';
+import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 
@@ -21,6 +21,27 @@ describe('App', () => {
 
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.styleUrl);
+  });
+
+  it('adds a marker where the user clicks the map', () => {
+    renderWithProviders(<App />);
+    const map = FakeMapLibreMap.instances[0];
+    // Loading and clicking update React state, so they go inside act().
+    act(() => {
+      map?.fire('load', {});
+    });
+
+    act(() => {
+      map?.fire('click', { lngLat: { wrap: () => ({ lng: -3.7, lat: 40.4 }) } });
+    });
+    act(() => {
+      map?.fire('click', { lngLat: { wrap: () => ({ lng: -3.6, lat: 40.5 }) } });
+    });
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ]);
   });
 
   it('has a settings button in the title bar', () => {

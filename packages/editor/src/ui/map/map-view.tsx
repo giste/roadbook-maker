@@ -3,13 +3,19 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { type LngLatBoundsLike, MapLibreMap, NavigationControl } from 'maplibre-gl';
+import { type LngLatBoundsLike, MapLibreMap, Marker, NavigationControl } from 'maplibre-gl';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
 import type { BaseMap } from './base-maps';
+
+/** A marker drawn on the map, identified by `id`. */
+export interface MapMarker {
+  readonly id: string;
+  readonly position: GeoPoint;
+}
 
 /** Props of {@link MapView}. */
 export interface MapViewProps {
@@ -17,6 +23,8 @@ export interface MapViewProps {
   readonly baseMap: BaseMap;
   /** The area shown when the map opens, as `[[west, south], [east, north]]` in degrees. */
   readonly initialBounds: LngLatBoundsLike;
+  /** The markers drawn on the map, if any. */
+  readonly markers?: readonly MapMarker[];
   /** Called with the position the user clicked on the map, if given. */
   readonly onMapClick?: (position: GeoPoint) => void;
 }
@@ -31,13 +39,16 @@ export interface MapViewProps {
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
- * A click on the map calls `onMapClick` with the clicked position.
+ * A click on the map calls `onMapClick` with the clicked position. `markers` are drawn once
+ * the map has loaded.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
  */
-export function MapView({ baseMap, initialBounds, onMapClick }: MapViewProps) {
+export function MapView({ baseMap, initialBounds, markers, onMapClick }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // The map once it has loaded, so the effect that draws the markers can use it.
+  const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
   const logger = useLogger();
   const t = useTranslations('map');
   // MapLibre's texts, by MapLibre's keys. useMemo keeps the same object between renders,
@@ -81,6 +92,9 @@ export function MapView({ baseMap, initialBounds, onMapClick }: MapViewProps) {
     map.on('error', (event) => {
       logger.error('Map error', event.error);
     });
+    map.on('load', () => {
+      setLoadedMap(map);
+    });
     map.on('click', (event) => {
       // Past the antimeridian the map repeats the world, and longitudes go beyond ±180.
       // wrap() brings them back into range.
@@ -89,12 +103,25 @@ export function MapView({ baseMap, initialBounds, onMapClick }: MapViewProps) {
     });
 
     return () => {
+      setLoadedMap(null);
       map.remove();
     };
     // The map is created again only if the base map, the initial area or the language
     // changes.
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
   }, [baseMap.styleUrl, initialBounds, locale, logger]);
+
+  // Draws the markers. When they change, or the map is created again, the cleanup removes
+  // the old markers and the effect draws them all again: simple, and cheap for tens of them.
+  useEffect(() => {
+    if (loadedMap === null || markers === undefined) return;
+    const placed = markers.map(({ position }) =>
+      new Marker().setLngLat([position.lon, position.lat]).addTo(loadedMap),
+    );
+    return () => {
+      for (const marker of placed) marker.remove();
+    };
+  }, [loadedMap, markers]);
 
   return <div ref={containerRef} className="map-view" data-testid="map-view" />;
 }

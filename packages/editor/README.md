@@ -53,6 +53,10 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 
 **Clicks:** `onMapClick(position)` receives the clicked position as a `GeoPoint`, with the longitude wrapped into [-180, 180] (past the antimeridian the map repeats the world). It is read through `useEffectEvent`, so a new callback on each render does not create the map again. The map knows nothing about control points: `App` decides what a click does.
 
+**Markers:** `markers` is a list of `MapMarker` (`{ id, position }`), drawn as MapLibre markers once the map has loaded (its `load` event). The map is kept in state after loading, and an effect draws the markers on it: when the list changes, or the map is created again, it removes them all and draws them again, which is simple and cheap for tens of markers.
+
+**Control points:** `App` keeps the route's control points in `useState`. A click adds one at the end (`addControlPoint`, with an id from `crypto.randomUUID()`), and they are passed to `MapView` as its markers. They are not saved yet.
+
 **MapLibre's worker:** MapLibre decodes vector tiles in a Web Worker, and by default looks for the worker file next to its own main file. Vite moves that file when it bundles MapLibre, so `src/ui/map/maplibre-worker.ts` (imported once in `src/main.tsx`) gives MapLibre the worker's real URL with `setWorkerUrl()`, using Vite's `?worker&url` import. Without it, only the raster relief appears and the console shows "Worker failed to load".
 
 MapLibre is used directly, not wrapped (AGENTS.md §4): later features get the `MapLibreMap` instance and add their own sources and layers.

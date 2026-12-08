@@ -4,7 +4,14 @@
 import './app.css';
 
 import { AppShell, Group, Title } from '@mantine/core';
+import {
+  addControlPoint,
+  type ControlPoint,
+  controlPointId,
+  type GeoPoint,
+} from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
+import { useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
@@ -28,9 +35,19 @@ const HEADER_HEIGHT = 56;
 
 /**
  * The root component of the editor: a title bar, with the settings button, and the map,
- * which fills the rest of the window.
+ * which fills the rest of the window. A click on the map adds a control point at the end
+ * of the route, drawn as a marker.
  */
 export function App() {
+  // The control points of the route, in order. App keeps them, and gives them to the map.
+  const [controlPoints, setControlPoints] = useState<readonly ControlPoint[]>([]);
+
+  function handleMapClick(position: GeoPoint) {
+    const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
+    // The updater form gets the current list, so quick clicks never lose a point.
+    setControlPoints((points) => addControlPoint(points, point));
+  }
+
   return (
     // AppShell lays out the page: a fixed header, and a main area below it.
     <AppShell header={{ height: HEADER_HEIGHT }}>
@@ -46,7 +63,13 @@ export function App() {
       {/* The main area is the whole window height, and AppShell pads it below the
           header, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
-        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={INITIAL_BOUNDS} />
+        {/* A ControlPoint has an id and a position, so it is a MapMarker as it is. */}
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={INITIAL_BOUNDS}
+          markers={controlPoints}
+          onMapClick={handleMapClick}
+        />
       </AppShell.Main>
     </AppShell>
   );

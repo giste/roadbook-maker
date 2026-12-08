@@ -6,10 +6,11 @@
  *
  * jsdom has no WebGL, so the real MapLibre cannot run in tests. `test-setup.ts` replaces
  * `maplibre-gl` with this module in every test file. Tests check what our code asked
- * MapLibre to do: the options a map was created with, its controls, and its removal.
+ * MapLibre to do: the options a map was created with, its controls, its markers, and
+ * their removal.
  */
 
-import type { ControlPosition, IControl, MapOptions } from 'maplibre-gl';
+import type { ControlPosition, IControl, LngLatLike, MapOptions } from 'maplibre-gl';
 
 /** Fake `MapLibreMap`. Every instance is recorded in {@link FakeMapLibreMap.instances}. */
 export class FakeMapLibreMap {
@@ -19,6 +20,7 @@ export class FakeMapLibreMap {
   /** Forgets the recorded maps. Called after each test. */
   static reset(): void {
     FakeMapLibreMap.instances = [];
+    FakeMarker.instances = [];
   }
 
   readonly controls: { control: IControl; position: ControlPosition | undefined }[] = [];
@@ -49,6 +51,40 @@ export class FakeMapLibreMap {
   }
 }
 
+/** Fake `Marker`. Every instance is recorded in {@link FakeMarker.instances}. */
+export class FakeMarker {
+  /** The markers created since the last {@link FakeMapLibreMap.reset}, oldest first. */
+  static instances: FakeMarker[] = [];
+
+  /** The markers that are on a map and were not removed. */
+  static placed(): FakeMarker[] {
+    return FakeMarker.instances.filter((marker) => marker.map !== null && !marker.removed);
+  }
+
+  lngLat: LngLatLike | null = null;
+  map: FakeMapLibreMap | null = null;
+  removed = false;
+
+  constructor() {
+    FakeMarker.instances.push(this);
+  }
+
+  setLngLat(lngLat: LngLatLike): this {
+    this.lngLat = lngLat;
+    return this;
+  }
+
+  addTo(map: FakeMapLibreMap): this {
+    this.map = map;
+    return this;
+  }
+
+  remove(): this {
+    this.removed = true;
+    return this;
+  }
+}
+
 /** Fake `NavigationControl`: a control that draws an empty element. */
 export class FakeNavigationControl implements IControl {
   onAdd(): HTMLElement {
@@ -63,5 +99,6 @@ export class FakeNavigationControl implements IControl {
 /** The module that replaces `maplibre-gl` in tests. */
 export const fakeMaplibreModule = {
   MapLibreMap: FakeMapLibreMap,
+  Marker: FakeMarker,
   NavigationControl: FakeNavigationControl,
 };

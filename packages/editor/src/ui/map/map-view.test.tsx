@@ -1,19 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
+import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FakeMapLibreMap, FakeNavigationControl } from '../../test/fake-maplibre';
+import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { MapView } from './map-view';
+import { type MapMarker, MapView } from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
   [5, 44],
 ];
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const MADRID: MapMarker = { id: 'madrid', position: at(-3.7, 40.4) };
+const TOLEDO: MapMarker = { id: 'toledo', position: at(-4.0, 39.9) };
+
+/** Fires the map's `load` event. It updates React state, so it goes inside act(). */
+function loadMap(map = FakeMapLibreMap.instances[0]) {
+  act(() => {
+    map?.fire('load', {});
+  });
+}
+
+/** Where each placed marker is, as `[lon, lat]`. */
+const placedPositions = () => FakeMarker.placed().map((marker) => marker.lngLat);
 
 /**
  * A MapLibre click event at `lngLat`. `wrap()` returns `wrapped`, the position MapLibre
@@ -150,5 +171,66 @@ describe('MapView', () => {
         details: [{ lng: 0, lat: 95 }],
       },
     ]);
+  });
+
+  it('draws the markers once the map has loaded', () => {
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID, TOLEDO]} />,
+    );
+    expect(FakeMarker.instances).toHaveLength(0);
+
+    loadMap();
+
+    expect(placedPositions()).toEqual([
+      [-3.7, 40.4],
+      [-4.0, 39.9],
+    ]);
+    expect(FakeMarker.placed()[0]?.map).toBe(FakeMapLibreMap.instances[0]);
+  });
+
+  it('draws the markers again when they change', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[TOLEDO]} />);
+
+    expect(placedPositions()).toEqual([[-4.0, 39.9]]);
+  });
+
+  it('removes the markers when it unmounts', () => {
+    const { unmount } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    unmount();
+
+    expect(FakeMarker.placed()).toHaveLength(0);
+  });
+
+  it('draws the markers on a new map when the map is created again', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    // New bounds create a new map, which loads in turn.
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={[
+          [0, 0],
+          [1, 1],
+        ]}
+        markers={[MADRID]}
+      />,
+    );
+    const newMap = FakeMapLibreMap.instances[1];
+    expect(FakeMarker.placed()).toHaveLength(0);
+    loadMap(newMap);
+
+    expect(FakeMarker.placed().map((marker) => marker.map)).toEqual([newMap]);
   });
 });
