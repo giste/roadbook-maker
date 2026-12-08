@@ -17,6 +17,7 @@
     "@giste/theme": "workspace:*",
     "@mantine/core": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
+    "@roadbook-maker/core": "workspace:*",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
