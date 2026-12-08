@@ -3,14 +3,16 @@
 
 import './app.css';
 
-import { AppShell, Group, Title } from '@mantine/core';
+import { AppShell, Group, ScrollArea, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import {
   addControlPoint,
   type ControlPoint,
   controlPointId,
+  type ControlPointId,
   type GeoPoint,
   moveControlPoint,
+  removeControlPoint,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useState } from 'react';
@@ -19,6 +21,7 @@ import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { MapView } from './ui/map/map-view';
 import type { Selection } from './ui/selection';
+import { SidePanel } from './ui/side-panel/side-panel';
 import { SettingsButton } from './ui/settings/settings-button';
 
 /**
@@ -36,19 +39,29 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  */
 const HEADER_HEIGHT = 56;
 
+/** The width of the side panel, in pixels at the browser's default font size, as above. */
+const SIDE_PANEL_WIDTH = 360;
+
 /**
- * The root component of the editor: a title bar, with the settings button, and the map,
- * which fills the rest of the window. A click on the map adds a control point at the end
- * of the route, drawn as a marker, and clears the selection; dragging a marker moves its
- * point. Clicking a marker selects its point, or clears the selection if it was selected;
- * Escape clears it too.
+ * The root component of the editor: a title bar, with the settings button, a side panel on
+ * the left, and the map, which fills the rest of the window.
+ *
+ * A click on the map adds a control point at the end of the route, drawn as a marker, and
+ * clears the selection; dragging a marker moves its point. Clicking a marker selects its
+ * point, or clears the selection if it was selected; Escape clears it too. The side panel
+ * shows the selected point; Delete (or Backspace) removes it.
  */
 export function App() {
   // The control points of the route, in order. App keeps them, and gives them to the map.
   const [controlPoints, setControlPoints] = useState<readonly ControlPoint[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
 
+  function removeSelected() {
+    if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
+  }
+
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
+  // Backspace too, because Mac keyboards label it "delete".
   useHotkeys([
     [
       'Escape',
@@ -56,6 +69,8 @@ export function App() {
         setSelection(null);
       },
     ],
+    ['Delete', removeSelected],
+    ['Backspace', removeSelected],
   ]);
 
   function handleMapClick(position: GeoPoint) {
@@ -75,14 +90,23 @@ export function App() {
     );
   }
 
+  function handleRemoveControlPoint(id: ControlPointId) {
+    setControlPoints((points) => removeControlPoint(points, id));
+    setSelection(null);
+  }
+
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
     setControlPoints((points) => moveControlPoint(points, controlPointId(id), position));
   }
 
   return (
-    // AppShell lays out the page: a fixed header, and a main area below it.
-    <AppShell header={{ height: HEADER_HEIGHT }}>
+    // AppShell lays out the page: a fixed header, a panel on the left (the navbar), and a
+    // main area for the map. Breakpoint 0: the panel stays beside the map on every screen.
+    <AppShell
+      header={{ height: HEADER_HEIGHT }}
+      navbar={{ width: SIDE_PANEL_WIDTH, breakpoint: 0 }}
+    >
       <AppShell.Header>
         {/* The app name on the left, the settings button on the right. */}
         <Group h="100%" px="md" justify="space-between">
@@ -92,8 +116,21 @@ export function App() {
           <SettingsButton />
         </Group>
       </AppShell.Header>
+      <AppShell.Navbar p="md">
+        {/* The section takes the panel's height and scrolls its content on its own. */}
+        <AppShell.Section grow component={ScrollArea}>
+          <SidePanel
+            controlPoints={controlPoints}
+            selection={selection}
+            onRemoveControlPoint={handleRemoveControlPoint}
+            onClearSelection={() => {
+              setSelection(null);
+            }}
+          />
+        </AppShell.Section>
+      </AppShell.Navbar>
       {/* The main area is the whole window height, and AppShell pads it below the
-          header, so the map fills exactly the space left. */}
+          header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
         {/* A ControlPoint has an id and a position, so it is a MapMarker as it is. */}
         <MapView

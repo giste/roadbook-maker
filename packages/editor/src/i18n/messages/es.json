@@ -26,5 +26,13 @@
       "invalidKey": "El proveedor ha rechazado esta clave, así que no se ha guardado. Comprueba que la has copiado entera.",
       "noneNeeded": "{provider} no necesita configuración."
     }
+  },
+  "sidePanel": {
+    "hint": "Haz clic en el mapa para añadir un punto de control.",
+    "controlPoint": "Punto de control {number} de {total}",
+    "latitude": "Latitud",
+    "longitude": "Longitud",
+    "removeControlPoint": "Quitar punto",
+    "clearSelection": "Quitar selección"
   }
 }

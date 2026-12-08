@@ -157,6 +157,50 @@ describe('App', () => {
     expect(markerColors()).toEqual([KRIEK_SHADES[6]]);
   });
 
+  it('shows the selected point in the side panel', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+
+    clickMarker(0);
+
+    expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
+  });
+
+  it('removes the selected point with the side panel button', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.6, 40.5]]);
+    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it.each(['Delete', 'Backspace'])('removes the selected point with %s', (key) => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+
+    fireEvent.keyDown(document.documentElement, { key });
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.7, 40.4]]);
+  });
+
+  it('removes nothing with Delete when nothing is selected', () => {
+    renderWithPoints([-3.7, 40.4]);
+
+    fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+
+    expect(FakeMarker.placed()).toHaveLength(1);
+  });
+
+  it('clears the selection with the side panel close button', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+    expect(markerColors()).toEqual([undefined]);
+  });
+
   it('has a settings button in the title bar', () => {
     renderWithProviders(<App />);
 

@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar and map), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, side panel and map), `src/ui/side-panel/` (the panel beside the map), `src/ui/selection.ts` (what is selected), `src/ui/map/` (base maps and the map component), `src/routing/` (routing, see [Routing](#routing)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                            |
 | --------------------- | ------------------------------------------------------------------- |
@@ -58,6 +58,8 @@ Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need
 **Control points:** `App` keeps the route's control points in `useState`. A click adds one at the end (`addControlPoint`, with an id from `crypto.randomUUID()`), dropping a marker moves its point (`moveControlPoint`), and they are passed to `MapView` as its markers. They are not saved yet.
 
 **Selection:** `App` keeps what is selected as a `Selection` (`src/ui/selection.ts`), a union by `kind` that roadbook items will join, to edit their tulips. For now only a control point can be selected: clicking its marker selects it, and clicking it again clears the selection. Clicking the map adds a point and clears the selection; Escape clears it too (Mantine's `useHotkeys`). Dragging a marker keeps it.
+
+**Side panel:** a fixed panel on the left of the map (`AppShell.Navbar`, 360 px, always shown) holds `SidePanel` (`src/ui/side-panel/side-panel.tsx`), which scrolls on its own. With nothing selected it shows a hint; with a control point selected, its number, its coordinates (five decimals, about a metre, in the app language), a Remove point button and a button to clear the selection. Delete, or Backspace (labelled "delete" on Mac keyboards), removes the selected point too. The roadbook and the tulip editor will live in this panel.
 
 **MapLibre's worker:** MapLibre decodes vector tiles in a Web Worker, and by default looks for the worker file next to its own main file. Vite moves that file when it bundles MapLibre, so `src/ui/map/maplibre-worker.ts` (imported once in `src/main.tsx`) gives MapLibre the worker's real URL with `setWorkerUrl()`, using Vite's `?worker&url` import. Without it, only the raster relief appears and the console shows "Worker failed to load".
 
@@ -146,6 +148,7 @@ The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library)
 - **Render components with `renderWithProviders()`** (`src/test/render.tsx`): it wraps them in the providers of `src/main.tsx`, with fakes, and returns the fakes so tests can check what was logged, saved or checked: `FakeLogger`, `FakeApiKeyStorage` and `FakeKeyChecker`. Pass `apiKeyStorage` or `keyChecker` to start from a given state, for example a `FakeKeyChecker` whose `result` is `invalidKey`.
 - **MapLibre is faked in every test:** jsdom has no WebGL, so `src/test-setup.ts` replaces `maplibre-gl` with `src/test/fake-maplibre.ts`. Tests check what our code asks MapLibre to do (options, controls, event listeners, removal) through `FakeMapLibreMap.instances`, and can trigger MapLibre events with `fire()`. Check the real map by eye with `pnpm dev`.
 - **Routing tests use a fake `fetch`** and make no network calls. The opt-in tests in `openrouteservice-routing.integration.test.ts` call the real OpenRouteService API: they run only when the `ORS_API_KEY` environment variable holds a key, and are skipped otherwise (CI included). Each run makes two requests from the key's quota.
+- **jsdom lacks some browser APIs** that Mantine uses, so `src/test-setup.ts` stubs `matchMedia` (no media query matches: light scheme) and `ResizeObserver` (never reports a change: jsdom does no layout).
 - ESLint enforces the Rules of Hooks for every file in this package.
 
 ```sh

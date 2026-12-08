@@ -26,5 +26,13 @@
       "invalidKey": "The provider rejected this key, so it was not saved. Check that you copied all of it.",
       "noneNeeded": "{provider} needs no setup."
     }
+  },
+  "sidePanel": {
+    "hint": "Click the map to add a control point.",
+    "controlPoint": "Control point {number} of {total}",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "removeControlPoint": "Remove point",
+    "clearSelection": "Clear selection"
   }
 }
