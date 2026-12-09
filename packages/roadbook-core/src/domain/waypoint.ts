@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
+import type { GeoPoint } from './geo-point';
+
 /** Makes {@link WaypointId} a branded type. It exists only for the compiler. */
 declare const waypointIdBrand: unique symbol;
 
@@ -50,4 +52,10 @@ export function createWaypoint(id: WaypointId): Waypoint {
  */
 export function markForReview(waypoint: Waypoint): Waypoint {
   return { ...waypoint, needsReview: true };
+}
+
+/** A waypoint, with the position of the point it sits on. */
+export interface PlacedWaypoint {
+  readonly waypoint: Waypoint;
+  readonly position: GeoPoint;
 }

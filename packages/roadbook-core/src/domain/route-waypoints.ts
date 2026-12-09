@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import type { GeoPoint } from './geo-point';
-import type { Route, Segment } from './route';
+import { type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
-import type { Waypoint, WaypointId } from './waypoint';
+import type { PlacedWaypoint, Waypoint, WaypointId } from './waypoint';
 
 /**
  * Which point of a route: a control point, by its id, or a calculated point, by its
@@ -29,9 +28,10 @@ function withoutWaypoint<T extends WithWaypoint>(point: T): T {
   return rest as T;
 }
 
-/** A copy of `segment` whose point at `index` is `point`. */
+/** A copy of `segment` whose point at `index` is `point`. A segment with no line is kept. */
 function withPoint(segment: Segment, index: number, point: RoutePoint): Segment {
-  return { geometry: segment.geometry?.map((p, i) => (i === index ? point : p)) ?? null };
+  if (segment.geometry === null) return segment;
+  return { geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
 }
 
 /**
@@ -97,21 +97,18 @@ export function removeWaypoint(route: Route, id: WaypointId): Route {
   return route;
 }
 
-/** A waypoint of the route, with the position of the point it sits on. */
-export interface PlacedWaypoint {
-  readonly waypoint: Waypoint;
-  readonly position: GeoPoint;
-}
-
 /**
- * Every waypoint of the route, in route order: each control point, then the inner points
- * of the line that starts at it. A segment that needs routing has no inner points yet.
+ * Every waypoint of the route, in route order: each control point, then the waypoints of
+ * the segment that starts at it. A segment that needs routing gives the waypoints it kept
+ * from its old line, at their old positions.
  */
 export function routeWaypoints(route: Route): PlacedWaypoint[] {
   return route.controlPoints.flatMap((controlPoint, i) => {
-    const inner = route.segments[i]?.geometry?.slice(1, -1) ?? [];
-    return [controlPoint, ...inner].flatMap(({ waypoint, position }) =>
-      waypoint === undefined ? [] : [{ waypoint, position }],
-    );
+    const segment = route.segments[i];
+    const own: PlacedWaypoint[] =
+      controlPoint.waypoint === undefined
+        ? []
+        : [{ waypoint: controlPoint.waypoint, position: controlPoint.position }];
+    return segment === undefined ? own : [...own, ...segmentWaypoints(segment)];
   });
 }

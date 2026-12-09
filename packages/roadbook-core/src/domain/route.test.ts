@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { type ControlPoint, controlPointId } from './control-point';
 import { type GeoPoint, geoPoint } from './geo-point';
-import { createWaypoint, waypointId } from './waypoint';
+import { routeWaypoints, setWaypoint } from './route-waypoints';
+import { createWaypoint, type Waypoint, waypointId } from './waypoint';
 import {
   addControlPoint,
   EMPTY_ROUTE,
@@ -236,5 +237,72 @@ describe('setSegmentGeometry', () => {
     const route = pendingRoute();
 
     expect(setSegmentGeometry(route, { from: B, to: A }, lineBetween(B, A))).toBe(route);
+  });
+});
+
+describe('the waypoints of segments that need routing', () => {
+  const W1 = createWaypoint(waypointId('w1'));
+  const W2 = createWaypoint(waypointId('w2'));
+  const W3 = createWaypoint(waypointId('w3'));
+
+  /** `route` with `waypoint` on the inner point of segment `segment` (see lineBetween). */
+  function withInnerWaypoint(route: Route, segment: number, waypoint: Waypoint): Route {
+    return setWaypoint(route, { kind: 'calculated', segment, index: 1 }, waypoint);
+  }
+
+  /** The waypoint on the inner point of the line between `from` and `to`. */
+  function placed(waypoint: Waypoint, from: ControlPoint, to: ControlPoint) {
+    return { waypoint, position: lineBetween(from, to)[1] };
+  }
+
+  /** A route through A, B and C with W1 between A and B, and W2 between B and C. */
+  function routeWithWaypoints(): Route {
+    return withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), 0, W1), 1, W2);
+  }
+
+  it('a new segment keeps none', () => {
+    const route = addControlPoint(routedRoute(A), B);
+
+    expect(route.segments[0]).toEqual({ geometry: null, keptWaypoints: [] });
+  });
+
+  it('moving a point keeps the waypoints of both its old lines', () => {
+    const route = moveControlPoint(routeWithWaypoints(), B.id, at(0, 0));
+
+    expect(route.segments).toEqual([
+      { geometry: null, keptWaypoints: [placed(W1, A, B)] },
+      { geometry: null, keptWaypoints: [placed(W2, B, C)] },
+    ]);
+  });
+
+  it('moving a point again still keeps them', () => {
+    const once = moveControlPoint(routeWithWaypoints(), B.id, at(0, 0));
+
+    const twice = moveControlPoint(once, B.id, at(1, 1));
+
+    expect(twice.segments).toEqual(once.segments);
+  });
+
+  it('removing a point in between keeps the waypoints of both lines, in order', () => {
+    const route = setWaypoint(routeWithWaypoints(), { kind: 'controlPoint', id: B.id }, W3);
+
+    const after = removeControlPoint(route, B.id);
+
+    // B's own waypoint goes with B.
+    expect(after.segments).toEqual([
+      { geometry: null, keptWaypoints: [placed(W1, A, B), placed(W2, B, C)] },
+    ]);
+  });
+
+  it('removing the first point drops the waypoints of its line', () => {
+    const after = removeControlPoint(routeWithWaypoints(), A.id);
+
+    expect(routeWaypoints(after)).toEqual([placed(W2, B, C)]);
+  });
+
+  it('the kept waypoints are still listed, at their old positions', () => {
+    const route = moveControlPoint(routeWithWaypoints(), C.id, at(0, 0));
+
+    expect(routeWaypoints(route)).toEqual([placed(W1, A, B), placed(W2, B, C)]);
   });
 });

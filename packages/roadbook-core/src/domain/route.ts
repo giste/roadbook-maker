@@ -4,16 +4,32 @@
 import type { ControlPoint, ControlPointId } from './control-point';
 import type { GeoPoint } from './geo-point';
 import type { RoutePoint } from './route-point';
-import { markForReview } from './waypoint';
+import { markForReview, type PlacedWaypoint } from './waypoint';
 
-/** The line between two consecutive control points of a {@link Route}. */
-export interface Segment {
+/**
+ * The line between two consecutive control points of a {@link Route}: routed, or waiting
+ * for routing. Checking `geometry === null` tells which one it is.
+ */
+export type Segment = RoutedSegment | PendingSegment;
+
+/** A segment with its line. */
+export interface RoutedSegment {
   /**
-   * The line from the first point to the second, as the router placed it on the roads, or
-   * `null` while the segment needs routing. Its first and last points meet the control
-   * points and never carry a waypoint: a waypoint there belongs to the control point.
+   * The line from the first point to the second, as the router placed it on the roads. Its
+   * first and last points meet the control points and never carry a waypoint: a waypoint
+   * there belongs to the control point.
    */
-  readonly geometry: readonly RoutePoint[] | null;
+  readonly geometry: readonly RoutePoint[];
+}
+
+/** A segment that needs routing, because one of its points changed. */
+export interface PendingSegment {
+  readonly geometry: null;
+  /**
+   * The waypoints of the line (or lines) it replaces, at their old positions, in route
+   * order. They wait here until the new line arrives.
+   */
+  readonly keptWaypoints: readonly PlacedWaypoint[];
 }
 
 /**
@@ -39,9 +55,23 @@ export interface SegmentEnds {
 /** A route with no points. */
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
-/** A new segment that needs routing. A new object each time, so each segment is its own. */
-function pendingSegment(): Segment {
-  return { geometry: null };
+/**
+ * A new segment that needs routing, keeping `keptWaypoints`. A new object each time, so
+ * each segment is its own.
+ */
+function pendingSegment(keptWaypoints: readonly PlacedWaypoint[] = []): PendingSegment {
+  return { geometry: null, keptWaypoints };
+}
+
+/**
+ * The waypoints of a segment, in route order: those on the inner points of its line, or,
+ * while it needs routing, those it kept from its old line. Not those of its control points.
+ */
+export function segmentWaypoints(segment: Segment): readonly PlacedWaypoint[] {
+  if (segment.geometry === null) return segment.keptWaypoints;
+  return segment.geometry
+    .slice(1, -1)
+    .flatMap(({ waypoint, position }) => (waypoint === undefined ? [] : [{ waypoint, position }]));
 }
 
 /**
@@ -56,8 +86,8 @@ export function addControlPoint(route: Route, point: ControlPoint): Route {
 }
 
 /**
- * Moves a control point. The segments before and after it need routing; the others keep
- * their lines. If the point is a waypoint, the waypoint moves with it and needs review,
+ * Moves a control point. The segments before and after it need routing, and keep the
+ * waypoints of their old lines; the others keep their lines. If the point is a waypoint, the waypoint moves with it and needs review,
  * since its tulip may no longer match the roads.
  *
  * @returns A new route, or `route` itself if no point has `id`.
@@ -75,15 +105,17 @@ export function moveControlPoint(route: Route, id: ControlPointId, position: Geo
     }),
     // Segment index - 1 ends at the point, segment index starts at it.
     segments: route.segments.map((segment, i) =>
-      i === index - 1 || i === index ? pendingSegment() : segment,
+      i === index - 1 || i === index ? pendingSegment(segmentWaypoints(segment)) : segment,
     ),
   };
 }
 
 /**
- * Removes a control point. The first or last point takes its only segment with it. A point
- * in between joins its two segments into one, from the previous point to the next, which
- * needs routing. The other segments keep their lines.
+ * Removes a control point, and its waypoint if it is one. The first or last point takes
+ * its only segment with it, and that segment's waypoints, since the route no longer goes
+ * there. A point in between joins its two segments into one, from the previous point to
+ * the next, which needs routing and keeps the waypoints of both. The other segments keep
+ * their lines.
  *
  * @returns A new route, or `route` itself if no point has `id`.
  */
@@ -96,9 +128,14 @@ export function removeControlPoint(route: Route, id: ControlPointId): Route {
   const last = controlPoints.length - 1;
   if (index === 0) return { controlPoints: remaining, segments: segments.slice(1) };
   if (index === last) return { controlPoints: remaining, segments: segments.slice(0, -1) };
+  const before = segments[index - 1];
+  const after = segments[index];
+  // Both exist for a point in between; the check narrows them for the compiler.
+  if (before === undefined || after === undefined) return route;
+  const joined = pendingSegment([...segmentWaypoints(before), ...segmentWaypoints(after)]);
   return {
     controlPoints: remaining,
-    segments: [...segments.slice(0, index - 1), pendingSegment(), ...segments.slice(index + 1)],
+    segments: [...segments.slice(0, index - 1), joined, ...segments.slice(index + 1)],
   };
 }
 

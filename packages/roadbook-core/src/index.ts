@@ -14,7 +14,6 @@ export { type ControlPoint, controlPointId, type ControlPointId } from './domain
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { type RoutePoint } from './domain/route-point';
 export {
-  type PlacedWaypoint,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,
@@ -27,6 +26,8 @@ export {
   pendingSegments,
   removeControlPoint,
   type Route,
+  type PendingSegment,
+  type RoutedSegment,
   type Segment,
   type SegmentEnds,
   setSegmentGeometry,
@@ -34,6 +35,7 @@ export {
 export {
   createWaypoint,
   markForReview,
+  type PlacedWaypoint,
   type Waypoint,
   waypointId,
   type WaypointId,
