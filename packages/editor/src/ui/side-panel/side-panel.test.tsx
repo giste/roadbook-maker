@@ -14,6 +14,7 @@ import {
   setWaypoint,
   waypointId,
   createWaypoint,
+  markForReview,
 } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -52,6 +53,7 @@ function renderPanel(
   const onClearSelection = vi.fn();
   const onSetWaypoint = vi.fn();
   const onRemoveWaypoint = vi.fn();
+  const onMarkReviewed = vi.fn();
   renderWithProviders(
     <SidePanel
       route={withRoute}
@@ -60,10 +62,17 @@ function renderPanel(
       onClearSelection={onClearSelection}
       onSetWaypoint={onSetWaypoint}
       onRemoveWaypoint={onRemoveWaypoint}
+      onMarkReviewed={onMarkReviewed}
     />,
     { locale },
   );
-  return { onRemoveControlPoint, onClearSelection, onSetWaypoint, onRemoveWaypoint };
+  return {
+    onRemoveControlPoint,
+    onClearSelection,
+    onSetWaypoint,
+    onRemoveWaypoint,
+    onMarkReviewed,
+  };
 }
 
 const W1 = createWaypoint(waypointId('w1'));
@@ -195,6 +204,38 @@ describe('SidePanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
 
       expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
+    });
+  });
+
+  describe('review notice', () => {
+    it('asks to review a waypoint whose point moved, and marks it as reviewed', () => {
+      const moved = markForReview(W1);
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, moved);
+      const { onMarkReviewed } = renderPanel(
+        { kind: 'controlPoint', id: MADRID.id },
+        { withRoute },
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
+
+      expect(onMarkReviewed).toHaveBeenCalledWith(W1.id);
+    });
+
+    it('asks to review a calculated point too', () => {
+      const moved = markForReview(W1);
+      const withRoute = setWaypoint(route(), { kind: 'calculated', segment: 0, index: 1 }, moved);
+      renderPanel(SELECTED_MIDDLE, { withRoute, locale: 'es' });
+
+      expect(screen.getByRole('status')).toHaveTextContent('Este waypoint se ha movido');
+    });
+
+    it('says nothing about a waypoint that needs no review', () => {
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).not.toBeInTheDocument();
     });
   });
 });

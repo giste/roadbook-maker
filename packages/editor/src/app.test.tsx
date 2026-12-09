@@ -621,6 +621,21 @@ describe('App', () => {
     }
   });
 
+  it('asks to review the waypoint of a moved point, until it is marked as reviewed', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    // The first point is always a waypoint; moving it means its waypoint needs review.
+    act(() => {
+      FakeMarker.placed()[0]?.drop(lngLat(-3.75, 40.35));
+    });
+    clickMarker(0);
+
+    expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('has a settings button in the title bar', () => {
     renderWithProviders(<App />);
 

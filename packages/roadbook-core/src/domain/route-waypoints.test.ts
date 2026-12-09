@@ -16,11 +16,12 @@ import {
 import {
   droppedWaypoints,
   ensureEndWaypoints,
+  markWaypointReviewed,
   removeWaypoint,
   routeWaypoints,
   setWaypoint,
 } from './route-waypoints';
-import { createWaypoint, waypointId } from './waypoint';
+import { createWaypoint, markForReview, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -284,5 +285,33 @@ describe('droppedWaypoints', () => {
     const after = removeWaypoint(removeWaypoint(before, W1.id), W3.id);
 
     expect(droppedWaypoints(before, after)).toEqual([W3, W1]);
+  });
+});
+
+describe('markWaypointReviewed', () => {
+  const MOVED = markForReview(W1);
+
+  it('marks the waypoint of a control point as reviewed', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, MOVED);
+
+    const after = markWaypointReviewed(route, W1.id);
+
+    expect(after.controlPoints[1]?.waypoint).toEqual({ ...MOVED, needsReview: false });
+  });
+
+  it('marks the waypoint of a calculated point as reviewed', () => {
+    const ref = { kind: 'calculated', segment: 1, index: 2 } as const;
+    const route = setWaypoint(routedRoute(), ref, MOVED);
+
+    const after = markWaypointReviewed(route, W1.id);
+
+    expect(after.segments[1]?.geometry?.[2]?.waypoint?.needsReview).toBe(false);
+    expect(after.segments[0]).toBe(route.segments[0]);
+  });
+
+  it('returns the same route for an unknown id', () => {
+    const route = routedRoute();
+
+    expect(markWaypointReviewed(route, waypointId('x'))).toBe(route);
   });
 });

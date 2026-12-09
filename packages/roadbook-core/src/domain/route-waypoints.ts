@@ -70,16 +70,21 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
 }
 
 /**
- * Turns the waypoint with `id` back into a plain point. The point itself stays.
+ * Replaces the point that has the waypoint `id` with `change(point)`, wherever it is: on a
+ * control point or on a calculated point.
  *
  * @returns A new route, or `route` itself if no point has that waypoint.
  */
-export function removeWaypoint(route: Route, id: WaypointId): Route {
+function changePointOfWaypoint(
+  route: Route,
+  id: WaypointId,
+  change: <T extends WithWaypoint>(point: T) => T,
+): Route {
   const controlPoint = route.controlPoints.find((p) => p.waypoint?.id === id);
   if (controlPoint !== undefined) {
     return {
       ...route,
-      controlPoints: route.controlPoints.map((p) => (p === controlPoint ? withoutWaypoint(p) : p)),
+      controlPoints: route.controlPoints.map((p) => (p === controlPoint ? change(p) : p)),
     };
   }
 
@@ -90,11 +95,33 @@ export function removeWaypoint(route: Route, id: WaypointId): Route {
     return {
       ...route,
       segments: route.segments.map((s, i) =>
-        i === segmentIndex ? withPoint(segment, index, withoutWaypoint(point)) : s,
+        i === segmentIndex ? withPoint(segment, index, change(point)) : s,
       ),
     };
   }
   return route;
+}
+
+/**
+ * Turns the waypoint with `id` back into a plain point. The point itself stays.
+ *
+ * @returns A new route, or `route` itself if no point has that waypoint.
+ */
+export function removeWaypoint(route: Route, id: WaypointId): Route {
+  return changePointOfWaypoint(route, id, withoutWaypoint);
+}
+
+/**
+ * Marks the waypoint with `id` as reviewed: the user checked it after its point moved.
+ *
+ * @returns A new route, or `route` itself if no point has that waypoint.
+ */
+export function markWaypointReviewed(route: Route, id: WaypointId): Route {
+  return changePointOfWaypoint(route, id, (point) =>
+    point.waypoint === undefined
+      ? point
+      : { ...point, waypoint: { ...point.waypoint, needsReview: false } },
+  );
 }
 
 /**

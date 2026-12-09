@@ -17,6 +17,7 @@ import {
   type GeoPoint,
   moveControlPoint,
   removeControlPoint,
+  markWaypointReviewed,
   removeWaypoint,
   type Route,
   type RoutePointRef,
@@ -237,6 +238,10 @@ export function App() {
     setRoute((current) => withEndWaypoints(removeWaypoint(current, id)));
   }
 
+  function handleMarkReviewed(id: WaypointId) {
+    setRoute((current) => markWaypointReviewed(current, id));
+  }
+
   /**
    * Makes the point a waypoint, or a plain point again if it is one. The first and last
    * control points are always waypoints, so theirs stays.
@@ -321,6 +326,7 @@ export function App() {
               }}
               onSetWaypoint={handleSetWaypoint}
               onRemoveWaypoint={handleRemoveWaypoint}
+              onMarkReviewed={handleMarkReviewed}
             />
           </Stack>
         </AppShell.Section>

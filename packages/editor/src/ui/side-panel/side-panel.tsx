@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { type Selection, selectedRoutePoint } from '../selection';
+import { ToneAlert } from '../tone-alert';
 
 /** Props of {@link SidePanel}. */
 export interface SidePanelProps {
@@ -30,6 +31,8 @@ export interface SidePanelProps {
   readonly onSetWaypoint: (at: RoutePointRef) => void;
   /** Called to turn a waypoint back into a plain point. */
   readonly onRemoveWaypoint: (id: WaypointId) => void;
+  /** Called when the user has checked a waypoint that needs review. */
+  readonly onMarkReviewed: (id: WaypointId) => void;
 }
 
 /**
@@ -43,6 +46,7 @@ export function SidePanel({
   onClearSelection,
   onSetWaypoint,
   onRemoveWaypoint,
+  onMarkReviewed,
 }: SidePanelProps) {
   const t = useTranslations('sidePanel');
   const { controlPoints } = route;
@@ -60,15 +64,18 @@ export function SidePanel({
             onRemoveControlPoint(point.id);
           }}
           onClose={onClearSelection}
-          waypointButton={
-            <WaypointButton
-              waypoint={point.waypoint}
-              required={index === 0 || index === controlPoints.length - 1}
-              onSet={() => {
-                onSetWaypoint({ kind: 'controlPoint', id: point.id });
-              }}
-              onRemove={onRemoveWaypoint}
-            />
+          waypointActions={
+            <>
+              <ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />
+              <WaypointButton
+                waypoint={point.waypoint}
+                required={index === 0 || index === controlPoints.length - 1}
+                onSet={() => {
+                  onSetWaypoint({ kind: 'controlPoint', id: point.id });
+                }}
+                onRemove={onRemoveWaypoint}
+              />
+            </>
           }
         />
       );
@@ -86,6 +93,7 @@ export function SidePanel({
           onClose={onClearSelection}
         />
         <Coordinates position={routePoint.position} />
+        <ReviewNotice waypoint={routePoint.waypoint} onMarkReviewed={onMarkReviewed} />
         <WaypointButton
           waypoint={routePoint.waypoint}
           onSet={() => {
@@ -145,6 +153,38 @@ function WaypointButton({ waypoint, required = false, onSet, onRemove }: Waypoin
   );
 }
 
+/** Props of {@link ReviewNotice}. */
+interface ReviewNoticeProps {
+  /** The waypoint on the point, if it is one. */
+  readonly waypoint: Waypoint | undefined;
+  readonly onMarkReviewed: (id: WaypointId) => void;
+}
+
+/**
+ * Says that the waypoint needs review, because its point moved, with a button to mark it
+ * as reviewed. Shows nothing for a plain point or a waypoint that needs no review.
+ */
+function ReviewNotice({ waypoint, onMarkReviewed }: ReviewNoticeProps) {
+  const t = useTranslations('sidePanel.review');
+  if (waypoint?.needsReview !== true) return null;
+  return (
+    <ToneAlert tone="warning" title={t('title')}>
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">{t('message')}</Text>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            onMarkReviewed(waypoint.id);
+          }}
+        >
+          {t('markReviewed')}
+        </Button>
+      </Stack>
+    </ToneAlert>
+  );
+}
+
 /** The title of the details of what is selected, with a button to clear the selection. */
 function DetailsHeader({ title, onClose }: { title: string; onClose: () => void }) {
   const t = useTranslations('sidePanel');
@@ -183,13 +223,13 @@ interface ControlPointDetailsProps {
   readonly total: number;
   readonly onRemove: () => void;
   readonly onClose: () => void;
-  /** The button to mark it as a waypoint or turn it back into a plain point. */
-  readonly waypointButton: ReactNode;
+  /** What can be done with its waypoint: the review notice and the waypoint button. */
+  readonly waypointActions: ReactNode;
 }
 
 /**
- * Which control point is selected, where it is, the waypoint button, and a button to
- * remove it.
+ * Which control point is selected, where it is, what can be done with its waypoint, and a
+ * button to remove it.
  */
 function ControlPointDetails({
   point,
@@ -197,7 +237,7 @@ function ControlPointDetails({
   total,
   onRemove,
   onClose,
-  waypointButton,
+  waypointActions,
 }: ControlPointDetailsProps) {
   const t = useTranslations('sidePanel');
 
@@ -205,7 +245,7 @@ function ControlPointDetails({
     <Stack>
       <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
       <Coordinates position={point.position} />
-      {waypointButton}
+      {waypointActions}
       {/* Filled with the scheme's secondary role and its content color, which Mantine's own
           colors cannot give in both schemes (see the editor README, Theme). On hover, a
           layer of the content color at 8% over the fill, as Material 3 state layers. */}

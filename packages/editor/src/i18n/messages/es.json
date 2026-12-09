@@ -37,7 +37,12 @@
     "removeWaypoint": "Quitar waypoint",
     "endsAreWaypoints": "La salida y la llegada siempre son waypoints.",
     "removeControlPoint": "Quitar punto",
-    "clearSelection": "Quitar selección"
+    "clearSelection": "Quitar selección",
+    "review": {
+      "title": "Este waypoint se ha movido",
+      "message": "Comprueba que sigue estando en el sitio correcto.",
+      "markReviewed": "Marcar como revisado"
+    }
   },
   "routeFailures": {
     "title": "No se ha podido calcular la ruta entre los puntos {from} → {to}",

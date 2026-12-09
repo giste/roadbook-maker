@@ -16,6 +16,7 @@ export { type RoutePoint } from './domain/route-point';
 export {
   droppedWaypoints,
   ensureEndWaypoints,
+  markWaypointReviewed,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,

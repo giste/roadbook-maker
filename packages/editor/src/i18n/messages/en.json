@@ -37,7 +37,12 @@
     "removeWaypoint": "Remove waypoint",
     "endsAreWaypoints": "The start and the finish are always waypoints.",
     "removeControlPoint": "Remove point",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "review": {
+      "title": "This waypoint moved",
+      "message": "Check that it is still the right place for it.",
+      "markReviewed": "Mark as reviewed"
+    }
   },
   "routeFailures": {
     "title": "Points {from} → {to} could not be routed",
