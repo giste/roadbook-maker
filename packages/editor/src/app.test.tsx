@@ -26,7 +26,11 @@ function lngLat(lng: number, lat: number) {
 
 /** A MapLibre click on the map itself (its canvas), at `lng`, `lat`. */
 function clickEvent(lng: number, lat: number) {
-  return { lngLat: lngLat(lng, lat), originalEvent: { target: document.createElement('canvas') } };
+  return {
+    lngLat: lngLat(lng, lat),
+    point: { x: 100, y: 100 },
+    originalEvent: { target: document.createElement('canvas') },
+  };
 }
 
 /**
@@ -340,6 +344,60 @@ describe('App', () => {
       });
 
       expect(screen.getByRole('alert')).toHaveTextContent('Points 1 → 2 could not be routed');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+      const request = routingServices.requests[0];
+      await act(async () => {
+        request?.answer(ok({ coordinates: [request.from, at(-3.65, 40.45), request.to] }));
+        await Promise.resolve();
+      });
+      const selected = () =>
+        (
+          map?.getSource('map-view-points')?.data as {
+            features: { properties: { selected: boolean } }[];
+          }
+        ).features.map((feature) => feature.properties.selected);
+      // Zoomed in, with the calculated point (segment 0, index 1) under the clicks.
+      if (map !== undefined) {
+        map.zoom = 15;
+        map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: '0:1' } }];
+      }
+
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+      });
+
+      expect(selected()).toEqual([true]);
+      // The click selected the point, and added no control point.
+      expect(FakeMarker.placed()).toHaveLength(2);
+
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+      });
+
+      expect(selected()).toEqual([false]);
     } finally {
       vi.useRealTimers();
     }

@@ -26,7 +26,7 @@ import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
 import { RouteFailures } from './ui/route/route-failures';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
-import type { Selection } from './ui/selection';
+import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { SettingsButton } from './ui/settings/settings-button';
 
@@ -48,14 +48,21 @@ const HEADER_HEIGHT = 56;
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
 
+/** A calculated point drawn on the map, with where it is in the route. */
+interface CalculatedMapPoint extends MapPoint {
+  readonly segment: number;
+  readonly index: number;
+}
+
 /**
  * The root component of the editor: a title bar, with the settings button, a side panel on
  * the left, and the map, which fills the rest of the window.
  *
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
  * clears the selection; dragging a marker moves its point. Clicking a marker selects its
- * point, or clears the selection if it was selected; Escape clears it too. The side panel
- * shows the selected point; Delete (or Backspace) removes it.
+ * point, or clears the selection if it was selected; clicking a calculated point of the
+ * route does the same for it. Escape clears the selection too. The side panel shows the
+ * selected control point; Delete (or Backspace) removes it.
  */
 export function App() {
   // The route: its control points, in order, and the segments between them. App keeps it,
@@ -96,17 +103,31 @@ export function App() {
   );
   // The calculated points of the routed segments, drawn so that any can become a waypoint.
   // Not the first and last of each line: they meet the control points, drawn as markers.
-  // The ids only tell the points apart on the map; calculated points have none of their own.
-  const calculatedPoints = useMemo<readonly MapPoint[]>(
+  // Calculated points have no ids: the map ids are their segment and index, which each
+  // point also keeps, to select it when it is clicked.
+  const calculatedPoints = useMemo<readonly CalculatedMapPoint[]>(
     () =>
       route.segments.flatMap((segment, segmentIndex) =>
-        (segment.geometry ?? []).slice(1, -1).map(({ position }, index) => ({
-          id: `${String(segmentIndex)}:${String(index)}`,
-          position,
-        })),
+        (segment.geometry ?? []).flatMap(({ position }, index, line) =>
+          index === 0 || index === line.length - 1
+            ? []
+            : [
+                {
+                  id: routePointMapId(segmentIndex, index),
+                  segment: segmentIndex,
+                  index,
+                  position,
+                },
+              ],
+        ),
       ),
     [route.segments],
   );
+  // The selected calculated point is drawn as selected only while it is still in the route.
+  const selectedPointId =
+    selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined
+      ? routePointMapId(selection.segment, selection.index)
+      : undefined;
 
   function removeSelected() {
     if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
@@ -139,6 +160,17 @@ export function App() {
       current?.kind === 'controlPoint' && current.id === pointId
         ? null
         : { kind: 'controlPoint', id: pointId },
+    );
+  }
+
+  function handlePointClick(id: string) {
+    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    if (point === undefined) return;
+    const { segment, index, position } = point;
+    setSelection((current) =>
+      current?.kind === 'routePoint' && current.segment === segment && current.index === index
+        ? null
+        : { kind: 'routePoint', segment, index, position },
     );
   }
 
@@ -194,9 +226,11 @@ export function App() {
           lines={lines}
           points={calculatedPoints}
           selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
+          selectedPointId={selectedPointId}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}
           onMarkerClick={handleMarkerClick}
+          onPointClick={handlePointClick}
         />
       </AppShell.Main>
     </AppShell>
