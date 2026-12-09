@@ -480,6 +480,45 @@ describe('App', () => {
     }
   });
 
+  it('toggles the waypoint of a control point with a double-click, and selects it', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+
+    fireEvent.dblClick(element);
+
+    expect(emphasizedFlags()).toEqual([false, true]);
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
+
+    // The markers were drawn again, so the second double-click goes to the new element.
+    const redrawn = FakeMarker.placed()[1]?.options.element;
+    if (redrawn === undefined) throw new Error('The marker has no element');
+    fireEvent.dblClick(redrawn);
+
+    expect(emphasizedFlags()).toEqual([false, false]);
+  });
+
+  it('toggles the waypoint of a calculated point with a double-click', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const doubleClick = () => {
+        act(() => {
+          map?.fire('dblclick', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        });
+      };
+
+      doubleClick();
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true, selected: true }]);
+
+      doubleClick();
+
+      expect(pointProperties()).toMatchObject([{ emphasized: false, selected: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('has a settings button in the title bar', () => {
     renderWithProviders(<App />);
 

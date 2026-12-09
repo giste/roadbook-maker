@@ -127,6 +127,8 @@ export class FakeMarker {
 
   constructor(readonly options: MarkerOptions = {}) {
     FakeMarker.instances.push(this);
+    // MapLibre gives every marker element this class.
+    options.element?.classList.add('maplibregl-marker');
   }
 
   on(type: string, listener: () => void): this {

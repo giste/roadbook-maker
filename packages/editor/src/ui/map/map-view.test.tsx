@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
@@ -338,7 +338,11 @@ describe('MapView', () => {
     loadMap();
 
     const elements = FakeMarker.placed().map((marker) => marker.options.element);
-    expect(elements.map((element) => element?.className)).toEqual(['map-marker', 'map-marker']);
+    // Our class, and the one MapLibre gives every marker.
+    expect(elements.map((element) => element?.className)).toEqual([
+      'map-marker maplibregl-marker',
+      'map-marker maplibregl-marker',
+    ]);
     expect(elements.map((element) => element?.textContent)).toEqual(['1', '']);
   });
 
@@ -406,6 +410,32 @@ describe('MapView', () => {
     FakeMarker.placed()[0]?.click();
 
     expect(onMarkerClick).toHaveBeenCalledWith('madrid');
+  });
+
+  it('calls onMarkerDoubleClick with the id of a double-clicked marker, without zooming', () => {
+    const onMarkerDoubleClick = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDoubleClick={onMarkerDoubleClick}
+      />,
+    );
+    loadMap();
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+    const preventDefault = vi.fn();
+
+    fireEvent.dblClick(element);
+    // MapLibre gets the double-click too, with the marker as its target.
+    FakeMapLibreMap.instances[0]?.fire('dblclick', {
+      ...clickEvent({ lng: -4.0, lat: 39.9 }, undefined, element),
+      preventDefault,
+    });
+
+    expect(onMarkerDoubleClick).toHaveBeenCalledWith('toledo');
+    expect(preventDefault).toHaveBeenCalled();
   });
 
   it('ignores a marker click when there is no onMarkerClick', () => {
@@ -671,6 +701,7 @@ describe('MapView', () => {
       function renderClickable(zoom: number) {
         const onMapClick = vi.fn();
         const onPointClick = vi.fn();
+        const onPointDoubleClick = vi.fn();
         renderWithProviders(
           <MapView
             baseMap={DEFAULT_BASE_MAP}
@@ -678,6 +709,7 @@ describe('MapView', () => {
             points={POINTS}
             onMapClick={onMapClick}
             onPointClick={onPointClick}
+            onPointDoubleClick={onPointDoubleClick}
           />,
         );
         loadMap();
@@ -688,8 +720,29 @@ describe('MapView', () => {
             { layer: { id: 'map-view-points' }, properties: { id: 'p2', emphasized: true } },
           ];
         }
-        return { map, onMapClick, onPointClick };
+        return { map, onMapClick, onPointClick, onPointDoubleClick };
       }
+
+      it('reports a double-click on a point, and stops the map from zooming', () => {
+        const { map, onPointDoubleClick } = renderClickable(15);
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.9, lat: 40.0 }), preventDefault });
+
+        expect(onPointDoubleClick).toHaveBeenCalledWith('p2');
+        expect(preventDefault).toHaveBeenCalled();
+      });
+
+      it('lets the map zoom on a double-click away from the points', () => {
+        const { map, onPointDoubleClick } = renderClickable(15);
+        if (map !== undefined) map.renderedFeatures = [];
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.7, lat: 40.4 }), preventDefault });
+
+        expect(onPointDoubleClick).not.toHaveBeenCalled();
+        expect(preventDefault).not.toHaveBeenCalled();
+      });
 
       it('reports a click on a point, and not as a click on the map', () => {
         const { map, onMapClick, onPointClick } = renderClickable(15);

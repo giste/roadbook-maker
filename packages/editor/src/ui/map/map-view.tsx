@@ -87,6 +87,13 @@ export interface MapViewProps {
    * be clicked only where they are shown, when zoomed in.
    */
   readonly onPointClick?: (id: string) => void;
+  /** Called with a marker's id when the user double-clicks it. The map does not zoom. */
+  readonly onMarkerDoubleClick?: (id: string) => void;
+  /**
+   * Called with a point's id when the user double-clicks it, where it is shown. The map
+   * does not zoom.
+   */
+  readonly onPointDoubleClick?: (id: string) => void;
 }
 
 /** The GeoJSON source of the lines, and its layers. */
@@ -309,10 +316,11 @@ function createMarkerElement(
  *
  * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
  * not. `markers` are drawn once the map has loaded, as circles with their label, the
- * selected one in red. Clicking a
- * marker calls `onMarkerClick`; clicking a point, where they are shown, calls
- * `onPointClick` instead of `onMapClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
- * parent then gives the marker its new position.
+ * selected one highlighted. Clicking a marker calls `onMarkerClick`; clicking a point,
+ * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
+ * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and does not zoom.
+ * Dropping a dragged marker calls `onMarkerDragEnd`; the parent then gives the marker its
+ * new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
@@ -329,6 +337,8 @@ export function MapView({
   onMarkerDragEnd,
   onMarkerClick,
   onPointClick,
+  onMarkerDoubleClick,
+  onPointDoubleClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -379,6 +389,12 @@ export function MapView({
   const handlePointClick = useEffectEvent((id: string) => {
     onPointClick?.(id);
   });
+  const handleMarkerDoubleClick = useEffectEvent((id: string) => {
+    onMarkerDoubleClick?.(id);
+  });
+  const handlePointDoubleClick = useEffectEvent((id: string) => {
+    onPointDoubleClick?.(id);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -408,6 +424,19 @@ export function MapView({
       const pointId = pointAt(map, event);
       if (pointId === undefined) handleClick(event.lngLat);
       else handlePointClick(pointId);
+    });
+    map.on('dblclick', (event) => {
+      // On a marker or a point, a double-click is for them: preventDefault() stops MapLibre
+      // from zooming in. The marker's own listener reports it.
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) {
+        event.preventDefault();
+        return;
+      }
+      const pointId = pointAt(map, event);
+      if (pointId === undefined) return;
+      event.preventDefault();
+      handlePointDoubleClick(pointId);
     });
 
     return () => {
@@ -451,6 +480,9 @@ export function MapView({
       // MapLibre does not fire it after a drag.
       marker.on('click', () => {
         handleMarkerClick(id);
+      });
+      element.addEventListener('dblclick', () => {
+        handleMarkerDoubleClick(id);
       });
       return marker;
     });

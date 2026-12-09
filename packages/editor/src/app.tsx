@@ -18,6 +18,7 @@ import {
   removeWaypoint,
   type Route,
   type RoutePointRef,
+  type Waypoint,
   type SegmentEnds,
   setSegmentGeometry,
   setWaypoint,
@@ -54,6 +55,14 @@ const HEADER_HEIGHT = 56;
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
 
+/** The waypoint on the point `at` of `route`, if it is one. */
+function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
+  if (at.kind === 'controlPoint') {
+    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
+  }
+  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
+}
+
 /** A calculated point drawn on the map, with where it is in the route. */
 interface CalculatedMapPoint extends MapPoint {
   readonly segment: number;
@@ -67,7 +76,8 @@ interface CalculatedMapPoint extends MapPoint {
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
  * clears the selection; dragging a marker moves its point. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
- * route does the same for it. Escape clears the selection too. The side panel shows the
+ * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
+ * again, and selects it. Escape clears the selection too. The side panel shows the
  * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
  */
 export function App() {
@@ -195,6 +205,30 @@ export function App() {
     setRoute((current) => setWaypoint(current, at, waypoint));
   }
 
+  /** Makes the point a waypoint, or a plain point again if it is one. */
+  function toggleWaypoint(at: RoutePointRef) {
+    const waypoint = waypointAt(route, at);
+    if (waypoint === undefined) handleSetWaypoint(at);
+    else setRoute((current) => removeWaypoint(current, waypoint.id));
+  }
+
+  // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
+  // just selected the point and cleared the selection again.
+  function handleMarkerDoubleClick(id: string) {
+    // The markers are the control points, so their ids are control point ids.
+    const pointId = controlPointId(id);
+    toggleWaypoint({ kind: 'controlPoint', id: pointId });
+    setSelection({ kind: 'controlPoint', id: pointId });
+  }
+
+  function handlePointDoubleClick(id: string) {
+    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    if (point === undefined) return;
+    const { segment, index, position } = point;
+    toggleWaypoint({ kind: 'calculated', segment, index });
+    setSelection({ kind: 'routePoint', segment, index, position });
+  }
+
   /** Removes a control point, after asking if it is a waypoint, which goes with it. */
   function handleRemoveControlPoint(id: ControlPointId) {
     const point = controlPoints.find((candidate) => candidate.id === id);
@@ -263,6 +297,8 @@ export function App() {
           onMarkerDragEnd={handleMarkerDragEnd}
           onMarkerClick={handleMarkerClick}
           onPointClick={handlePointClick}
+          onMarkerDoubleClick={handleMarkerDoubleClick}
+          onPointDoubleClick={handlePointDoubleClick}
         />
       </AppShell.Main>
       <ConfirmRemoveWaypointModal
