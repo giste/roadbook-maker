@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
+import type { GeoPoint } from './geo-point';
 import type { Route, Segment } from './route';
 import type { RoutePoint } from './route-point';
 import type { Waypoint, WaypointId } from './waypoint';
@@ -94,4 +95,23 @@ export function removeWaypoint(route: Route, id: WaypointId): Route {
     };
   }
   return route;
+}
+
+/** A waypoint of the route, with the position of the point it sits on. */
+export interface PlacedWaypoint {
+  readonly waypoint: Waypoint;
+  readonly position: GeoPoint;
+}
+
+/**
+ * Every waypoint of the route, in route order: each control point, then the inner points
+ * of the line that starts at it. A segment that needs routing has no inner points yet.
+ */
+export function routeWaypoints(route: Route): PlacedWaypoint[] {
+  return route.controlPoints.flatMap((controlPoint, i) => {
+    const inner = route.segments[i]?.geometry?.slice(1, -1) ?? [];
+    return [controlPoint, ...inner].flatMap(({ waypoint, position }) =>
+      waypoint === undefined ? [] : [{ waypoint, position }],
+    );
+  });
 }

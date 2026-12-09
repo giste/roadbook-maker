@@ -12,7 +12,7 @@ import {
   type Route,
   setSegmentGeometry,
 } from './route';
-import { removeWaypoint, setWaypoint } from './route-waypoints';
+import { removeWaypoint, routeWaypoints, setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
@@ -28,6 +28,8 @@ const C: ControlPoint = { id: controlPointId('c'), position: at(-3.5, 40.6) };
 
 const W1 = createWaypoint(waypointId('w1'));
 const W2 = createWaypoint(waypointId('w2'));
+const W3 = createWaypoint(waypointId('w3'));
+const W4 = createWaypoint(waypointId('w4'));
 
 /** A route through A, B and C, each segment with a line of four points: two inner ones. */
 function routedRoute(): Route {
@@ -130,5 +132,38 @@ describe('removeWaypoint', () => {
     const route = routedRoute();
 
     expect(removeWaypoint(route, waypointId('x'))).toBe(route);
+  });
+});
+
+describe('routeWaypoints', () => {
+  it('has none for a route with no waypoints', () => {
+    expect(routeWaypoints(routedRoute())).toEqual([]);
+  });
+
+  it('lists the waypoints in route order, with their positions', () => {
+    const before = routedRoute();
+    // Set in a different order from the route's, to show the result follows the route.
+    let route = setWaypoint(before, { kind: 'controlPoint', id: C.id }, W1);
+    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
+    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W3);
+    route = setWaypoint(route, { kind: 'calculated', segment: 0, index: 2 }, W4);
+
+    expect(routeWaypoints(route)).toEqual([
+      { waypoint: W4, position: before.segments[0]?.geometry?.[2]?.position },
+      { waypoint: W3, position: B.position },
+      { waypoint: W2, position: before.segments[1]?.geometry?.[1]?.position },
+      { waypoint: W1, position: C.position },
+    ]);
+  });
+
+  it('lists the waypoints of the control points while their segments need routing', () => {
+    let route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W1);
+    route = setWaypoint(route, { kind: 'controlPoint', id: A.id }, W2);
+
+    expect(routeWaypoints(route)).toEqual([
+      { waypoint: W2, position: A.position },
+      { waypoint: W1, position: B.position },
+    ]);
   });
 });
