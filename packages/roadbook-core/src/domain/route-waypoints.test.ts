@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { describe, expect, it } from 'vitest';
+
+import { type ControlPoint, controlPointId } from './control-point';
+import { type GeoPoint, geoPoint } from './geo-point';
+import {
+  addControlPoint,
+  EMPTY_ROUTE,
+  pendingSegments,
+  type Route,
+  setSegmentGeometry,
+} from './route';
+import { removeWaypoint, setWaypoint } from './route-waypoints';
+import { createWaypoint, waypointId } from './waypoint';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const A: ControlPoint = { id: controlPointId('a'), position: at(-3.7, 40.4) };
+const B: ControlPoint = { id: controlPointId('b'), position: at(-3.6, 40.5) };
+const C: ControlPoint = { id: controlPointId('c'), position: at(-3.5, 40.6) };
+
+const W1 = createWaypoint(waypointId('w1'));
+const W2 = createWaypoint(waypointId('w2'));
+
+/** A route through A, B and C, each segment with a line of four points: two inner ones. */
+function routedRoute(): Route {
+  let route = addControlPoint(addControlPoint(addControlPoint(EMPTY_ROUTE, A), B), C);
+  for (const { from, to } of pendingSegments(route)) {
+    const { lon, lat } = from.position;
+    const inner = [at(lon + 0.01, lat), at(lon + 0.02, lat)];
+    route = setSegmentGeometry(route, { from, to }, [from.position, ...inner, to.position]);
+  }
+  return route;
+}
+
+describe('setWaypoint', () => {
+  it('marks a control point as a waypoint', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+
+    expect(route.controlPoints[1]).toEqual({ ...B, waypoint: W1 });
+  });
+
+  it('marks an inner calculated point as a waypoint', () => {
+    const before = routedRoute();
+
+    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+
+    expect(route.segments[1]?.geometry?.[2]).toEqual({
+      position: before.segments[1]?.geometry?.[2]?.position,
+      waypoint: W1,
+    });
+  });
+
+  it('keeps the other segments and points as they were', () => {
+    const before = routedRoute();
+
+    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+
+    expect(route.segments[0]).toBe(before.segments[0]);
+    expect(route.controlPoints).toBe(before.controlPoints);
+    expect(route.segments[1]?.geometry?.[1]).toBe(before.segments[1]?.geometry?.[1]);
+  });
+
+  it.each([
+    { case: 'the first point of a line', segment: 0, index: 0 },
+    { case: 'the last point of a line', segment: 0, index: 3 },
+    { case: 'a point past the end of a line', segment: 0, index: 9 },
+    { case: 'a segment that does not exist', segment: 5, index: 1 },
+  ])('ignores $case', ({ segment, index }) => {
+    const route = routedRoute();
+
+    expect(setWaypoint(route, { kind: 'calculated', segment, index }, W1)).toBe(route);
+  });
+
+  it('ignores a segment that needs routing', () => {
+    const route = addControlPoint(EMPTY_ROUTE, A);
+    const pending = addControlPoint(route, B);
+
+    expect(setWaypoint(pending, { kind: 'calculated', segment: 0, index: 1 }, W1)).toBe(pending);
+  });
+
+  it('ignores an unknown control point', () => {
+    const route = routedRoute();
+
+    expect(setWaypoint(route, { kind: 'controlPoint', id: controlPointId('x') }, W1)).toBe(route);
+  });
+
+  it('does not replace a waypoint that is already there', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: A.id }, W1);
+    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const withInner = setWaypoint(route, ref, W1);
+
+    expect(setWaypoint(route, { kind: 'controlPoint', id: A.id }, W2)).toBe(route);
+    expect(setWaypoint(withInner, ref, W2)).toBe(withInner);
+  });
+});
+
+describe('removeWaypoint', () => {
+  it('turns a control point back into a plain point', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+
+    expect(removeWaypoint(route, W1.id).controlPoints[1]).toEqual(B);
+  });
+
+  it('turns a calculated point back into a plain point', () => {
+    const before = routedRoute();
+    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+
+    expect(removeWaypoint(route, W1.id).segments[1]).toEqual(before.segments[1]);
+  });
+
+  it('removes only the waypoint with that id', () => {
+    let route = setWaypoint(routedRoute(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
+
+    const after = removeWaypoint(route, W1.id);
+
+    expect(after.segments[1]).toBe(route.segments[1]);
+    expect(after.segments[0]?.geometry?.[1]?.waypoint).toBeUndefined();
+  });
+
+  it('returns the same route for an unknown id', () => {
+    const route = routedRoute();
+
+    expect(removeWaypoint(route, waypointId('x'))).toBe(route);
+  });
+});

@@ -13,6 +13,7 @@
 export { type ControlPoint, controlPointId, type ControlPointId } from './domain/control-point';
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { type RoutePoint } from './domain/route-point';
+export { removeWaypoint, type RoutePointRef, setWaypoint } from './domain/route-waypoints';
 export {
   addControlPoint,
   EMPTY_ROUTE,
