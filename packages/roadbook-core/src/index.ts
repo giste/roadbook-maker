@@ -23,4 +23,5 @@ export {
   type SegmentEnds,
   setSegmentGeometry,
 } from './domain/route';
+export { createWaypoint, type Waypoint, waypointId, type WaypointId } from './domain/waypoint';
 export { err, ok, type Err, type Ok, type Result } from './result';
