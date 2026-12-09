@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Alert, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { ControlPoint } from '@roadbook-maker/core';
 import { useTranslations } from 'use-intl';
 
+import { ToneAlert } from '../tone-alert';
 import type { SegmentFailure } from './use-segment-routing';
 
 /** Props of {@link RouteFailures}. */
@@ -30,14 +31,13 @@ export function RouteFailures({ controlPoints, failures }: RouteFailuresProps) {
   return (
     <Stack gap="xs">
       {failures.map(({ ends, error }) => (
-        <Alert
+        <ToneAlert
           key={`${ends.from.id}>${ends.to.id}`}
-          color="red"
-          role="alert"
+          tone="error"
           title={t('title', { from: numberOf(ends.from), to: numberOf(ends.to) })}
         >
           {t(`error.${error.kind}`)}
-        </Alert>
+        </ToneAlert>
       ))}
     </Stack>
   );

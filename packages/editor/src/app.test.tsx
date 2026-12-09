@@ -611,11 +611,11 @@ describe('App', () => {
         await Promise.resolve();
       });
 
-      expect(screen.getByRole('alert')).toHaveTextContent('1 waypoint was removed');
+      expect(screen.getByRole('status')).toHaveTextContent('1 waypoint was removed');
 
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

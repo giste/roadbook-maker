@@ -11,13 +11,13 @@ describe('DroppedWaypointsAlert', () => {
   it('shows nothing when no waypoint was removed', () => {
     renderWithProviders(<DroppedWaypointsAlert count={0} onClose={vi.fn()} />);
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('says how many waypoints were removed, and why', () => {
     renderWithProviders(<DroppedWaypointsAlert count={2} onClose={vi.fn()} />);
 
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByRole('status');
     expect(alert).toHaveTextContent('2 waypoints were removed');
     expect(alert).toHaveTextContent('Their road is no longer on the route.');
   });
@@ -25,7 +25,7 @@ describe('DroppedWaypointsAlert', () => {
   it('uses the singular for one waypoint', () => {
     renderWithProviders(<DroppedWaypointsAlert count={1} onClose={vi.fn()} />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('1 waypoint was removed');
+    expect(screen.getByRole('status')).toHaveTextContent('1 waypoint was removed');
   });
 
   it('speaks the app language', () => {
@@ -33,7 +33,7 @@ describe('DroppedWaypointsAlert', () => {
       locale: 'es',
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Se han quitado 3 waypoints');
+    expect(screen.getByRole('status')).toHaveTextContent('Se han quitado 3 waypoints');
   });
 
   it('asks to close', () => {

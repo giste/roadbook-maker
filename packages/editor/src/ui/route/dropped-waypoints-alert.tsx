@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Alert } from '@mantine/core';
 import { useTranslations } from 'use-intl';
+
+import { ToneAlert } from '../tone-alert';
 
 /** Props of {@link DroppedWaypointsAlert}. */
 export interface DroppedWaypointsAlertProps {
@@ -21,14 +22,15 @@ export function DroppedWaypointsAlert({ count, onClose }: DroppedWaypointsAlertP
   const t = useTranslations('droppedWaypoints');
   if (count === 0) return null;
   return (
-    <Alert
-      role="alert"
+    // A warning: work was lost, but nothing is broken.
+    <ToneAlert
+      tone="warning"
       title={t('title', { count })}
       withCloseButton
       closeButtonLabel={t('close')}
       onClose={onClose}
     >
       {t('message')}
-    </Alert>
+    </ToneAlert>
   );
 }
