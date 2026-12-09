@@ -11,5 +11,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@turf/distance": "^7.5.1"
   }
 }

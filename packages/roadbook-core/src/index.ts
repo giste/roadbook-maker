@@ -31,6 +31,7 @@ export {
   type Segment,
   type SegmentEnds,
   setSegmentGeometry,
+  WAYPOINT_MATCH_METRES,
 } from './domain/route';
 export {
   createWaypoint,

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPoint, ControlPointId } from './control-point';
+import { distanceInMetres } from './geo-distance';
 import type { GeoPoint } from './geo-point';
 import type { RoutePoint } from './route-point';
 import { markForReview, type PlacedWaypoint } from './waypoint';
@@ -159,15 +160,68 @@ function samePoint(a: ControlPoint | undefined, b: ControlPoint): boolean {
 }
 
 /**
+ * How close, in metres, a point of a new line must be to a kept waypoint's old position
+ * for the waypoint to move onto it. The router builds lines from the same map data, so
+ * where the road did not change the new line usually passes through the very same
+ * positions; the tolerance only absorbs small differences.
+ */
+export const WAYPOINT_MATCH_METRES = 5;
+
+/**
+ * The index of the inner point of `points` nearest to `position`, within
+ * {@link WAYPOINT_MATCH_METRES}, that is not a waypoint yet; `undefined` if there is none.
+ */
+function nearestFreeInnerPoint(
+  points: readonly RoutePoint[],
+  position: GeoPoint,
+): number | undefined {
+  let nearest: number | undefined;
+  let nearestDistance = WAYPOINT_MATCH_METRES;
+  // The ends are skipped: they meet the control points.
+  for (let i = 1; i < points.length - 1; i++) {
+    const point = points[i];
+    if (point === undefined || point.waypoint !== undefined) continue;
+    const distance = distanceInMetres(point.position, position);
+    if (distance <= nearestDistance) {
+      nearest = i;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * The route points of a new line, with each kept waypoint moved onto its nearest free
+ * inner point, in route order. A waypoint with no point near enough is dropped: its road
+ * is no longer on the route.
+ */
+function lineWithKeptWaypoints(
+  line: readonly GeoPoint[],
+  kept: readonly PlacedWaypoint[],
+): RoutePoint[] {
+  // A new array that nothing else sees yet, so changing it in place is safe.
+  const points: RoutePoint[] = line.map((position) => ({ position }));
+  for (const { waypoint, position } of kept) {
+    const index = nearestFreeInnerPoint(points, position);
+    const point = index === undefined ? undefined : points[index];
+    if (index !== undefined && point !== undefined) points[index] = { ...point, waypoint };
+  }
+  return points;
+}
+
+/**
  * Gives the segment between `ends.from` and `ends.to` its line. It applies only if that
  * segment still exists, still needs routing, and both points are still where they were
  * when the line was asked for, so an answer that arrives after the route changed is
  * ignored.
  *
+ * The waypoints the segment kept move onto the new line, keeping their ids: each to the
+ * nearest free inner point within {@link WAYPOINT_MATCH_METRES} of its old position. The
+ * others are dropped.
+ *
  * @param ends - The control points the line was asked for, as {@link pendingSegments}
  *   gave them.
- * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it. Its
- *   points become route points with no waypoint.
+ * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it.
  * @returns A new route, or `route` itself if the answer no longer applies.
  */
 export function setSegmentGeometry(
@@ -186,7 +240,9 @@ export function setSegmentGeometry(
   return {
     controlPoints,
     segments: segments.map((segment, i) =>
-      i === index ? { geometry: geometry.map((position) => ({ position })) } : segment,
+      i === index && segment.geometry === null
+        ? { geometry: lineWithKeptWaypoints(geometry, segment.keptWaypoints) }
+        : segment,
     ),
   };
 }

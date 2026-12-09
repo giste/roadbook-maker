@@ -10,6 +10,7 @@ import { createWaypoint, type Waypoint, waypointId } from './waypoint';
 import {
   addControlPoint,
   EMPTY_ROUTE,
+  WAYPOINT_MATCH_METRES,
   moveControlPoint,
   pendingSegments,
   removeControlPoint,
@@ -304,5 +305,84 @@ describe('the waypoints of segments that need routing', () => {
     const route = moveControlPoint(routeWithWaypoints(), C.id, at(0, 0));
 
     expect(routeWaypoints(route)).toEqual([placed(W1, A, B), placed(W2, B, C)]);
+  });
+});
+
+describe('setSegmentGeometry with kept waypoints', () => {
+  const W1 = createWaypoint(waypointId('w1'));
+  const W2 = createWaypoint(waypointId('w2'));
+  const MOVED_B: ControlPoint = { ...B, position: at(0, 0) };
+  // The inner point of the old line from A to B, where W1 is.
+  const OLD = lineBetween(A, B)[1] ?? at(0, 0);
+
+  /** Like OLD, `metres` further north (0.00001 degrees of latitude is about 1.1 m). */
+  function northOfOld(metres: number): GeoPoint {
+    return at(OLD.lon, OLD.lat + metres / 111_195);
+  }
+
+  /** A route through A and B with W1 on the inner point, then B moved: W1 is kept. */
+  function movedRoute(): Route {
+    const route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    return moveControlPoint(route, B.id, MOVED_B.position);
+  }
+
+  /** The new line from A to MOVED_B through `inner`, given to the moved route. */
+  function routedThrough(route: Route, ...inner: GeoPoint[]): Route {
+    const line = [A.position, ...inner, MOVED_B.position];
+    return setSegmentGeometry(route, { from: A, to: MOVED_B }, line);
+  }
+
+  it('moves a kept waypoint to the point at the same position, with the same id', () => {
+    const route = routedThrough(movedRoute(), at(-3.69, 40.41), OLD, at(-3.6, 40.3));
+
+    expect(route.segments[0]?.geometry?.[2]).toEqual({ position: OLD, waypoint: W1 });
+    expect(routeWaypoints(route)).toEqual([{ waypoint: W1, position: OLD }]);
+  });
+
+  it('moves it to the nearest point within the tolerance', () => {
+    const route = routedThrough(movedRoute(), northOfOld(4), northOfOld(2), northOfOld(20));
+
+    expect(routeWaypoints(route)).toEqual([{ waypoint: W1, position: northOfOld(2) }]);
+  });
+
+  it('drops it when no point is near enough: its road is no longer on the route', () => {
+    const route = routedThrough(movedRoute(), northOfOld(WAYPOINT_MATCH_METRES + 1));
+
+    expect(routeWaypoints(route)).toEqual([]);
+  });
+
+  it('never puts it on an end of the line, which meets a control point', () => {
+    const route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    // B moves onto W1's point, so the new line ends there.
+    const moved = moveControlPoint(route, B.id, OLD);
+
+    const routed = setSegmentGeometry(moved, { from: A, to: { ...B, position: OLD } }, [
+      A.position,
+      at(-3.69, 40.41),
+      OLD,
+    ]);
+
+    expect(routeWaypoints(routed)).toEqual([]);
+  });
+
+  it('moves the waypoints of a joined segment, each onto its own point, in order', () => {
+    let route = setWaypoint(routedRoute(A, B, C), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
+    // Removing B joins both lines into one segment that keeps W1 and W2.
+    route = removeControlPoint(route, B.id);
+    const nearW1 = lineBetween(A, B)[1] ?? at(0, 0);
+    const nearW2 = lineBetween(B, C)[1] ?? at(0, 0);
+
+    const routed = setSegmentGeometry(route, { from: A, to: C }, [
+      A.position,
+      nearW1,
+      nearW2,
+      C.position,
+    ]);
+
+    expect(routeWaypoints(routed)).toEqual([
+      { waypoint: W1, position: nearW1 },
+      { waypoint: W2, position: nearW2 },
+    ]);
   });
 });
