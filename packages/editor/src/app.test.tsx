@@ -57,6 +57,12 @@ const selectedFlags = () =>
     (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
   );
 
+/** Whether each placed marker is drawn as emphasized. */
+const emphasizedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--emphasized') ?? false,
+  );
+
 /** Clicks the placed marker at `index`. It updates React state, so it goes inside act(). */
 function clickMarker(index: number) {
   act(() => {
@@ -200,10 +206,13 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
 
     expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
+    // Its marker stands out from the other.
+    expect(emphasizedFlags()).toEqual([false, true]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
 
     expect(screen.getByRole('button', { name: 'Make waypoint' })).toBeInTheDocument();
+    expect(emphasizedFlags()).toEqual([false, false]);
   });
 
   it('removes the selected point with the side panel button', () => {

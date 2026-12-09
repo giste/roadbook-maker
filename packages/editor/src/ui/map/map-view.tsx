@@ -30,6 +30,8 @@ export interface MapMarker {
   readonly position: GeoPoint;
   /** A short text shown inside the marker, such as its number. */
   readonly label?: string;
+  /** Drawn as a rounded square instead of a circle, for markers that matter more. */
+  readonly emphasized?: boolean;
 }
 
 /** A line drawn on the map, identified by `id`. */
@@ -279,12 +281,18 @@ const MARKER_CLASS = 'maplibregl-marker';
 /** The classes of a marker's element, styled in `map-view.css`. */
 const MARKER_ELEMENT_CLASS = 'map-marker';
 const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
+const EMPHASIZED_MARKER_ELEMENT_CLASS = 'map-marker--emphasized';
 
-/** Creates the element of a marker: a circle with `label` inside. */
-function createMarkerElement(label: string | undefined, selected: boolean): HTMLElement {
+/** Creates the element of a marker: a circle (or a rounded square) with `label` inside. */
+function createMarkerElement(
+  label: string | undefined,
+  selected: boolean,
+  emphasized: boolean,
+): HTMLElement {
   const element = document.createElement('div');
   element.classList.add(MARKER_ELEMENT_CLASS);
   if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
+  if (emphasized) element.classList.add(EMPHASIZED_MARKER_ELEMENT_CLASS);
   element.textContent = label ?? '';
   return element;
 }
@@ -432,8 +440,8 @@ export function MapView({
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ id, position, label }) => {
-      const element = createMarkerElement(label, id === selectedMarkerId);
+    const placed = markers.map(({ id, position, label, emphasized }) => {
+      const element = createMarkerElement(label, id === selectedMarkerId, emphasized ?? false);
       const marker = new Marker({ element, draggable })
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);

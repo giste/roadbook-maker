@@ -29,3 +29,9 @@
   color: var(--beer-light-on-primary-container);
   z-index: 1;
 }
+
+/* An emphasized marker, such as a control point that is also a waypoint: a rounded square
+   instead of a circle, so it reads differently while keeping the same colors. */
+.map-marker--emphasized {
+  border-radius: 6px;
+}

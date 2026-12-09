@@ -356,6 +356,23 @@ describe('MapView', () => {
     expect(selectedFlags()).toEqual([false, true]);
   });
 
+  it('draws emphasized markers as such and the others not', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, { ...TOLEDO, emphasized: true }]}
+      />,
+    );
+    loadMap();
+
+    expect(
+      FakeMarker.placed().map(
+        (marker) => marker.options.element?.classList.contains('map-marker--emphasized') ?? false,
+      ),
+    ).toEqual([false, true]);
+  });
+
   it('draws the markers again when the selection changes', () => {
     const { rerender } = renderWithProviders(
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,

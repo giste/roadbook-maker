@@ -87,7 +87,13 @@ export function App() {
   // Each control point is drawn as a marker with its number. useMemo keeps the same list
   // until the points change, so the map does not draw its markers again on every render.
   const markers = useMemo<readonly MapMarker[]>(
-    () => controlPoints.map((point, index) => ({ ...point, label: String(index + 1) })),
+    () =>
+      controlPoints.map((point, index) => ({
+        ...point,
+        label: String(index + 1),
+        // Control points that are waypoints stand out, as on the route.
+        emphasized: point.waypoint !== undefined,
+      })),
     [controlPoints],
   );
   // Each segment is drawn as a line: its route along the roads once routed, or a dashed
