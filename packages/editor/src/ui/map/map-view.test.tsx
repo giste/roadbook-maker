@@ -5,12 +5,18 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { type MapLine, type MapMarker, type MapPoint, MapView } from './map-view';
+import {
+  type MapLine,
+  type MapMarker,
+  type MapPoint,
+  MAP_CLICK_DELAY_MS,
+  MapView,
+} from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
@@ -65,6 +71,15 @@ function lngLat(lng: number, lat: number, wrapped = { lng, lat }) {
 }
 
 describe('MapView', () => {
+  // Map clicks are reported after MAP_CLICK_DELAY_MS, so the tests move a fake clock. It
+  // also runs on its own, so animations and waits still end.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('creates a map in its container with the base map style and the initial bounds', () => {
     renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
 
@@ -134,6 +149,7 @@ describe('MapView', () => {
     );
 
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
   });
@@ -148,6 +164,7 @@ describe('MapView', () => {
       'click',
       clickEvent({ lng: 356.3, lat: 40.4 }, { lng: -3.7, lat: 40.4 }),
     );
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
   });
@@ -161,10 +178,43 @@ describe('MapView', () => {
 
     rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={second} />);
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(FakeMapLibreMap.instances).toHaveLength(1);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('waits before reporting a click, in case it starts a double-click', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(onMapClick).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+    expect(onMapClick).toHaveBeenCalledOnce();
+  });
+
+  it('reports neither click of a double-click on the map, and lets it zoom', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+    const map = FakeMapLibreMap.instances[0];
+    const preventDefault = vi.fn();
+
+    map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    map?.fire('dblclick', { ...clickEvent({ lng: -3.7, lat: 40.4 }), preventDefault });
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 
   it('ignores a click when there is no onMapClick', () => {
@@ -172,6 +222,7 @@ describe('MapView', () => {
 
     expect(() => {
       FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     }).not.toThrow();
   });
 
@@ -190,6 +241,7 @@ describe('MapView', () => {
       'click',
       clickEvent({ lng: -3.7, lat: 40.4 }, undefined, pin),
     );
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).not.toHaveBeenCalled();
   });
@@ -201,6 +253,7 @@ describe('MapView', () => {
     );
 
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: 0, lat: 95 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).not.toHaveBeenCalled();
     expect(logger.entries).toEqual([
@@ -771,6 +824,8 @@ describe('MapView', () => {
 
         map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
 
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
         expect(onPointClick).toHaveBeenCalledWith('p2');
         expect(onMapClick).not.toHaveBeenCalled();
       });
@@ -779,6 +834,8 @@ describe('MapView', () => {
         const { map, onMapClick, onPointClick } = renderClickable(12);
 
         map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
         expect(onPointClick).toHaveBeenCalledWith('p2');
         expect(onMapClick).not.toHaveBeenCalled();
@@ -794,6 +851,8 @@ describe('MapView', () => {
 
         map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
 
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
         expect(onPointClick).not.toHaveBeenCalled();
         expect(onMapClick).toHaveBeenCalledOnce();
       });
@@ -803,6 +862,8 @@ describe('MapView', () => {
         if (map !== undefined) map.renderedFeatures = [];
 
         map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
         expect(onPointClick).not.toHaveBeenCalled();
         expect(onMapClick).toHaveBeenCalledOnce();

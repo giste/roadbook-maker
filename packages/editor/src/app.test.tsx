@@ -3,7 +3,7 @@
 
 import { act, fireEvent, screen } from '@testing-library/react';
 import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
 import { FakeApiKeyStorage } from './test/fake-api-key-storage';
@@ -11,6 +11,7 @@ import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
 import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
+import { MAP_CLICK_DELAY_MS } from './ui/map/map-view';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -46,6 +47,7 @@ function renderWithPoints(...positions: [number, number][]) {
   for (const [lng, lat] of positions) {
     act(() => {
       map?.fire('click', clickEvent(lng, lat));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
   }
   return { ...result, map };
@@ -71,6 +73,15 @@ function clickMarker(index: number) {
 }
 
 describe('App', () => {
+  // Map clicks are reported after MAP_CLICK_DELAY_MS, so the tests move a fake clock. It
+  // also runs on its own, so animations and waits still end.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the app name as the main heading', () => {
     renderWithProviders(<App />);
 
@@ -94,9 +105,11 @@ describe('App', () => {
 
     act(() => {
       map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
     act(() => {
       map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
@@ -113,6 +126,7 @@ describe('App', () => {
     });
     act(() => {
       map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     act(() => {
@@ -175,6 +189,7 @@ describe('App', () => {
 
     act(() => {
       map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     expect(selectedFlags()).toEqual([false, false]);
@@ -292,9 +307,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
 
       act(() => {
@@ -324,9 +341,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       const features = () =>
         (map?.getSource('map-view-lines')?.data as { features: unknown[] }).features;
@@ -379,9 +398,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
@@ -416,9 +437,11 @@ describe('App', () => {
     });
     act(() => {
       map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
     act(() => {
       map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
     act(() => {
       vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
@@ -449,6 +472,7 @@ describe('App', () => {
 
       act(() => {
         map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
 
       expect(selected()).toEqual([true]);
@@ -457,6 +481,7 @@ describe('App', () => {
 
       act(() => {
         map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
 
       expect(selected()).toEqual([false]);
@@ -470,6 +495,7 @@ describe('App', () => {
       const { map, pointProperties } = await renderRoutedWithOnePoint();
       act(() => {
         map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
 
       fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));

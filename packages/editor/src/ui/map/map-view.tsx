@@ -96,6 +96,13 @@ export interface MapViewProps {
   readonly onPointDoubleClick?: (id: string) => void;
 }
 
+/**
+ * How long a click on the map waits, in milliseconds, before it is reported with
+ * `onMapClick`. A double-click starts with two clicks: if it comes within this time, they
+ * are dropped, so a double-click only zooms.
+ */
+export const MAP_CLICK_DELAY_MS = 300;
+
 /** The GeoJSON source of the lines, and its layers. */
 const LINES_SOURCE = 'map-view-lines';
 const LINES_CASING_LAYER = 'map-view-lines-casing';
@@ -320,8 +327,9 @@ function createMarkerElement(
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
- * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
- * not. `markers` are drawn once the map has loaded, as circles with their label, the
+ * A click on the map calls `onMapClick` with the clicked position after
+ * {@link MAP_CLICK_DELAY_MS}, unless it is part of a double-click, which only zooms; a click
+ * on a marker does not call it. `markers` are drawn once the map has loaded, as circles with their label, the
  * selected one highlighted. Clicking a marker calls `onMarkerClick`; clicking a point,
  * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
  * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and does not zoom.
@@ -422,16 +430,32 @@ export function MapView({
     map.on('load', () => {
       setLoadedMap(map);
     });
+    // The clicks on the map waiting for MAP_CLICK_DELAY_MS, in case a double-click follows.
+    const pendingClicks = new Set<ReturnType<typeof setTimeout>>();
+    const dropPendingClicks = () => {
+      for (const timer of pendingClicks) clearTimeout(timer);
+      pendingClicks.clear();
+    };
     map.on('click', (event) => {
       // A click on a marker reaches the map too, also when a dragged marker is dropped.
       const target = event.originalEvent.target;
       if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
       // A click on a point selects it, so it adds nothing to the map.
       const pointId = pointAt(map, event);
-      if (pointId === undefined) handleClick(event.lngLat);
-      else handlePointClick(pointId);
+      if (pointId !== undefined) {
+        handlePointClick(pointId);
+        return;
+      }
+      const { lngLat } = event;
+      const timer = setTimeout(() => {
+        pendingClicks.delete(timer);
+        handleClick(lngLat);
+      }, MAP_CLICK_DELAY_MS);
+      pendingClicks.add(timer);
     });
     map.on('dblclick', (event) => {
+      // The two clicks of a double-click are not map clicks.
+      dropPendingClicks();
       // On a marker or a point, a double-click is for them: preventDefault() stops MapLibre
       // from zooming in. The marker's own listener reports it.
       const target = event.originalEvent.target;
@@ -446,6 +470,7 @@ export function MapView({
     });
 
     return () => {
+      dropPendingClicks();
       setLoadedMap(null);
       map.remove();
     };
