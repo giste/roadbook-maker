@@ -90,7 +90,7 @@ export function App() {
         const id = `${from.id}>${to.id}`;
         return segment.geometry === null
           ? [{ id, coordinates: [from.position, to.position], dashed: true }]
-          : [{ id, coordinates: segment.geometry }];
+          : [{ id, coordinates: segment.geometry.map((point) => point.position) }];
       }),
     [route.segments, controlPoints],
   );
@@ -100,9 +100,10 @@ export function App() {
   const calculatedPoints = useMemo<readonly MapPoint[]>(
     () =>
       route.segments.flatMap((segment, segmentIndex) =>
-        (segment.geometry ?? [])
-          .slice(1, -1)
-          .map((position, index) => ({ id: `${String(segmentIndex)}:${String(index)}`, position })),
+        (segment.geometry ?? []).slice(1, -1).map(({ position }, index) => ({
+          id: `${String(segmentIndex)}:${String(index)}`,
+          position,
+        })),
       ),
     [route.segments],
   );

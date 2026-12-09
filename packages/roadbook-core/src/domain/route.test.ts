@@ -190,7 +190,7 @@ describe('setSegmentGeometry', () => {
 
     const route = setSegmentGeometry(pendingRoute(), { from: B, to: C }, line);
 
-    expect(route.segments[1]?.geometry).toBe(line);
+    expect(route.segments[1]?.geometry).toEqual(line.map((position) => ({ position })));
     expect(pendingSegments(route)).toEqual([{ from: A, to: B }]);
   });
 

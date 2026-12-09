@@ -3,14 +3,16 @@
 
 import type { ControlPoint, ControlPointId } from './control-point';
 import type { GeoPoint } from './geo-point';
+import type { RoutePoint } from './route-point';
 
 /** The line between two consecutive control points of a {@link Route}. */
 export interface Segment {
   /**
    * The line from the first point to the second, as the router placed it on the roads, or
-   * `null` while the segment needs routing.
+   * `null` while the segment needs routing. Its first and last points meet the control
+   * points and never carry a waypoint: a waypoint there belongs to the control point.
    */
-  readonly geometry: readonly GeoPoint[] | null;
+  readonly geometry: readonly RoutePoint[] | null;
 }
 
 /**
@@ -121,7 +123,8 @@ function samePoint(a: ControlPoint | undefined, b: ControlPoint): boolean {
  *
  * @param ends - The control points the line was asked for, as {@link pendingSegments}
  *   gave them.
- * @param geometry - The line from `ends.from` to `ends.to`.
+ * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it. Its
+ *   points become route points with no waypoint.
  * @returns A new route, or `route` itself if the answer no longer applies.
  */
 export function setSegmentGeometry(
@@ -139,6 +142,8 @@ export function setSegmentGeometry(
   if (index === -1) return route;
   return {
     controlPoints,
-    segments: segments.map((segment, i) => (i === index ? { geometry } : segment)),
+    segments: segments.map((segment, i) =>
+      i === index ? { geometry: geometry.map((position) => ({ position })) } : segment,
+    ),
   };
 }
