@@ -64,6 +64,8 @@ export interface MapViewProps {
   readonly points?: readonly MapPoint[];
   /** The id of the marker drawn as selected, if any. */
   readonly selectedMarkerId?: string;
+  /** The id of the point drawn as selected, if any. */
+  readonly selectedPointId?: string;
   /** Called with the position the user clicked on the map, if given. */
   readonly onMapClick?: (position: GeoPoint) => void;
   /**
@@ -105,7 +107,7 @@ const POINT_HIT_PIXELS = 6;
  * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
  * proportion in between. MapLibre evaluates it while drawing.
  */
-function byZoom(shown: number): ExpressionSpecification {
+function byZoom(shown: number | ExpressionSpecification): ExpressionSpecification {
   return [
     'interpolate',
     ['linear'],
@@ -124,6 +126,17 @@ function byZoom(shown: number): ExpressionSpecification {
  */
 const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
 const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
+
+/** The fill of the selected point: the primary container (tripel), as a selected marker. */
+const SELECTED_POINT_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
+
+/**
+ * A MapLibre expression that is `selected` for the selected point and `other` for the rest,
+ * read from each point's `selected` property.
+ */
+function ifSelected(selected: string | number, other: string | number): ExpressionSpecification {
+  return ['case', ['get', 'selected'], selected, other];
+}
 
 /** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
 function linesData(lines: readonly MapLine[]) {
@@ -145,13 +158,13 @@ function linesData(lines: readonly MapLine[]) {
  * The points as a GeoJSON feature collection, with `[lon, lat]` positions. MapLibre keeps
  * only numeric feature ids, so the id is also a property, which a click can read.
  */
-function pointsData(points: readonly MapPoint[]) {
+function pointsData(points: readonly MapPoint[], selectedId: string | undefined) {
   return {
     type: 'FeatureCollection' as const,
     features: points.map((point) => ({
       type: 'Feature' as const,
       id: point.id,
-      properties: { id: point.id },
+      properties: { id: point.id, selected: point.id === selectedId },
       geometry: {
         type: 'Point' as const,
         coordinates: [point.position.lon, point.position.lat],
@@ -168,9 +181,10 @@ function addOverlayLayers(
   map: MapLibreMap,
   lines: readonly MapLine[],
   points: readonly MapPoint[],
+  selectedPointId: string | undefined,
 ): void {
   map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
-  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points) });
+  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points, selectedPointId) });
   const solid: FilterSpecification = ['!', ['get', 'dashed']];
   // Rounded joins and ends, so the line looks continuous where segments meet.
   const layout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' };
@@ -197,16 +211,17 @@ function addOverlayLayers(
     filter: ['get', 'dashed'],
     paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
   });
-  // Light dots with a border in the line's color, so they read as points on the line.
+  // Light dots with a border in the line's color, so they read as points on the line. The
+  // selected one is larger and filled like a selected marker.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
     source: POINTS_SOURCE,
     paint: {
-      'circle-color': LINE_CASING_COLOR,
-      'circle-radius': byZoom(4),
+      'circle-color': ifSelected(SELECTED_POINT_COLOR, LINE_CASING_COLOR),
+      'circle-radius': byZoom(ifSelected(7, 4)),
       'circle-stroke-color': LINE_COLOR,
-      'circle-stroke-width': byZoom(1.5),
+      'circle-stroke-width': byZoom(ifSelected(2, 1.5)),
     },
   });
 }
@@ -275,6 +290,7 @@ export function MapView({
   lines,
   points,
   selectedMarkerId,
+  selectedPointId,
   onMapClick,
   onMarkerDragEnd,
   onMarkerClick,
@@ -379,12 +395,12 @@ export function MapView({
     const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
     const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
     if (linesSource === undefined || pointsSource === undefined) {
-      addOverlayLayers(loadedMap, currentLines, currentPoints);
+      addOverlayLayers(loadedMap, currentLines, currentPoints, selectedPointId);
       return;
     }
     void linesSource.setData(linesData(currentLines));
-    void pointsSource.setData(pointsData(currentPoints));
-  }, [loadedMap, lines, points]);
+    void pointsSource.setData(pointsData(currentPoints, selectedPointId));
+  }, [loadedMap, lines, points, selectedPointId]);
 
   // Draws the markers. When they change, or the map is created again, the cleanup removes
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.

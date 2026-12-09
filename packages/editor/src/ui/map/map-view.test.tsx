@@ -542,13 +542,13 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'p1',
-            properties: { id: 'p1' },
+            properties: { id: 'p1', selected: false },
             geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
           },
           {
             type: 'Feature',
             id: 'p2',
-            properties: { id: 'p2' },
+            properties: { id: 'p2', selected: false },
             geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
           },
         ],
@@ -566,11 +566,33 @@ describe('MapView', () => {
         id: 'map-view-points',
         source: 'map-view-points',
         paint: {
-          'circle-color': LIGHT_COLOR_SCHEME.onPrimary,
+          // The selected point is filled with the primary container, and larger.
+          'circle-color': [
+            'case',
+            ['get', 'selected'],
+            LIGHT_COLOR_SCHEME.primaryContainer,
+            LIGHT_COLOR_SCHEME.onPrimary,
+          ],
           'circle-stroke-color': LIGHT_COLOR_SCHEME.primary,
           // Hidden up to zoom 12, full size from zoom 15.
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 4],
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 1.5],
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            0,
+            15,
+            ['case', ['get', 'selected'], 7, 4],
+          ],
+          'circle-stroke-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            0,
+            15,
+            ['case', ['get', 'selected'], 2, 1.5],
+          ],
         },
       });
     });
@@ -586,6 +608,28 @@ describe('MapView', () => {
       );
 
       expect(pointsData()).toMatchObject({ features: [{ id: 'p2' }] });
+    });
+
+    it('marks the selected point, and follows the selection when it changes', () => {
+      const { rerender } = renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          points={POINTS}
+          selectedPointId="p2"
+        />,
+      );
+      loadMap();
+      const selected = () =>
+        (pointsData() as { features: { properties: { selected: boolean } }[] }).features.map(
+          (feature) => feature.properties.selected,
+        );
+
+      expect(selected()).toEqual([false, true]);
+
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />);
+
+      expect(selected()).toEqual([false, false]);
     });
 
     describe('clicks', () => {
