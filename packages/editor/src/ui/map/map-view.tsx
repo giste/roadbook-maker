@@ -13,6 +13,7 @@ import {
   type LngLat,
   type LngLatBoundsLike,
   MapLibreMap,
+  type MapMouseEvent,
   Marker,
   NavigationControl,
 } from 'maplibre-gl';
@@ -72,6 +73,11 @@ export interface MapViewProps {
   readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
   /** Called with a marker's id when the user clicks it (not when they drag it). */
   readonly onMarkerClick?: (id: string) => void;
+  /**
+   * Called with a point's id when the user clicks it, instead of `onMapClick`. Points can
+   * be clicked only where they are shown, when zoomed in.
+   */
+  readonly onPointClick?: (id: string) => void;
 }
 
 /** The GeoJSON source of the lines, and its layers. */
@@ -84,12 +90,31 @@ const DASHED_LINES_LAYER = 'map-view-lines-dashed';
 const POINTS_SOURCE = 'map-view-points';
 const POINTS_LAYER = 'map-view-points';
 
+/** The zoom up to which the points are hidden, and from which they are full size. */
+const POINTS_HIDDEN_UP_TO_ZOOM = 12;
+const POINTS_FULL_SIZE_FROM_ZOOM = 15;
+
 /**
- * A MapLibre expression for a value that grows with the zoom: 0 up to zoom 12, `shown` from
- * zoom 15, and in proportion in between. MapLibre evaluates it while drawing.
+ * How far from a point, in pixels, a click still hits it. The points are small, so a click
+ * near one counts.
+ */
+const POINT_HIT_PIXELS = 6;
+
+/**
+ * A MapLibre expression for a value that grows with the zoom: 0 up to
+ * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
+ * proportion in between. MapLibre evaluates it while drawing.
  */
 function byZoom(shown: number): ExpressionSpecification {
-  return ['interpolate', ['linear'], ['zoom'], 12, 0, 15, shown];
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    POINTS_HIDDEN_UP_TO_ZOOM,
+    0,
+    POINTS_FULL_SIZE_FROM_ZOOM,
+    shown,
+  ];
 }
 
 /**
@@ -116,14 +141,17 @@ function linesData(lines: readonly MapLine[]) {
   };
 }
 
-/** The points as a GeoJSON feature collection, with `[lon, lat]` positions. */
+/**
+ * The points as a GeoJSON feature collection, with `[lon, lat]` positions. MapLibre keeps
+ * only numeric feature ids, so the id is also a property, which a click can read.
+ */
 function pointsData(points: readonly MapPoint[]) {
   return {
     type: 'FeatureCollection' as const,
     features: points.map((point) => ({
       type: 'Feature' as const,
       id: point.id,
-      properties: {},
+      properties: { id: point.id },
       geometry: {
         type: 'Point' as const,
         coordinates: [point.position.lon, point.position.lat],
@@ -183,6 +211,27 @@ function addOverlayLayers(
   });
 }
 
+/**
+ * The id of the point drawn near a click, or `undefined` if there is none. Points are
+ * hidden up to {@link POINTS_HIDDEN_UP_TO_ZOOM}, so they cannot be hit there.
+ */
+function pointAt(map: MapLibreMap, event: MapMouseEvent): string | undefined {
+  if (map.getZoom() <= POINTS_HIDDEN_UP_TO_ZOOM || map.getLayer(POINTS_LAYER) === undefined) {
+    return undefined;
+  }
+  const { x, y } = event.point;
+  // A small square around the click, so a click near a point hits it.
+  const [hit] = map.queryRenderedFeatures(
+    [
+      [x - POINT_HIT_PIXELS, y - POINT_HIT_PIXELS],
+      [x + POINT_HIT_PIXELS, y + POINT_HIT_PIXELS],
+    ],
+    { layers: [POINTS_LAYER] },
+  );
+  const id: unknown = hit?.properties.id;
+  return typeof id === 'string' ? id : undefined;
+}
+
 /** The class MapLibre gives every marker element. */
 const MARKER_CLASS = 'maplibregl-marker';
 
@@ -212,7 +261,8 @@ function createMarkerElement(label: string | undefined, selected: boolean): HTML
  * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
  * not. `markers` are drawn once the map has loaded, as circles with their label, the
  * selected one in red. Clicking a
- * marker calls `onMarkerClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
+ * marker calls `onMarkerClick`; clicking a point, where they are shown, calls
+ * `onPointClick` instead of `onMapClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
  * parent then gives the marker its new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
@@ -228,6 +278,7 @@ export function MapView({
   onMapClick,
   onMarkerDragEnd,
   onMarkerClick,
+  onPointClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -275,6 +326,9 @@ export function MapView({
   const handleMarkerClick = useEffectEvent((id: string) => {
     onMarkerClick?.(id);
   });
+  const handlePointClick = useEffectEvent((id: string) => {
+    onPointClick?.(id);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -300,7 +354,10 @@ export function MapView({
       // A click on a marker reaches the map too, also when a dragged marker is dropped.
       const target = event.originalEvent.target;
       if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
-      handleClick(event.lngLat);
+      // A click on a point selects it, so it adds nothing to the map.
+      const pointId = pointAt(map, event);
+      if (pointId === undefined) handleClick(event.lngLat);
+      else handlePointClick(pointId);
     });
 
     return () => {

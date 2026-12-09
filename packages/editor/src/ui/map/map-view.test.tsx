@@ -52,7 +52,11 @@ function clickEvent(
   wrapped = lngLat,
   target: EventTarget = document.createElement('canvas'),
 ) {
-  return { lngLat: { ...lngLat, wrap: () => wrapped }, originalEvent: { target } };
+  return {
+    lngLat: { ...lngLat, wrap: () => wrapped },
+    point: { x: 100, y: 100 },
+    originalEvent: { target },
+  };
 }
 
 /** A fake MapLibre `LngLat` whose `wrap()` returns `wrapped`. */
@@ -538,13 +542,13 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'p1',
-            properties: {},
+            properties: { id: 'p1' },
             geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
           },
           {
             type: 'Feature',
             id: 'p2',
-            properties: {},
+            properties: { id: 'p2' },
             geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
           },
         ],
@@ -582,6 +586,61 @@ describe('MapView', () => {
       );
 
       expect(pointsData()).toMatchObject({ features: [{ id: 'p2' }] });
+    });
+
+    describe('clicks', () => {
+      /**
+       * Renders the map with the points and fake callbacks, loads it, zooms it to `zoom`, and
+       * draws point `p2` under any click.
+       */
+      function renderClickable(zoom: number) {
+        const onMapClick = vi.fn();
+        const onPointClick = vi.fn();
+        renderWithProviders(
+          <MapView
+            baseMap={DEFAULT_BASE_MAP}
+            initialBounds={BOUNDS}
+            points={POINTS}
+            onMapClick={onMapClick}
+            onPointClick={onPointClick}
+          />,
+        );
+        loadMap();
+        const map = FakeMapLibreMap.instances[0];
+        if (map !== undefined) {
+          map.zoom = zoom;
+          map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: 'p2' } }];
+        }
+        return { map, onMapClick, onPointClick };
+      }
+
+      it('reports a click on a point, and not as a click on the map', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(15);
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        expect(onPointClick).toHaveBeenCalledWith('p2');
+        expect(onMapClick).not.toHaveBeenCalled();
+      });
+
+      it('reports a click on the map when zoomed out, where the points are hidden', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(12);
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        expect(onPointClick).not.toHaveBeenCalled();
+        expect(onMapClick).toHaveBeenCalledOnce();
+      });
+
+      it('reports a click on the map when no point is near it', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(15);
+        if (map !== undefined) map.renderedFeatures = [];
+
+        map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(onPointClick).not.toHaveBeenCalled();
+        expect(onMapClick).toHaveBeenCalledOnce();
+      });
     });
   });
 });
