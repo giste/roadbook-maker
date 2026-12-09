@@ -526,6 +526,7 @@ describe('MapView', () => {
           filter: ['get', 'dashed'],
           paint: { 'line-color': LIGHT_COLOR_SCHEME.primary, 'line-dasharray': [2, 2] },
         },
+        { id: 'map-view-points-selection', type: 'circle' },
         { id: 'map-view-points', type: 'circle' },
       ]);
     });
@@ -539,7 +540,7 @@ describe('MapView', () => {
       rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[PENDING]} />);
 
       expect(linesData()).toMatchObject({ features: [{ id: 'pending' }] });
-      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(4);
+      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(5);
     });
 
     it('adds the lines to a new map when the map is created again', () => {
@@ -612,24 +613,18 @@ describe('MapView', () => {
       expect(layer).toMatchObject({
         id: 'map-view-points',
         source: 'map-view-points',
-        // Emphasized points over plain ones, and the selected one over all.
-        layout: {
-          'circle-sort-key': ['case', ['get', 'selected'], 2, ['get', 'emphasized'], 1, 0],
-        },
+        // Emphasized points over plain ones.
+        layout: { 'circle-sort-key': ['case', ['get', 'emphasized'], 1, 0] },
         paint: {
-          // Selected: primary container. Emphasized: primary, like the markers. Plain: light.
+          // Emphasized: primary with a light border, like the markers. Plain: the opposite.
           'circle-color': [
             'case',
-            ['get', 'selected'],
-            LIGHT_COLOR_SCHEME.primaryContainer,
             ['get', 'emphasized'],
             LIGHT_COLOR_SCHEME.primary,
             LIGHT_COLOR_SCHEME.onPrimary,
           ],
           'circle-stroke-color': [
             'case',
-            ['get', 'selected'],
-            LIGHT_COLOR_SCHEME.primary,
             ['get', 'emphasized'],
             LIGHT_COLOR_SCHEME.onPrimary,
             LIGHT_COLOR_SCHEME.primary,
@@ -643,7 +638,7 @@ describe('MapView', () => {
             12,
             ['case', ['get', 'emphasized'], 6, 0],
             15,
-            ['case', ['get', 'selected'], 7, ['get', 'emphasized'], 6, 4],
+            ['case', ['get', 'emphasized'], 6, 4],
           ],
           'circle-stroke-width': [
             'interpolate',
@@ -652,7 +647,34 @@ describe('MapView', () => {
             12,
             ['case', ['get', 'emphasized'], 2, 0],
             15,
-            ['case', ['get', 'selected'], 2, ['get', 'emphasized'], 2, 1.5],
+            ['case', ['get', 'emphasized'], 2, 1.5],
+          ],
+        },
+      });
+    });
+
+    it('draws a ring in the primary container under the selected point only', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      const layer = FakeMapLibreMap.instances[0]?.layers.at(-2);
+      expect(layer).toMatchObject({
+        id: 'map-view-points-selection',
+        source: 'map-view-points',
+        filter: ['get', 'selected'],
+        paint: {
+          'circle-color': LIGHT_COLOR_SCHEME.primaryContainer,
+          // Larger than the point, so it shows as a ring; hidden with plain points.
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            ['case', ['get', 'emphasized'], 11, 0],
+            15,
+            ['case', ['get', 'emphasized'], 11, 9],
           ],
         },
       });

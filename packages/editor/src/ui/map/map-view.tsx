@@ -105,6 +105,7 @@ const DASHED_LINES_LAYER = 'map-view-lines-dashed';
 /** The GeoJSON source of the points, and its layer. */
 const POINTS_SOURCE = 'map-view-points';
 const POINTS_LAYER = 'map-view-points';
+const POINTS_SELECTION_LAYER = 'map-view-points-selection';
 
 /** The zoom up to which the points are hidden, and from which they are full size. */
 const POINTS_HIDDEN_UP_TO_ZOOM = 12;
@@ -144,24 +145,18 @@ function byZoom(
 const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
 const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
 
-/** The fill of the selected point: the primary container (tripel), as a selected marker. */
-const SELECTED_POINT_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
-
 /**
- * A MapLibre expression with a value for each kind of point, read from each point's
- * properties: `selected` for the selected one, `emphasized` for the emphasized ones, and
- * `plain` for the rest. A selected point that is emphasized gets `selected`.
+ * The color of the ring around what is selected, a point or a marker: the primary container
+ * (tripel). Selection is a ring, never a change of fill or shape, so it never hides what the
+ * point is.
  */
-function byKind<T extends string | number>(
-  selected: T,
-  emphasized: T,
-  plain: T,
-): ExpressionSpecification {
-  return ['case', ['get', 'selected'], selected, ['get', 'emphasized'], emphasized, plain];
-}
+const SELECTION_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
 
 /** A MapLibre expression that is `emphasized` for the emphasized points and `plain` for the rest. */
-function ifEmphasized(emphasized: number, plain: number): ExpressionSpecification {
+function ifEmphasized(
+  emphasized: string | number,
+  plain: string | number,
+): ExpressionSpecification {
   return ['case', ['get', 'emphasized'], emphasized, plain];
 }
 
@@ -242,20 +237,31 @@ function addOverlayLayers(
     filter: ['get', 'dashed'],
     paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
   });
+  // The selection: a larger circle under the selected point only, which shows as a ring
+  // around it. Shown, like the point, at every zoom if emphasized, else when zoomed in.
+  map.addLayer({
+    id: POINTS_SELECTION_LAYER,
+    type: 'circle',
+    source: POINTS_SOURCE,
+    filter: ['get', 'selected'],
+    paint: {
+      'circle-color': SELECTION_COLOR,
+      'circle-radius': byZoom(ifEmphasized(11, 0), ifEmphasized(11, 9)),
+    },
+  });
   // Light dots with a border in the line's color, so they read as points on the line, shown
   // when zoomed in. Emphasized points are filled with the line's color, like the markers,
-  // and shown at every zoom. The selected one is larger and filled like a selected marker.
-  // The sort key draws emphasized points over plain ones, and the selected one over all.
+  // and shown at every zoom; the sort key draws them over the plain ones.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
     source: POINTS_SOURCE,
-    layout: { 'circle-sort-key': byKind(2, 1, 0) },
+    layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
-      'circle-color': byKind(SELECTED_POINT_COLOR, LINE_COLOR, LINE_CASING_COLOR),
-      'circle-radius': byZoom(ifEmphasized(6, 0), byKind(7, 6, 4)),
-      'circle-stroke-color': byKind(LINE_COLOR, LINE_CASING_COLOR, LINE_COLOR),
-      'circle-stroke-width': byZoom(ifEmphasized(2, 0), byKind(2, 2, 1.5)),
+      'circle-color': ifEmphasized(LINE_COLOR, LINE_CASING_COLOR),
+      'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
+      'circle-stroke-color': ifEmphasized(LINE_CASING_COLOR, LINE_COLOR),
+      'circle-stroke-width': byZoom(ifEmphasized(2, 0), ifEmphasized(2, 1.5)),
     },
   });
 }
