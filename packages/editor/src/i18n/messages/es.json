@@ -33,6 +33,8 @@
     "routePoint": "Punto de la ruta entre los puntos de control {from} y {to}",
     "latitude": "Latitud",
     "longitude": "Longitud",
+    "setWaypoint": "Hacer waypoint",
+    "removeWaypoint": "Quitar waypoint",
     "removeControlPoint": "Quitar punto",
     "clearSelection": "Quitar selección"
   },

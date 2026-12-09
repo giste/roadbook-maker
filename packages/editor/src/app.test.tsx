@@ -193,6 +193,19 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
   });
 
+  it('makes the selected point a waypoint, and a plain point again', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+    expect(screen.getByRole('button', { name: 'Make waypoint' })).toBeInTheDocument();
+  });
+
   it('removes the selected point with the side panel button', () => {
     renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
     clickMarker(0);

@@ -11,6 +11,9 @@ import {
   type GeoPoint,
   type Route,
   setSegmentGeometry,
+  setWaypoint,
+  waypointId,
+  createWaypoint,
 } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -41,20 +44,30 @@ function route(): Route {
 }
 
 /** Renders the panel with both points and `selection`, and fake callbacks. */
-function renderPanel(selection: Selection, locale: 'en' | 'es' = 'en') {
+function renderPanel(
+  selection: Selection,
+  { locale = 'en', withRoute = route() }: { locale?: 'en' | 'es'; withRoute?: Route } = {},
+) {
   const onRemoveControlPoint = vi.fn();
   const onClearSelection = vi.fn();
+  const onSetWaypoint = vi.fn();
+  const onRemoveWaypoint = vi.fn();
   renderWithProviders(
     <SidePanel
-      route={route()}
+      route={withRoute}
       selection={selection}
       onRemoveControlPoint={onRemoveControlPoint}
       onClearSelection={onClearSelection}
+      onSetWaypoint={onSetWaypoint}
+      onRemoveWaypoint={onRemoveWaypoint}
     />,
     { locale },
   );
-  return { onRemoveControlPoint, onClearSelection };
+  return { onRemoveControlPoint, onClearSelection, onSetWaypoint, onRemoveWaypoint };
 }
+
+const W1 = createWaypoint(waypointId('w1'));
+const SELECTED_MIDDLE: Selection = { kind: 'routePoint', segment: 0, index: 1, position: MIDDLE };
 
 describe('SidePanel', () => {
   it('shows a hint when nothing is selected', () => {
@@ -107,7 +120,7 @@ describe('SidePanel', () => {
   });
 
   it('formats the coordinates in the app language', () => {
-    renderPanel({ kind: 'controlPoint', id: MADRID.id }, 'es');
+    renderPanel({ kind: 'controlPoint', id: MADRID.id }, { locale: 'es' });
 
     expect(screen.getByRole('heading', { name: 'Punto de control 1 de 2' })).toBeInTheDocument();
     expect(screen.getByText(/Latitud: 40,41680/)).toBeInTheDocument();
@@ -127,5 +140,45 @@ describe('SidePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
     expect(onClearSelection).toHaveBeenCalledOnce();
+  });
+
+  describe('waypoint button', () => {
+    it('asks to make a control point a waypoint', () => {
+      const { onSetWaypoint } = renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(onSetWaypoint).toHaveBeenCalledWith({ kind: 'controlPoint', id: TOLEDO.id });
+    });
+
+    it('asks to make a calculated point a waypoint', () => {
+      const { onSetWaypoint } = renderPanel(SELECTED_MIDDLE);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(onSetWaypoint).toHaveBeenCalledWith({ kind: 'calculated', segment: 0, index: 1 });
+    });
+
+    it('asks to remove the waypoint of a control point that is one', () => {
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+      const { onRemoveWaypoint } = renderPanel(
+        { kind: 'controlPoint', id: MADRID.id },
+        { withRoute },
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+      expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
+      expect(screen.queryByRole('button', { name: 'Make waypoint' })).not.toBeInTheDocument();
+    });
+
+    it('asks to remove the waypoint of a calculated point that is one', () => {
+      const withRoute = setWaypoint(route(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+      const { onRemoveWaypoint } = renderPanel(SELECTED_MIDDLE, { withRoute });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+      expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
+    });
   });
 });

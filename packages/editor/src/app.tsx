@@ -8,15 +8,20 @@ import { useHotkeys } from '@mantine/hooks';
 import {
   addControlPoint,
   type ControlPoint,
+  createWaypoint,
   EMPTY_ROUTE,
   controlPointId,
   type ControlPointId,
   type GeoPoint,
   moveControlPoint,
   removeControlPoint,
+  removeWaypoint,
   type Route,
+  type RoutePointRef,
   type SegmentEnds,
   setSegmentGeometry,
+  setWaypoint,
+  waypointId,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
@@ -174,6 +179,11 @@ export function App() {
     );
   }
 
+  function handleSetWaypoint(at: RoutePointRef) {
+    const waypoint = createWaypoint(waypointId(crypto.randomUUID()));
+    setRoute((current) => setWaypoint(current, at, waypoint));
+  }
+
   function handleRemoveControlPoint(id: ControlPointId) {
     setRoute((current) => removeControlPoint(current, id));
     setSelection(null);
@@ -211,6 +221,10 @@ export function App() {
               onRemoveControlPoint={handleRemoveControlPoint}
               onClearSelection={() => {
                 setSelection(null);
+              }}
+              onSetWaypoint={handleSetWaypoint}
+              onRemoveWaypoint={(id) => {
+                setRoute((current) => removeWaypoint(current, id));
               }}
             />
           </Stack>

@@ -33,6 +33,8 @@
     "routePoint": "Route point between control points {from} and {to}",
     "latitude": "Latitude",
     "longitude": "Longitude",
+    "setWaypoint": "Make waypoint",
+    "removeWaypoint": "Remove waypoint",
     "removeControlPoint": "Remove point",
     "clearSelection": "Clear selection"
   },

@@ -2,7 +2,16 @@
 // Copyright (C) 2026 Giste
 
 import { Button, CloseButton, Group, Stack, Text, Title } from '@mantine/core';
-import type { ControlPoint, ControlPointId, GeoPoint, Route } from '@roadbook-maker/core';
+import type {
+  ControlPoint,
+  ControlPointId,
+  GeoPoint,
+  Route,
+  RoutePointRef,
+  Waypoint,
+  WaypointId,
+} from '@roadbook-maker/core';
+import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { type Selection, selectedRoutePoint } from '../selection';
@@ -17,6 +26,10 @@ export interface SidePanelProps {
   readonly onRemoveControlPoint: (id: ControlPointId) => void;
   /** Called to clear the selection. */
   readonly onClearSelection: () => void;
+  /** Called to mark a point as a waypoint. */
+  readonly onSetWaypoint: (at: RoutePointRef) => void;
+  /** Called to turn a waypoint back into a plain point. */
+  readonly onRemoveWaypoint: (id: WaypointId) => void;
 }
 
 /**
@@ -28,6 +41,8 @@ export function SidePanel({
   selection,
   onRemoveControlPoint,
   onClearSelection,
+  onSetWaypoint,
+  onRemoveWaypoint,
 }: SidePanelProps) {
   const t = useTranslations('sidePanel');
   const { controlPoints } = route;
@@ -45,6 +60,15 @@ export function SidePanel({
             onRemoveControlPoint(point.id);
           }}
           onClose={onClearSelection}
+          waypointButton={
+            <WaypointButton
+              waypoint={point.waypoint}
+              onSet={() => {
+                onSetWaypoint({ kind: 'controlPoint', id: point.id });
+              }}
+              onRemove={onRemoveWaypoint}
+            />
+          }
         />
       );
     }
@@ -52,6 +76,7 @@ export function SidePanel({
 
   const routePoint = selectedRoutePoint(route, selection);
   if (selection?.kind === 'routePoint' && routePoint !== undefined) {
+    const { segment, index } = selection;
     return (
       <Stack>
         {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
@@ -60,12 +85,48 @@ export function SidePanel({
           onClose={onClearSelection}
         />
         <Coordinates position={routePoint.position} />
+        <WaypointButton
+          waypoint={routePoint.waypoint}
+          onSet={() => {
+            onSetWaypoint({ kind: 'calculated', segment, index });
+          }}
+          onRemove={onRemoveWaypoint}
+        />
       </Stack>
     );
   }
 
   // Nothing selected, or a point that no longer exists.
   return <Text c="dimmed">{t('hint')}</Text>;
+}
+
+/** Props of {@link WaypointButton}. */
+interface WaypointButtonProps {
+  /** The waypoint on the point, if it is one. */
+  readonly waypoint: Waypoint | undefined;
+  readonly onSet: () => void;
+  readonly onRemove: (id: WaypointId) => void;
+}
+
+/**
+ * Marks the selected point as a waypoint, or, if it is one, turns it back into a plain
+ * point. Filled to make one, outlined to remove one, so the two read differently.
+ */
+function WaypointButton({ waypoint, onSet, onRemove }: WaypointButtonProps) {
+  const t = useTranslations('sidePanel');
+  if (waypoint === undefined) {
+    return <Button onClick={onSet}>{t('setWaypoint')}</Button>;
+  }
+  return (
+    <Button
+      variant="outline"
+      onClick={() => {
+        onRemove(waypoint.id);
+      }}
+    >
+      {t('removeWaypoint')}
+    </Button>
+  );
 }
 
 /** The title of the details of what is selected, with a button to clear the selection. */
@@ -106,15 +167,21 @@ interface ControlPointDetailsProps {
   readonly total: number;
   readonly onRemove: () => void;
   readonly onClose: () => void;
+  /** The button to mark it as a waypoint or turn it back into a plain point. */
+  readonly waypointButton: ReactNode;
 }
 
-/** Which control point is selected, where it is, and a button to remove it. */
+/**
+ * Which control point is selected, where it is, the waypoint button, and a button to
+ * remove it.
+ */
 function ControlPointDetails({
   point,
   number,
   total,
   onRemove,
   onClose,
+  waypointButton,
 }: ControlPointDetailsProps) {
   const t = useTranslations('sidePanel');
 
@@ -122,6 +189,7 @@ function ControlPointDetails({
     <Stack>
       <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
       <Coordinates position={point.position} />
+      {waypointButton}
       {/* Filled with the scheme's secondary role and its content color, which Mantine's own
           colors cannot give in both schemes (see the editor README, Theme). On hover, a
           layer of the content color at 8% over the fill, as Material 3 state layers. */}
