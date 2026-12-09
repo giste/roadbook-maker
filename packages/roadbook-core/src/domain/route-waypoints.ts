@@ -4,7 +4,7 @@
 import type { ControlPointId } from './control-point';
 import { type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
-import type { PlacedWaypoint, Waypoint, WaypointId } from './waypoint';
+import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
 /**
  * Which point of a route: a control point, by its id, or a calculated point, by its
@@ -111,4 +111,32 @@ export function routeWaypoints(route: Route): PlacedWaypoint[] {
         : [{ waypoint: controlPoint.waypoint, position: controlPoint.position }];
     return segment === undefined ? own : [...own, ...segmentWaypoints(segment)];
   });
+}
+
+/**
+ * Keeps the rule that the first and last control points are always waypoints. An end with
+ * no waypoint gets an automatic one; a point in between with an automatic waypoint (an end
+ * that is no longer one) loses it. Waypoints the user made are never touched. A route with
+ * one point gives it a waypoint: it is both the start and the finish.
+ *
+ * Call it after every change to the control points.
+ *
+ * @param newId - Makes the id of each new waypoint. The core cannot create UUIDs, so the
+ *   editor gives it.
+ * @returns A new route, or `route` itself if nothing changed. Only the changed control
+ *   points are new objects.
+ */
+export function ensureEndWaypoints(route: Route, newId: () => WaypointId): Route {
+  const last = route.controlPoints.length - 1;
+  const controlPoints = route.controlPoints.map((point, i) => {
+    const isEnd = i === 0 || i === last;
+    if (isEnd && point.waypoint === undefined) {
+      return { ...point, waypoint: createWaypoint(newId(), { automatic: true }) };
+    }
+    if (!isEnd && point.waypoint?.automatic === true) return withoutWaypoint(point);
+    return point;
+  });
+  // A point that changed is a new object.
+  const changed = controlPoints.some((point, i) => point !== route.controlPoints[i]);
+  return changed ? { ...route, controlPoints } : route;
 }

@@ -8,11 +8,12 @@ import { type GeoPoint, geoPoint } from './geo-point';
 import {
   addControlPoint,
   EMPTY_ROUTE,
+  removeControlPoint,
   pendingSegments,
   type Route,
   setSegmentGeometry,
 } from './route';
-import { removeWaypoint, routeWaypoints, setWaypoint } from './route-waypoints';
+import { ensureEndWaypoints, removeWaypoint, routeWaypoints, setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
@@ -165,5 +166,93 @@ describe('routeWaypoints', () => {
       { waypoint: W2, position: A.position },
       { waypoint: W1, position: B.position },
     ]);
+  });
+});
+
+describe('ensureEndWaypoints', () => {
+  /** Makes ids e1, e2, … in order, and counts them. */
+  function idMaker() {
+    let count = 0;
+    const newId = () => {
+      count += 1;
+      return waypointId(`e${String(count)}`);
+    };
+    return { newId, made: () => count };
+  }
+
+  /** The waypoint of each control point, as `[id, automatic]`, or null. */
+  function endMarks(route: Route) {
+    return route.controlPoints.map(({ waypoint }) =>
+      waypoint === undefined ? null : [waypoint.id, waypoint.automatic],
+    );
+  }
+
+  it('leaves an empty route as it is', () => {
+    expect(ensureEndWaypoints(EMPTY_ROUTE, idMaker().newId)).toBe(EMPTY_ROUTE);
+  });
+
+  it('makes a lone point a waypoint: it is the start and the finish', () => {
+    const route = ensureEndWaypoints(addControlPoint(EMPTY_ROUTE, A), idMaker().newId);
+
+    expect(endMarks(route)).toEqual([['e1', true]]);
+  });
+
+  it('makes the first and last points automatic waypoints', () => {
+    const route = ensureEndWaypoints(routedRoute(), idMaker().newId);
+
+    expect(endMarks(route)).toEqual([['e1', true], null, ['e2', true]]);
+  });
+
+  it('moves the automatic waypoint to a new last point', () => {
+    const { newId } = idMaker();
+    const twoPoints = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+    const before = ensureEndWaypoints(twoPoints, newId);
+
+    const after = ensureEndWaypoints(addControlPoint(before, C), newId);
+
+    // B is no longer an end, so it loses its automatic waypoint; C gets a new one.
+    expect(endMarks(after)).toEqual([['e1', true], null, ['e3', true]]);
+  });
+
+  it('gives the new first point a waypoint when the first one is removed', () => {
+    const { newId } = idMaker();
+    const before = ensureEndWaypoints(routedRoute(), newId);
+
+    const after = ensureEndWaypoints(removeControlPoint(before, A.id), newId);
+
+    expect(endMarks(after)).toEqual([
+      ['e3', true],
+      ['e2', true],
+    ]);
+  });
+
+  it('keeps a waypoint the user made, at an end or in between', () => {
+    let route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: A.id }, W1);
+    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W2);
+
+    const after = ensureEndWaypoints(route, idMaker().newId);
+
+    expect(endMarks(after)).toEqual([
+      ['w1', false],
+      ['w2', false],
+      ['e1', true],
+    ]);
+  });
+
+  it('returns the same route, making no ids, when the ends are already waypoints', () => {
+    const { newId, made } = idMaker();
+    const route = ensureEndWaypoints(routedRoute(), newId);
+
+    expect(ensureEndWaypoints(route, newId)).toBe(route);
+    expect(made()).toBe(2);
+  });
+
+  it('keeps the other control points as they were', () => {
+    const before = routedRoute();
+
+    const after = ensureEndWaypoints(before, idMaker().newId);
+
+    expect(after.controlPoints[1]).toBe(before.controlPoints[1]);
+    expect(after.segments).toBe(before.segments);
   });
 });

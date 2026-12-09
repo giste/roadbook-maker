@@ -132,7 +132,7 @@ describe('moveControlPoint', () => {
     expect(after.controlPoints[1]).toEqual({
       ...B,
       position: at(0, 0),
-      waypoint: { id: waypoint.id, needsReview: true },
+      waypoint: { id: waypoint.id, needsReview: true, automatic: false },
     });
   });
 

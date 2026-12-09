@@ -35,15 +35,25 @@ export interface Waypoint {
    * tulip may no longer match the roads.
    */
   readonly needsReview: boolean;
+  /**
+   * Whether the route made it, not the user: the first and last control points are always
+   * waypoints. An automatic waypoint goes away when its point is no longer an end.
+   */
+  readonly automatic: boolean;
 }
 
 /**
  * Makes a new waypoint, which needs no review yet.
  *
  * @param id - Its id, created by the editor.
+ * @param options - `automatic` if the route makes it rather than the user (`false` if
+ *   absent).
  */
-export function createWaypoint(id: WaypointId): Waypoint {
-  return { id, needsReview: false };
+export function createWaypoint(
+  id: WaypointId,
+  { automatic = false }: { automatic?: boolean } = {},
+): Waypoint {
+  return { id, needsReview: false, automatic };
 }
 
 /**
