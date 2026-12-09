@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { act, fireEvent, screen } from '@testing-library/react';
-import { geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
+import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -307,6 +307,39 @@ describe('App', () => {
           { geometry: { coordinates: [-3.64, 40.47] } },
         ],
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says in the side panel why a segment could not be routed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await act(async () => {
+        routingServices.requests[0]?.answer(err({ kind: 'noRouteFound' }));
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Points 1 → 2 could not be routed');
     } finally {
       vi.useRealTimers();
     }

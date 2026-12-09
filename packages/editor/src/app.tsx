@@ -3,7 +3,7 @@
 
 import './app.css';
 
-import { AppShell, Group, ScrollArea, Title } from '@mantine/core';
+import { AppShell, Group, ScrollArea, Stack, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import {
   addControlPoint,
@@ -24,6 +24,7 @@ import { useMemo, useState } from 'react';
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
+import { RouteFailures } from './ui/route/route-failures';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import type { Selection } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
@@ -63,11 +64,14 @@ export function App() {
   const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
   const { controlPoints } = route;
   const [selection, setSelection] = useState<Selection>(null);
-  // Routes the segments that need it, and gives each its line. The failures are shown
-  // later.
-  useSegmentRouting(route, (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
-    setRoute((current) => setSegmentGeometry(current, ends, geometry));
-  });
+  // Routes the segments that need it, and gives each its line. The segments that failed
+  // are shown at the top of the side panel.
+  const routingFailures = useSegmentRouting(
+    route,
+    (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
+      setRoute((current) => setSegmentGeometry(current, ends, geometry));
+    },
+  );
   // Each control point is drawn as a marker with its number. useMemo keeps the same list
   // until the points change, so the map does not draw its markers again on every render.
   const markers = useMemo<readonly MapMarker[]>(
@@ -166,14 +170,17 @@ export function App() {
       <AppShell.Navbar p="md">
         {/* The section takes the panel's height and scrolls its content on its own. */}
         <AppShell.Section grow component={ScrollArea}>
-          <SidePanel
-            controlPoints={controlPoints}
-            selection={selection}
-            onRemoveControlPoint={handleRemoveControlPoint}
-            onClearSelection={() => {
-              setSelection(null);
-            }}
-          />
+          <Stack>
+            <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
+            <SidePanel
+              controlPoints={controlPoints}
+              selection={selection}
+              onRemoveControlPoint={handleRemoveControlPoint}
+              onClearSelection={() => {
+                setSelection(null);
+              }}
+            />
+          </Stack>
         </AppShell.Section>
       </AppShell.Navbar>
       {/* The main area is the whole window height, and AppShell pads it below the
