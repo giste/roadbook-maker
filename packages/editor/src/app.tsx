@@ -113,7 +113,7 @@ export function App() {
   const calculatedPoints = useMemo<readonly CalculatedMapPoint[]>(
     () =>
       route.segments.flatMap((segment, segmentIndex) =>
-        (segment.geometry ?? []).flatMap(({ position }, index, line) =>
+        (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
           index === 0 || index === line.length - 1
             ? []
             : [
@@ -122,6 +122,8 @@ export function App() {
                   segment: segmentIndex,
                   index,
                   position,
+                  // Waypoints stand out, and are shown at every zoom.
+                  emphasized: waypoint !== undefined,
                 },
               ],
         ),

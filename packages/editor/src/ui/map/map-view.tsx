@@ -41,10 +41,15 @@ export interface MapLine {
   readonly dashed?: boolean;
 }
 
-/** A small point drawn on the map, identified by `id`, shown only when zoomed in. */
+/**
+ * A small point drawn on the map, identified by `id`, shown only when zoomed in unless it is
+ * emphasized.
+ */
 export interface MapPoint {
   readonly id: string;
   readonly position: GeoPoint;
+  /** Drawn filled, over the others and at every zoom, for points that matter more. */
+  readonly emphasized?: boolean;
 }
 
 /** Props of {@link MapView}. */
@@ -103,17 +108,20 @@ const POINTS_FULL_SIZE_FROM_ZOOM = 15;
 const POINT_HIT_PIXELS = 6;
 
 /**
- * A MapLibre expression for a value that grows with the zoom: 0 up to
+ * A MapLibre expression for a value that changes with the zoom: `hidden` up to
  * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
  * proportion in between. MapLibre evaluates it while drawing.
  */
-function byZoom(shown: number | ExpressionSpecification): ExpressionSpecification {
+function byZoom(
+  hidden: number | ExpressionSpecification,
+  shown: number | ExpressionSpecification,
+): ExpressionSpecification {
   return [
     'interpolate',
     ['linear'],
     ['zoom'],
     POINTS_HIDDEN_UP_TO_ZOOM,
-    0,
+    hidden,
     POINTS_FULL_SIZE_FROM_ZOOM,
     shown,
   ];
@@ -131,11 +139,21 @@ const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
 const SELECTED_POINT_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
 
 /**
- * A MapLibre expression that is `selected` for the selected point and `other` for the rest,
- * read from each point's `selected` property.
+ * A MapLibre expression with a value for each kind of point, read from each point's
+ * properties: `selected` for the selected one, `emphasized` for the emphasized ones, and
+ * `plain` for the rest. A selected point that is emphasized gets `selected`.
  */
-function ifSelected(selected: string | number, other: string | number): ExpressionSpecification {
-  return ['case', ['get', 'selected'], selected, other];
+function byKind<T extends string | number>(
+  selected: T,
+  emphasized: T,
+  plain: T,
+): ExpressionSpecification {
+  return ['case', ['get', 'selected'], selected, ['get', 'emphasized'], emphasized, plain];
+}
+
+/** A MapLibre expression that is `emphasized` for the emphasized points and `plain` for the rest. */
+function ifEmphasized(emphasized: number, plain: number): ExpressionSpecification {
+  return ['case', ['get', 'emphasized'], emphasized, plain];
 }
 
 /** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
@@ -164,7 +182,11 @@ function pointsData(points: readonly MapPoint[], selectedId: string | undefined)
     features: points.map((point) => ({
       type: 'Feature' as const,
       id: point.id,
-      properties: { id: point.id, selected: point.id === selectedId },
+      properties: {
+        id: point.id,
+        selected: point.id === selectedId,
+        emphasized: point.emphasized ?? false,
+      },
       geometry: {
         type: 'Point' as const,
         coordinates: [point.position.lon, point.position.lat],
@@ -211,38 +233,42 @@ function addOverlayLayers(
     filter: ['get', 'dashed'],
     paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
   });
-  // Light dots with a border in the line's color, so they read as points on the line. The
-  // selected one is larger and filled like a selected marker.
+  // Light dots with a border in the line's color, so they read as points on the line, shown
+  // when zoomed in. Emphasized points are filled with the line's color, like the markers,
+  // and shown at every zoom. The selected one is larger and filled like a selected marker.
+  // The sort key draws emphasized points over plain ones, and the selected one over all.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
     source: POINTS_SOURCE,
+    layout: { 'circle-sort-key': byKind(2, 1, 0) },
     paint: {
-      'circle-color': ifSelected(SELECTED_POINT_COLOR, LINE_CASING_COLOR),
-      'circle-radius': byZoom(ifSelected(7, 4)),
-      'circle-stroke-color': LINE_COLOR,
-      'circle-stroke-width': byZoom(ifSelected(2, 1.5)),
+      'circle-color': byKind(SELECTED_POINT_COLOR, LINE_COLOR, LINE_CASING_COLOR),
+      'circle-radius': byZoom(ifEmphasized(6, 0), byKind(7, 6, 4)),
+      'circle-stroke-color': byKind(LINE_COLOR, LINE_CASING_COLOR, LINE_COLOR),
+      'circle-stroke-width': byZoom(ifEmphasized(2, 0), byKind(2, 2, 1.5)),
     },
   });
 }
 
 /**
- * The id of the point drawn near a click, or `undefined` if there is none. Points are
- * hidden up to {@link POINTS_HIDDEN_UP_TO_ZOOM}, so they cannot be hit there.
+ * The id of the point drawn near a click, or `undefined` if there is none. Up to
+ * {@link POINTS_HIDDEN_UP_TO_ZOOM} only the emphasized points are shown, so only they can
+ * be hit there.
  */
 function pointAt(map: MapLibreMap, event: MapMouseEvent): string | undefined {
-  if (map.getZoom() <= POINTS_HIDDEN_UP_TO_ZOOM || map.getLayer(POINTS_LAYER) === undefined) {
-    return undefined;
-  }
+  if (map.getLayer(POINTS_LAYER) === undefined) return undefined;
+  const plainShown = map.getZoom() > POINTS_HIDDEN_UP_TO_ZOOM;
   const { x, y } = event.point;
   // A small square around the click, so a click near a point hits it.
-  const [hit] = map.queryRenderedFeatures(
+  const hits = map.queryRenderedFeatures(
     [
       [x - POINT_HIT_PIXELS, y - POINT_HIT_PIXELS],
       [x + POINT_HIT_PIXELS, y + POINT_HIT_PIXELS],
     ],
     { layers: [POINTS_LAYER] },
   );
+  const hit = hits.find((feature) => plainShown || feature.properties.emphasized === true);
   const id: unknown = hit?.properties.id;
   return typeof id === 'string' ? id : undefined;
 }

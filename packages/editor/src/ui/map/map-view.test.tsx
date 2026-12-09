@@ -521,7 +521,7 @@ describe('MapView', () => {
   describe('points', () => {
     const POINTS: MapPoint[] = [
       { id: 'p1', position: at(-3.8, 40.2) },
-      { id: 'p2', position: at(-3.9, 40.0) },
+      { id: 'p2', position: at(-3.9, 40.0), emphasized: true },
     ];
 
     /** The data of the points' source, if it was added. */
@@ -542,13 +542,13 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'p1',
-            properties: { id: 'p1', selected: false },
+            properties: { id: 'p1', selected: false, emphasized: false },
             geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
           },
           {
             type: 'Feature',
             id: 'p2',
-            properties: { id: 'p2', selected: false },
+            properties: { id: 'p2', selected: false, emphasized: true },
             geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
           },
         ],
@@ -565,33 +565,47 @@ describe('MapView', () => {
       expect(layer).toMatchObject({
         id: 'map-view-points',
         source: 'map-view-points',
+        // Emphasized points over plain ones, and the selected one over all.
+        layout: {
+          'circle-sort-key': ['case', ['get', 'selected'], 2, ['get', 'emphasized'], 1, 0],
+        },
         paint: {
-          // The selected point is filled with the primary container, and larger.
+          // Selected: primary container. Emphasized: primary, like the markers. Plain: light.
           'circle-color': [
             'case',
             ['get', 'selected'],
             LIGHT_COLOR_SCHEME.primaryContainer,
+            ['get', 'emphasized'],
+            LIGHT_COLOR_SCHEME.primary,
             LIGHT_COLOR_SCHEME.onPrimary,
           ],
-          'circle-stroke-color': LIGHT_COLOR_SCHEME.primary,
-          // Hidden up to zoom 12, full size from zoom 15.
+          'circle-stroke-color': [
+            'case',
+            ['get', 'selected'],
+            LIGHT_COLOR_SCHEME.primary,
+            ['get', 'emphasized'],
+            LIGHT_COLOR_SCHEME.onPrimary,
+            LIGHT_COLOR_SCHEME.primary,
+          ],
+          // Plain points hidden up to zoom 12 and full size from zoom 15; emphasized points
+          // shown at every zoom.
           'circle-radius': [
             'interpolate',
             ['linear'],
             ['zoom'],
             12,
-            0,
+            ['case', ['get', 'emphasized'], 6, 0],
             15,
-            ['case', ['get', 'selected'], 7, 4],
+            ['case', ['get', 'selected'], 7, ['get', 'emphasized'], 6, 4],
           ],
           'circle-stroke-width': [
             'interpolate',
             ['linear'],
             ['zoom'],
             12,
-            0,
+            ['case', ['get', 'emphasized'], 2, 0],
             15,
-            ['case', ['get', 'selected'], 2, 1.5],
+            ['case', ['get', 'selected'], 2, ['get', 'emphasized'], 2, 1.5],
           ],
         },
       });
@@ -653,7 +667,9 @@ describe('MapView', () => {
         const map = FakeMapLibreMap.instances[0];
         if (map !== undefined) {
           map.zoom = zoom;
-          map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: 'p2' } }];
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p2', emphasized: true } },
+          ];
         }
         return { map, onMapClick, onPointClick };
       }
@@ -667,8 +683,22 @@ describe('MapView', () => {
         expect(onMapClick).not.toHaveBeenCalled();
       });
 
-      it('reports a click on the map when zoomed out, where the points are hidden', () => {
+      it('reports a click on an emphasized point when zoomed out, where it is still shown', () => {
         const { map, onMapClick, onPointClick } = renderClickable(12);
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        expect(onPointClick).toHaveBeenCalledWith('p2');
+        expect(onMapClick).not.toHaveBeenCalled();
+      });
+
+      it('reports a click on the map when zoomed out, where plain points are hidden', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(12);
+        if (map !== undefined) {
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p1', emphasized: false } },
+          ];
+        }
 
         map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
 

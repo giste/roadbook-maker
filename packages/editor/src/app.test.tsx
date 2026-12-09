@@ -362,41 +362,52 @@ describe('App', () => {
     }
   });
 
-  it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
+  /**
+   * Renders the App with a saved key, adds two points and routes their segment through one
+   * calculated point (segment 0, index 1). The map is zoomed in, with that point under every
+   * click. Uses fake timers: call it inside a try that restores the real ones.
+   */
+  async function renderRoutedWithOnePoint() {
     vi.useFakeTimers();
+    const { routingServices } = renderWithProviders(<App />, {
+      apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+    });
+    const map = FakeMapLibreMap.instances[0];
+    act(() => {
+      map?.fire('load', {});
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.7, 40.4));
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.6, 40.5));
+    });
+    act(() => {
+      vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+    });
+    const request = routingServices.requests[0];
+    await act(async () => {
+      request?.answer(ok({ coordinates: [request.from, at(-3.65, 40.45), request.to] }));
+      await Promise.resolve();
+    });
+    if (map !== undefined) {
+      map.zoom = 15;
+      map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: '0:1' } }];
+    }
+    // The properties of each point drawn on the map.
+    const pointProperties = () =>
+      (
+        map?.getSource('map-view-points')?.data as {
+          features: { properties: { selected: boolean; emphasized: boolean } }[];
+        }
+      ).features.map((feature) => feature.properties);
+    return { map, pointProperties };
+  }
+
+  it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
     try {
-      const { routingServices } = renderWithProviders(<App />, {
-        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
-      });
-      const map = FakeMapLibreMap.instances[0];
-      act(() => {
-        map?.fire('load', {});
-      });
-      act(() => {
-        map?.fire('click', clickEvent(-3.7, 40.4));
-      });
-      act(() => {
-        map?.fire('click', clickEvent(-3.6, 40.5));
-      });
-      act(() => {
-        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
-      });
-      const request = routingServices.requests[0];
-      await act(async () => {
-        request?.answer(ok({ coordinates: [request.from, at(-3.65, 40.45), request.to] }));
-        await Promise.resolve();
-      });
-      const selected = () =>
-        (
-          map?.getSource('map-view-points')?.data as {
-            features: { properties: { selected: boolean } }[];
-          }
-        ).features.map((feature) => feature.properties.selected);
-      // Zoomed in, with the calculated point (segment 0, index 1) under the clicks.
-      if (map !== undefined) {
-        map.zoom = 15;
-        map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: '0:1' } }];
-      }
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const selected = () => pointProperties().map((properties) => properties.selected);
 
       act(() => {
         map?.fire('click', clickEvent(-3.65, 40.45));
@@ -411,6 +422,21 @@ describe('App', () => {
       });
 
       expect(selected()).toEqual([false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a calculated point that is a waypoint emphasized', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true }]);
     } finally {
       vi.useRealTimers();
     }
