@@ -3,24 +3,14 @@
 
 import type { GeoPoint, Result } from '@roadbook-maker/core';
 
-/**
- * The control points of a route, in order. The type requires at least two: a start and
- * an end, with any number of points in between.
- */
-export type ControlPoints = readonly [GeoPoint, GeoPoint, ...GeoPoint[]];
-
-/** A route that follows roads through the control points, as a routing service returns it. */
+/** A route that follows roads from one point to another, as a routing service returns it. */
 export interface RoutedPath {
   /**
-   * The points of the line, from the first control point to the last. The adapter builds
-   * each one with `geoPoint`, so a response with an invalid coordinate is a `serviceError`.
+   * The points of the line, from the start to the end, as the service placed them on the
+   * roads. The adapter builds each one with `geoPoint`, so a response with an invalid
+   * coordinate is a `serviceError`.
    */
   readonly coordinates: readonly GeoPoint[];
-  /**
-   * Where each control point falls on the line: an index into {@link coordinates}, one per
-   * control point, in the same order. Used to find which segment a point of the line is in.
-   */
-  readonly controlPointIndices: readonly number[];
 }
 
 /** Why a route could not be computed. The UI maps each `kind` to a text for the user. */
@@ -44,11 +34,13 @@ export type RoutingError =
  */
 export interface RoutingService {
   /**
-   * Computes the route through the control points, in order.
+   * Computes the route between two points. A route through more points is routed one
+   * segment at a time, so a change re-routes only the segments it touches.
    *
-   * @param controlPoints - At least two points: start, optional points in between, and end.
+   * @param from - Where the route starts.
+   * @param to - Where the route ends.
    * @returns The route, or why it could not be computed. It never rejects: expected
    *   failures, network errors included, are returned as a {@link RoutingError}.
    */
-  route(controlPoints: ControlPoints): Promise<Result<RoutedPath, RoutingError>>;
+  route(from: GeoPoint, to: GeoPoint): Promise<Result<RoutedPath, RoutingError>>;
 }

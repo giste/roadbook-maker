@@ -1,19 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
-import { describe, expect, it } from 'vitest';
+import { LIGHT_COLOR_SCHEME } from '@giste/theme';
+import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
+import { describe, expect, it, vi } from 'vitest';
 
-import { FakeMapLibreMap, FakeNavigationControl } from '../../test/fake-maplibre';
+import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { MapView } from './map-view';
+import { type MapLine, type MapMarker, type MapPoint, MapView } from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
   [5, 44],
 ];
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const MADRID: MapMarker = { id: 'madrid', position: at(-3.7, 40.4) };
+const TOLEDO: MapMarker = { id: 'toledo', position: at(-4.0, 39.9) };
+
+/** Fires the map's `load` event. It updates React state, so it goes inside act(). */
+function loadMap(map = FakeMapLibreMap.instances[0]) {
+  act(() => {
+    map?.fire('load', {});
+  });
+}
+
+/** Where each placed marker is, as `[lon, lat]`. */
+const placedPositions = () => FakeMarker.placed().map((marker) => marker.lngLat);
+
+/** Whether each placed marker is drawn as selected. */
+const selectedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
+  );
+
+/**
+ * A MapLibre click event at `lngLat`. `wrap()` returns `wrapped`, the position MapLibre
+ * would bring the longitude back to (the same one by default).
+ */
+function clickEvent(
+  lngLat: { lng: number; lat: number },
+  wrapped = lngLat,
+  target: EventTarget = document.createElement('canvas'),
+) {
+  return { lngLat: { ...lngLat, wrap: () => wrapped }, originalEvent: { target } };
+}
+
+/** A fake MapLibre `LngLat` whose `wrap()` returns `wrapped`. */
+function lngLat(lng: number, lat: number, wrapped = { lng, lat }) {
+  return { lng, lat, wrap: () => wrapped };
+}
 
 describe('MapView', () => {
   it('creates a map in its container with the base map style and the initial bounds', () => {
@@ -76,5 +121,467 @@ describe('MapView', () => {
     FakeMapLibreMap.instances[0]?.fire('error', { error: failure });
 
     expect(logger.entries).toEqual([{ level: 'error', message: 'Map error', details: [failure] }]);
+  });
+
+  it('calls onMapClick with the clicked position', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
+  });
+
+  it('wraps the longitude of a click past the antimeridian', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire(
+      'click',
+      clickEvent({ lng: 356.3, lat: 40.4 }, { lng: -3.7, lat: 40.4 }),
+    );
+
+    expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
+  });
+
+  it('uses the latest onMapClick without creating the map again', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={first} />,
+    );
+
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={second} />);
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(FakeMapLibreMap.instances).toHaveLength(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a click when there is no onMapClick', () => {
+    renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+
+    expect(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    }).not.toThrow();
+  });
+
+  it('ignores a click on a marker', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+    // The pin inside a marker element, as MapLibre builds it.
+    const marker = document.createElement('div');
+    marker.className = 'maplibregl-marker';
+    const pin = document.createElement('svg');
+    marker.append(pin);
+
+    FakeMapLibreMap.instances[0]?.fire(
+      'click',
+      clickEvent({ lng: -3.7, lat: 40.4 }, undefined, pin),
+    );
+
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+
+  it('logs a click outside valid coordinates and does not call onMapClick', () => {
+    const onMapClick = vi.fn();
+    const { logger } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: 0, lat: 95 }));
+
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(logger.entries).toEqual([
+      {
+        level: 'error',
+        message: 'Map position outside valid coordinates',
+        details: [{ lng: 0, lat: 95 }],
+      },
+    ]);
+  });
+
+  it('draws the markers once the map has loaded', () => {
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID, TOLEDO]} />,
+    );
+    expect(FakeMarker.instances).toHaveLength(0);
+
+    loadMap();
+
+    expect(placedPositions()).toEqual([
+      [-3.7, 40.4],
+      [-4.0, 39.9],
+    ]);
+    expect(FakeMarker.placed()[0]?.map).toBe(FakeMapLibreMap.instances[0]);
+  });
+
+  it('draws the markers again when they change', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[TOLEDO]} />);
+
+    expect(placedPositions()).toEqual([[-4.0, 39.9]]);
+  });
+
+  it('removes the markers when it unmounts', () => {
+    const { unmount } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    unmount();
+
+    expect(FakeMarker.placed()).toHaveLength(0);
+  });
+
+  it('draws the markers on a new map when the map is created again', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    // New bounds create a new map, which loads in turn.
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={[
+          [0, 0],
+          [1, 1],
+        ]}
+        markers={[MADRID]}
+      />,
+    );
+    const newMap = FakeMapLibreMap.instances[1];
+    expect(FakeMarker.placed()).toHaveLength(0);
+    loadMap(newMap);
+
+    expect(FakeMarker.placed().map((marker) => marker.map)).toEqual([newMap]);
+  });
+
+  it('makes markers draggable only when onMarkerDragEnd is given', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+    expect(FakeMarker.placed()[0]?.options.draggable).toBe(false);
+
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        onMarkerDragEnd={vi.fn()}
+      />,
+    );
+
+    expect(FakeMarker.placed()[0]?.options.draggable).toBe(true);
+  });
+
+  it('calls onMarkerDragEnd with the id and wrapped position of a dropped marker', () => {
+    const onMarkerDragEnd = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDragEnd={onMarkerDragEnd}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[1]?.drop(lngLat(356, 39.9, { lng: -4, lat: 39.9 }));
+
+    expect(onMarkerDragEnd).toHaveBeenCalledWith('toledo', { lon: -4, lat: 39.9 });
+  });
+
+  it('logs a dropped marker outside valid coordinates and does not report it', () => {
+    const onMarkerDragEnd = vi.fn();
+    const { logger } = renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        onMarkerDragEnd={onMarkerDragEnd}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[0]?.drop(lngLat(0, 95));
+
+    expect(onMarkerDragEnd).not.toHaveBeenCalled();
+    expect(logger.entries[0]?.message).toBe('Map position outside valid coordinates');
+  });
+
+  it('draws each marker as a circle with its label', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[{ ...MADRID, label: '1' }, TOLEDO]}
+      />,
+    );
+    loadMap();
+
+    const elements = FakeMarker.placed().map((marker) => marker.options.element);
+    expect(elements.map((element) => element?.className)).toEqual(['map-marker', 'map-marker']);
+    expect(elements.map((element) => element?.textContent)).toEqual(['1', '']);
+  });
+
+  it('draws the selected marker as selected and the others not', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        selectedMarkerId="toledo"
+      />,
+    );
+    loadMap();
+
+    expect(selectedFlags()).toEqual([false, true]);
+  });
+
+  it('draws the markers again when the selection changes', () => {
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    rerender(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID]}
+        selectedMarkerId="madrid"
+      />,
+    );
+
+    expect(selectedFlags()).toEqual([true]);
+  });
+
+  it('calls onMarkerClick with the id of a clicked marker', () => {
+    const onMarkerClick = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerClick={onMarkerClick}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[0]?.click();
+
+    expect(onMarkerClick).toHaveBeenCalledWith('madrid');
+  });
+
+  it('ignores a marker click when there is no onMarkerClick', () => {
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+    );
+    loadMap();
+
+    expect(() => {
+      FakeMarker.placed()[0]?.click();
+    }).not.toThrow();
+  });
+
+  describe('lines', () => {
+    const ROUTED: MapLine = {
+      id: 'routed',
+      coordinates: [MADRID.position, at(-3.8, 40.2), TOLEDO.position],
+    };
+    const PENDING: MapLine = {
+      id: 'pending',
+      coordinates: [TOLEDO.position, MADRID.position],
+      dashed: true,
+    };
+
+    /** The data of the lines' source, if it was added. */
+    const linesData = (map = FakeMapLibreMap.instances[0]) =>
+      map?.getSource('map-view-lines')?.data;
+
+    it('adds a source with the lines as GeoJSON once the map has loaded', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED, PENDING]} />,
+      );
+      expect(linesData()).toBeUndefined();
+
+      loadMap();
+
+      expect(linesData()).toEqual({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'routed',
+            properties: { dashed: false },
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-3.7, 40.4],
+                [-3.8, 40.2],
+                [-4.0, 39.9],
+              ],
+            },
+          },
+          {
+            type: 'Feature',
+            id: 'pending',
+            properties: { dashed: true },
+            geometry: {
+              type: 'LineString',
+              coordinates: [
+                [-4.0, 39.9],
+                [-3.7, 40.4],
+              ],
+            },
+          },
+        ],
+      });
+    });
+
+    it('draws solid lines in the primary color over a casing, dashed lines apart, then points', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.layers).toMatchObject([
+        {
+          id: 'map-view-lines-casing',
+          filter: ['!', ['get', 'dashed']],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.onPrimary },
+        },
+        {
+          id: 'map-view-lines',
+          filter: ['!', ['get', 'dashed']],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.primary },
+        },
+        {
+          id: 'map-view-lines-dashed',
+          filter: ['get', 'dashed'],
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.primary, 'line-dasharray': [2, 2] },
+        },
+        { id: 'map-view-points', type: 'circle' },
+      ]);
+    });
+
+    it('gives the source the new lines when they change, without adding layers again', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[PENDING]} />);
+
+      expect(linesData()).toMatchObject({ features: [{ id: 'pending' }] });
+      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(4);
+    });
+
+    it('adds the lines to a new map when the map is created again', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[ROUTED]} />,
+      );
+      loadMap();
+
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={[
+            [0, 0],
+            [1, 1],
+          ]}
+          lines={[ROUTED]}
+        />,
+      );
+      const newMap = FakeMapLibreMap.instances[1];
+      loadMap(newMap);
+
+      expect(linesData(newMap)).toMatchObject({ features: [{ id: 'routed' }] });
+    });
+  });
+
+  describe('points', () => {
+    const POINTS: MapPoint[] = [
+      { id: 'p1', position: at(-3.8, 40.2) },
+      { id: 'p2', position: at(-3.9, 40.0) },
+    ];
+
+    /** The data of the points' source, if it was added. */
+    const pointsData = (map = FakeMapLibreMap.instances[0]) =>
+      map?.getSource('map-view-points')?.data;
+
+    it('adds a source with the points as GeoJSON once the map has loaded', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      expect(pointsData()).toBeUndefined();
+
+      loadMap();
+
+      expect(pointsData()).toEqual({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            id: 'p1',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
+          },
+          {
+            type: 'Feature',
+            id: 'p2',
+            properties: {},
+            geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
+          },
+        ],
+      });
+    });
+
+    it('draws light circles with a border in the line color, growing with the zoom', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      const layer = FakeMapLibreMap.instances[0]?.layers.at(-1);
+      expect(layer).toMatchObject({
+        id: 'map-view-points',
+        source: 'map-view-points',
+        paint: {
+          'circle-color': LIGHT_COLOR_SCHEME.onPrimary,
+          'circle-stroke-color': LIGHT_COLOR_SCHEME.primary,
+          // Hidden up to zoom 12, full size from zoom 15.
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 4],
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 1.5],
+        },
+      });
+    });
+
+    it('gives the source the new points when they change', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      rerender(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS.slice(1)} />,
+      );
+
+      expect(pointsData()).toMatchObject({ features: [{ id: 'p2' }] });
+    });
   });
 });

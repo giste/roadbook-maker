@@ -2,13 +2,49 @@
 // Copyright (C) 2026 Giste
 
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './map-view.css';
 
-import { type LngLatBoundsLike, MapLibreMap, NavigationControl } from 'maplibre-gl';
-import { useEffect, useMemo, useRef } from 'react';
+import { LIGHT_COLOR_SCHEME } from '@giste/theme';
+import {
+  type ExpressionSpecification,
+  type FilterSpecification,
+  type GeoJSONSource,
+  type LineLayerSpecification,
+  type LngLat,
+  type LngLatBoundsLike,
+  MapLibreMap,
+  Marker,
+  NavigationControl,
+} from 'maplibre-gl';
+import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
 import type { BaseMap } from './base-maps';
+
+/** A marker drawn on the map, identified by `id`. */
+export interface MapMarker {
+  readonly id: string;
+  readonly position: GeoPoint;
+  /** A short text shown inside the marker, such as its number. */
+  readonly label?: string;
+}
+
+/** A line drawn on the map, identified by `id`. */
+export interface MapLine {
+  readonly id: string;
+  /** Its points, in order. */
+  readonly coordinates: readonly GeoPoint[];
+  /** Drawn dashed and thinner, for example for a line that is not final yet. */
+  readonly dashed?: boolean;
+}
+
+/** A small point drawn on the map, identified by `id`, shown only when zoomed in. */
+export interface MapPoint {
+  readonly id: string;
+  readonly position: GeoPoint;
+}
 
 /** Props of {@link MapView}. */
 export interface MapViewProps {
@@ -16,6 +52,151 @@ export interface MapViewProps {
   readonly baseMap: BaseMap;
   /** The area shown when the map opens, as `[[west, south], [east, north]]` in degrees. */
   readonly initialBounds: LngLatBoundsLike;
+  /** The markers drawn on the map, if any. */
+  readonly markers?: readonly MapMarker[];
+  /** The lines drawn on the map, under the markers, if any. */
+  readonly lines?: readonly MapLine[];
+  /**
+   * Small points drawn over the lines and under the markers, if any. They grow with the
+   * zoom, and are hidden when zoomed out, where there would be too many to see the lines.
+   */
+  readonly points?: readonly MapPoint[];
+  /** The id of the marker drawn as selected, if any. */
+  readonly selectedMarkerId?: string;
+  /** Called with the position the user clicked on the map, if given. */
+  readonly onMapClick?: (position: GeoPoint) => void;
+  /**
+   * Called with a marker's id and new position when the user drops it after dragging it.
+   * Markers can be dragged only when it is given.
+   */
+  readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
+  /** Called with a marker's id when the user clicks it (not when they drag it). */
+  readonly onMarkerClick?: (id: string) => void;
+}
+
+/** The GeoJSON source of the lines, and its layers. */
+const LINES_SOURCE = 'map-view-lines';
+const LINES_CASING_LAYER = 'map-view-lines-casing';
+const LINES_LAYER = 'map-view-lines';
+const DASHED_LINES_LAYER = 'map-view-lines-dashed';
+
+/** The GeoJSON source of the points, and its layer. */
+const POINTS_SOURCE = 'map-view-points';
+const POINTS_LAYER = 'map-view-points';
+
+/**
+ * A MapLibre expression for a value that grows with the zoom: 0 up to zoom 12, `shown` from
+ * zoom 15, and in proportion in between. MapLibre evaluates it while drawing.
+ */
+function byZoom(shown: number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], 12, 0, 15, shown];
+}
+
+/**
+ * The colors of the lines. The base maps are light whatever the app's color scheme, so they
+ * use the light scheme's primary, with its content color as a casing that sets the line
+ * apart from the roads under it.
+ */
+const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
+const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
+
+/** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
+function linesData(lines: readonly MapLine[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: lines.map((line) => ({
+      type: 'Feature' as const,
+      id: line.id,
+      properties: { dashed: line.dashed ?? false },
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: line.coordinates.map(({ lon, lat }) => [lon, lat]),
+      },
+    })),
+  };
+}
+
+/** The points as a GeoJSON feature collection, with `[lon, lat]` positions. */
+function pointsData(points: readonly MapPoint[]) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: points.map((point) => ({
+      type: 'Feature' as const,
+      id: point.id,
+      properties: {},
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [point.position.lon, point.position.lat],
+      },
+    })),
+  };
+}
+
+/**
+ * Adds the sources and the layers of the lines and the points to a map that has loaded,
+ * in drawing order: the lines first, then the points over them.
+ */
+function addOverlayLayers(
+  map: MapLibreMap,
+  lines: readonly MapLine[],
+  points: readonly MapPoint[],
+): void {
+  map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
+  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points) });
+  const solid: FilterSpecification = ['!', ['get', 'dashed']];
+  // Rounded joins and ends, so the line looks continuous where segments meet.
+  const layout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' };
+  map.addLayer({
+    id: LINES_CASING_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: solid,
+    layout,
+    paint: { 'line-color': LINE_CASING_COLOR, 'line-width': 8 },
+  });
+  map.addLayer({
+    id: LINES_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: solid,
+    layout,
+    paint: { 'line-color': LINE_COLOR, 'line-width': 5 },
+  });
+  map.addLayer({
+    id: DASHED_LINES_LAYER,
+    type: 'line',
+    source: LINES_SOURCE,
+    filter: ['get', 'dashed'],
+    paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
+  });
+  // Light dots with a border in the line's color, so they read as points on the line.
+  map.addLayer({
+    id: POINTS_LAYER,
+    type: 'circle',
+    source: POINTS_SOURCE,
+    paint: {
+      'circle-color': LINE_CASING_COLOR,
+      'circle-radius': byZoom(4),
+      'circle-stroke-color': LINE_COLOR,
+      'circle-stroke-width': byZoom(1.5),
+    },
+  });
+}
+
+/** The class MapLibre gives every marker element. */
+const MARKER_CLASS = 'maplibregl-marker';
+
+/** The classes of a marker's element, styled in `map-view.css`. */
+const MARKER_ELEMENT_CLASS = 'map-marker';
+const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
+
+/** Creates the element of a marker: a circle with `label` inside. */
+function createMarkerElement(label: string | undefined, selected: boolean): HTMLElement {
+  const element = document.createElement('div');
+  element.classList.add(MARKER_ELEMENT_CLASS);
+  if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
+  element.textContent = label ?? '';
+  return element;
 }
 
 /**
@@ -28,11 +209,29 @@ export interface MapViewProps {
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
+ * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
+ * not. `markers` are drawn once the map has loaded, as circles with their label, the
+ * selected one in red. Clicking a
+ * marker calls `onMarkerClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
+ * parent then gives the marker its new position.
+ *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
  */
-export function MapView({ baseMap, initialBounds }: MapViewProps) {
+export function MapView({
+  baseMap,
+  initialBounds,
+  markers,
+  lines,
+  points,
+  selectedMarkerId,
+  onMapClick,
+  onMarkerDragEnd,
+  onMarkerClick,
+}: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // The map once it has loaded, so the effect that draws the markers can use it.
+  const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
   const logger = useLogger();
   const t = useTranslations('map');
   // MapLibre's texts, by MapLibre's keys. useMemo keeps the same object between renders,
@@ -47,6 +246,35 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
     }),
     [t],
   );
+  const draggable = onMarkerDragEnd !== undefined;
+
+  /** Turns a MapLibre position into a GeoPoint, or logs why it cannot and returns null. */
+  function toGeoPoint(lngLat: LngLat): GeoPoint | null {
+    // Past the antimeridian the map repeats the world, and longitudes go beyond ±180.
+    // wrap() brings them back into range.
+    const { lng, lat } = lngLat.wrap();
+    const position = geoPoint({ lon: lng, lat });
+    if (!position.ok) {
+      // MapLibre gives a latitude within the map, so this is a bug.
+      logger.error('Map position outside valid coordinates', { lng, lat });
+      return null;
+    }
+    return position.value;
+  }
+
+  // Effect events always see the latest props, but are not dependencies of the effects, so
+  // new callbacks on each render do not create the map or the markers again.
+  const handleClick = useEffectEvent((lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onMapClick?.(position);
+  });
+  const handleDragEnd = useEffectEvent((id: string, lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onMarkerDragEnd?.(id, position);
+  });
+  const handleMarkerClick = useEffectEvent((id: string) => {
+    onMarkerClick?.(id);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -65,14 +293,64 @@ export function MapView({ baseMap, initialBounds }: MapViewProps) {
     map.on('error', (event) => {
       logger.error('Map error', event.error);
     });
+    map.on('load', () => {
+      setLoadedMap(map);
+    });
+    map.on('click', (event) => {
+      // A click on a marker reaches the map too, also when a dragged marker is dropped.
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
+      handleClick(event.lngLat);
+    });
 
     return () => {
+      setLoadedMap(null);
       map.remove();
     };
     // The map is created again only if the base map, the initial area or the language
     // changes.
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
   }, [baseMap.styleUrl, initialBounds, locale, logger]);
+
+  // Draws the lines and the points: adds their sources and layers the first time, and gives
+  // the sources the new data afterwards. A map created again has none, so they are added
+  // to it. One effect for both, so the points are always added after the lines, over them.
+  useEffect(() => {
+    if (loadedMap === null) return;
+    const currentLines = lines ?? [];
+    const currentPoints = points ?? [];
+    const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
+    const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
+    if (linesSource === undefined || pointsSource === undefined) {
+      addOverlayLayers(loadedMap, currentLines, currentPoints);
+      return;
+    }
+    void linesSource.setData(linesData(currentLines));
+    void pointsSource.setData(pointsData(currentPoints));
+  }, [loadedMap, lines, points]);
+
+  // Draws the markers. When they change, or the map is created again, the cleanup removes
+  // the old markers and the effect draws them all again: simple, and cheap for tens of them.
+  useEffect(() => {
+    if (loadedMap === null || markers === undefined) return;
+    const placed = markers.map(({ id, position, label }) => {
+      const element = createMarkerElement(label, id === selectedMarkerId);
+      const marker = new Marker({ element, draggable })
+        .setLngLat([position.lon, position.lat])
+        .addTo(loadedMap);
+      marker.on('dragend', () => {
+        handleDragEnd(id, marker.getLngLat());
+      });
+      // MapLibre does not fire it after a drag.
+      marker.on('click', () => {
+        handleMarkerClick(id);
+      });
+      return marker;
+    });
+    return () => {
+      for (const marker of placed) marker.remove();
+    };
+  }, [loadedMap, markers, draggable, selectedMarkerId]);
 
   return <div ref={containerRef} className="map-view" data-testid="map-view" />;
 }

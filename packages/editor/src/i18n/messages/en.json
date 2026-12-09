@@ -26,5 +26,23 @@
       "invalidKey": "The provider rejected this key, so it was not saved. Check that you copied all of it.",
       "noneNeeded": "{provider} needs no setup."
     }
+  },
+  "sidePanel": {
+    "hint": "Click the map to add a control point.",
+    "controlPoint": "Control point {number} of {total}",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "removeControlPoint": "Remove point",
+    "clearSelection": "Clear selection"
+  },
+  "routeFailures": {
+    "title": "Points {from} → {to} could not be routed",
+    "error": {
+      "network": "The routing service could not be reached. Move one of the points to try again once you are online.",
+      "invalidKey": "The routing service rejected the API key. Check it in the settings.",
+      "quotaExceeded": "The API key has reached its request limit. Move one of the points to try again once it resets.",
+      "noRouteFound": "There is no road between these points. Move one of them closer to a road.",
+      "serviceError": "The routing service failed. Move one of the points to try again."
+    }
   }
 }

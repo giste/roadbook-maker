@@ -3,7 +3,7 @@
 
 import { type GeoPoint, geoPoint } from '@roadbook-maker/core';
 
-import type { ControlPoints, RoutingService } from './routing-service';
+import type { RoutingService } from './routing-service';
 
 /**
  * What checking an API key found out. The settings form saves the key in every case but
@@ -28,7 +28,8 @@ function fixedPoint(lon: number, lat: number): GeoPoint {
 }
 
 /** A short route that any provider can compute: two points in the centre of Madrid. */
-const TEST_ROUTE: ControlPoints = [fixedPoint(-3.7038, 40.4168), fixedPoint(-3.6921, 40.4194)];
+const TEST_FROM = fixedPoint(-3.7038, 40.4168);
+const TEST_TO = fixedPoint(-3.6921, 40.4194);
 
 /**
  * Checks the API key of a routing service by asking it for a short route. It costs one
@@ -38,7 +39,7 @@ const TEST_ROUTE: ControlPoints = [fixedPoint(-3.7038, 40.4168), fixedPoint(-3.6
  * @returns What the check found out. It never rejects, as {@link RoutingService.route}.
  */
 export async function checkApiKey(service: RoutingService): Promise<KeyCheck> {
-  const result = await service.route(TEST_ROUTE);
+  const result = await service.route(TEST_FROM, TEST_TO);
   if (result.ok) return 'valid';
   switch (result.error.kind) {
     case 'invalidKey':

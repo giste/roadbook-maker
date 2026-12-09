@@ -1,13 +1,64 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
+import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
-import { FakeMapLibreMap } from './test/fake-maplibre';
+import { FakeApiKeyStorage } from './test/fake-api-key-storage';
+import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
+import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+/** A fake MapLibre `LngLat` that is already in range. */
+function lngLat(lng: number, lat: number) {
+  return { lng, lat, wrap: () => ({ lng, lat }) };
+}
+
+/** A MapLibre click on the map itself (its canvas), at `lng`, `lat`. */
+function clickEvent(lng: number, lat: number) {
+  return { lngLat: lngLat(lng, lat), originalEvent: { target: document.createElement('canvas') } };
+}
+
+/**
+ * Renders the App, loads its map and clicks it at each `[lng, lat]`, adding a control
+ * point at each one.
+ */
+function renderWithPoints(...positions: [number, number][]) {
+  const result = renderWithProviders(<App />);
+  const map = FakeMapLibreMap.instances[0];
+  act(() => {
+    map?.fire('load', {});
+  });
+  for (const [lng, lat] of positions) {
+    act(() => {
+      map?.fire('click', clickEvent(lng, lat));
+    });
+  }
+  return { ...result, map };
+}
+
+/** Whether each placed marker is drawn as selected. */
+const selectedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
+  );
+
+/** Clicks the placed marker at `index`. It updates React state, so it goes inside act(). */
+function clickMarker(index: number) {
+  act(() => {
+    FakeMarker.placed()[index]?.click();
+  });
+}
 
 describe('App', () => {
   it('shows the app name as the main heading', () => {
@@ -21,6 +72,277 @@ describe('App', () => {
 
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.styleUrl);
+  });
+
+  it('adds a marker where the user clicks the map', () => {
+    renderWithProviders(<App />);
+    const map = FakeMapLibreMap.instances[0];
+    // Loading and clicking update React state, so they go inside act().
+    act(() => {
+      map?.fire('load', {});
+    });
+
+    act(() => {
+      map?.fire('click', clickEvent(-3.7, 40.4));
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.6, 40.5));
+    });
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ]);
+  });
+
+  it('moves a control point when its marker is dropped', () => {
+    renderWithProviders(<App />);
+    const map = FakeMapLibreMap.instances[0];
+    act(() => {
+      map?.fire('load', {});
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.7, 40.4));
+    });
+
+    act(() => {
+      FakeMarker.placed()[0]?.drop(lngLat(-4.0, 39.9));
+    });
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-4.0, 39.9]]);
+  });
+
+  it('numbers the markers in the order of the route', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.options.element?.textContent)).toEqual([
+      '1',
+      '2',
+    ]);
+  });
+
+  it('selects the point of a clicked marker', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+
+    clickMarker(1);
+
+    expect(selectedFlags()).toEqual([false, true]);
+  });
+
+  it('selects another point when its marker is clicked', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+
+    clickMarker(0);
+
+    expect(selectedFlags()).toEqual([true, false]);
+  });
+
+  it('clears the selection when the selected marker is clicked again', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    clickMarker(0);
+
+    expect(selectedFlags()).toEqual([false]);
+  });
+
+  it('clears the selection when Escape is pressed', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    fireEvent.keyDown(document.documentElement, { key: 'Escape' });
+
+    expect(selectedFlags()).toEqual([false]);
+  });
+
+  it('adds a point and clears the selection when the map is clicked', () => {
+    const { map } = renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    act(() => {
+      map?.fire('click', clickEvent(-3.6, 40.5));
+    });
+
+    expect(selectedFlags()).toEqual([false, false]);
+  });
+
+  it('keeps the selection when a marker is dragged', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    act(() => {
+      FakeMarker.placed()[0]?.drop(lngLat(-4.0, 39.9));
+    });
+
+    expect(selectedFlags()).toEqual([true]);
+  });
+
+  it('shows the selected point in the side panel', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+
+    clickMarker(0);
+
+    expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
+  });
+
+  it('removes the selected point with the side panel button', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.6, 40.5]]);
+    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it.each(['Delete', 'Backspace'])('removes the selected point with %s', (key) => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+
+    fireEvent.keyDown(document.documentElement, { key });
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.7, 40.4]]);
+  });
+
+  it('removes nothing with Delete when nothing is selected', () => {
+    renderWithPoints([-3.7, 40.4]);
+
+    fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+
+    expect(FakeMarker.placed()).toHaveLength(1);
+  });
+
+  it('clears the selection with the side panel close button', () => {
+    renderWithPoints([-3.7, 40.4]);
+    clickMarker(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+    expect(selectedFlags()).toEqual([false]);
+  });
+
+  it('routes the segment between the first two points with the saved key', () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+
+      expect(routingServices.requests.map((request) => [request.from, request.to])).toEqual([
+        [
+          { lon: -3.7, lat: 40.4 },
+          { lon: -3.6, lat: 40.5 },
+        ],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a dashed line until a segment is routed, then its route and points', async () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+      const features = () =>
+        (map?.getSource('map-view-lines')?.data as { features: unknown[] }).features;
+
+      expect(features()).toMatchObject([
+        {
+          properties: { dashed: true },
+          geometry: {
+            coordinates: [
+              [-3.7, 40.4],
+              [-3.6, 40.5],
+            ],
+          },
+        },
+      ]);
+
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+      const request = routingServices.requests[0];
+      await act(async () => {
+        // A line with two calculated points between its ends.
+        const middle = [at(-3.68, 40.42), at(-3.64, 40.47)];
+        request?.answer(ok({ coordinates: [request.from, ...middle, request.to] }));
+        await Promise.resolve();
+      });
+
+      expect(features()).toMatchObject([{ properties: { dashed: false } }]);
+      // The calculated points between the ends, not the ends, which are the markers.
+      expect(map?.getSource('map-view-points')?.data).toMatchObject({
+        features: [
+          { geometry: { coordinates: [-3.68, 40.42] } },
+          { geometry: { coordinates: [-3.64, 40.47] } },
+        ],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says in the side panel why a segment could not be routed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { routingServices } = renderWithProviders(<App />, {
+        apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+      });
+      const map = FakeMapLibreMap.instances[0];
+      act(() => {
+        map?.fire('load', {});
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.7, 40.4));
+      });
+      act(() => {
+        map?.fire('click', clickEvent(-3.6, 40.5));
+      });
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      await act(async () => {
+        routingServices.requests[0]?.answer(err({ kind: 'noRouteFound' }));
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Points 1 → 2 could not be routed');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('has a settings button in the title bar', () => {

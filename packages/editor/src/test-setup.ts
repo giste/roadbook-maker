@@ -28,6 +28,21 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
+// jsdom has no ResizeObserver either, which Mantine's ScrollArea uses. This stub never
+// reports a size change, which is right: jsdom does no layout.
+class ResizeObserverStub {
+  observe(): void {
+    // Nothing to observe without layout.
+  }
+  unobserve(): void {
+    // Nothing to stop.
+  }
+  disconnect(): void {
+    // Nothing to stop.
+  }
+}
+window.ResizeObserver = ResizeObserverStub;
+
 afterEach(() => {
   // Remove what each test rendered, so the next test starts with an empty page.
   cleanup();

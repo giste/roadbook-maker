@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type GeoPoint, geoPoint } from '@roadbook-maker/core';
 
-import type { ControlPoints } from '../routing-service';
 import { OpenRouteServiceRouting } from './openrouteservice-routing';
 
 /** A GeoPoint for a test, which must be valid. */
@@ -16,9 +15,10 @@ function point(lon: number, lat: number): GeoPoint {
 }
 
 /** Start and end in Madrid. */
-const CONTROL_POINTS: ControlPoints = [point(-3.7038, 40.4168), point(-3.6883, 40.4531)];
+const FROM = point(-3.7038, 40.4168);
+const TO = point(-3.6883, 40.4531);
 
-/** A successful directions response through the two control points. */
+/** A successful directions response from FROM to TO. */
 const ROUTE_BODY = {
   type: 'FeatureCollection',
   features: [
@@ -43,9 +43,9 @@ function fakeFetch(status: number, body: unknown) {
 }
 
 describe('OpenRouteServiceRouting', () => {
-  it('sends the control points as [lon, lat] with the key, to the car profile', async () => {
+  it('sends the two points as [lon, lat] with the key, to the car profile', async () => {
     const fetchMock = fakeFetch(200, ROUTE_BODY);
-    await new OpenRouteServiceRouting({ apiKey: 'my-key', fetch: fetchMock }).route(CONTROL_POINTS);
+    await new OpenRouteServiceRouting({ apiKey: 'my-key', fetch: fetchMock }).route(FROM, TO);
 
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson',
@@ -68,7 +68,7 @@ describe('OpenRouteServiceRouting', () => {
       fetch: fakeFetch(200, ROUTE_BODY),
     });
 
-    expect(await routing.route(CONTROL_POINTS)).toEqual({
+    expect(await routing.route(FROM, TO)).toEqual({
       ok: true,
       value: {
         coordinates: [
@@ -76,7 +76,6 @@ describe('OpenRouteServiceRouting', () => {
           { lon: -3.7, lat: 40.42 },
           { lon: -3.6883, lat: 40.4531 },
         ],
-        controlPointIndices: [0, 2],
       },
     });
   });
@@ -85,7 +84,7 @@ describe('OpenRouteServiceRouting', () => {
     const fetchMock = fakeFetch(403, { error: 'Access to this API has been disallowed' });
     const routing = new OpenRouteServiceRouting({ apiKey: 'wrong', fetch: fetchMock });
 
-    expect(await routing.route(CONTROL_POINTS)).toEqual({
+    expect(await routing.route(FROM, TO)).toEqual({
       ok: false,
       error: { kind: 'invalidKey' },
     });
@@ -95,7 +94,7 @@ describe('OpenRouteServiceRouting', () => {
     const fetchMock = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('Failed to fetch')));
     const routing = new OpenRouteServiceRouting({ apiKey: 'key', fetch: fetchMock });
 
-    expect(await routing.route(CONTROL_POINTS)).toEqual({ ok: false, error: { kind: 'network' } });
+    expect(await routing.route(FROM, TO)).toEqual({ ok: false, error: { kind: 'network' } });
   });
 
   it('returns a service error when a successful response is not JSON', async () => {
@@ -104,7 +103,7 @@ describe('OpenRouteServiceRouting', () => {
     );
     const routing = new OpenRouteServiceRouting({ apiKey: 'key', fetch: fetchMock });
 
-    expect(await routing.route(CONTROL_POINTS)).toEqual({
+    expect(await routing.route(FROM, TO)).toEqual({
       ok: false,
       error: { kind: 'serviceError' },
     });

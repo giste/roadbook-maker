@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. Nothing is usable yet.
+Early development. You can draw a route that follows roads, but not save it yet.
 
 ## Roadmap
 
@@ -21,7 +21,7 @@ First goal (MVP), delivered as small steps:
 - [x] **1.** Monorepo with pnpm, Vite + React + TypeScript, ESLint, Prettier, Vitest, and `pnpm check`.
 - [x] **2.** MapLibre map with OpenFreeMap, centred on Spain.
 - [x] **3.** Settings to enter the OpenRouteService key.
-- [ ] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
+- [x] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
 - [ ] **5.** Route length and distance per segment.
 - [ ] **6.** Save and open the roadbook as JSON (format version 1).
 

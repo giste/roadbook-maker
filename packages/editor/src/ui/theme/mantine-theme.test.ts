@@ -21,6 +21,19 @@ describe('beerTheme', () => {
   });
 });
 
+describe('beerCssVariablesResolver in both schemes', () => {
+  const variables = beerCssVariablesResolver(theme).variables;
+
+  it.each<[`--${string}`, string]>([
+    ['--beer-light-primary', LIGHT_COLOR_SCHEME.primary],
+    ['--beer-light-on-primary', LIGHT_COLOR_SCHEME.onPrimary],
+    ['--beer-light-primary-container', LIGHT_COLOR_SCHEME.primaryContainer],
+    ['--beer-light-on-primary-container', LIGHT_COLOR_SCHEME.onPrimaryContainer],
+  ])('sets %s to the light palette color %s', (variable, color) => {
+    expect(variables[variable]).toBe(color);
+  });
+});
+
 describe.each([
   { name: 'light', scheme: LIGHT_COLOR_SCHEME },
   { name: 'dark', scheme: DARK_COLOR_SCHEME },
@@ -34,6 +47,8 @@ describe.each([
     ['--mantine-color-error', scheme.error],
     ['--mantine-color-primary-filled', scheme.primary],
     ['--mantine-primary-color-contrast', scheme.onPrimary],
+    ['--beer-secondary', scheme.secondary],
+    ['--beer-on-secondary', scheme.onSecondary],
   ])('sets %s to the palette color %s', (variable, color) => {
     expect(variables[variable]).toBe(color);
   });

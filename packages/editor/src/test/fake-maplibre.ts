@@ -6,10 +6,28 @@
  *
  * jsdom has no WebGL, so the real MapLibre cannot run in tests. `test-setup.ts` replaces
  * `maplibre-gl` with this module in every test file. Tests check what our code asked
- * MapLibre to do: the options a map was created with, its controls, and its removal.
+ * MapLibre to do: the options a map was created with, its controls, its markers, and
+ * their removal.
  */
 
-import type { ControlPosition, IControl, MapOptions } from 'maplibre-gl';
+import type {
+  AddLayerObject,
+  ControlPosition,
+  IControl,
+  LngLatLike,
+  MapOptions,
+  MarkerOptions,
+} from 'maplibre-gl';
+
+/** Fake `GeoJSONSource`: it keeps the last data it was given. */
+export class FakeGeoJSONSource {
+  constructor(public data: unknown) {}
+
+  setData(data: unknown): this {
+    this.data = data;
+    return this;
+  }
+}
 
 /** Fake `MapLibreMap`. Every instance is recorded in {@link FakeMapLibreMap.instances}. */
 export class FakeMapLibreMap {
@@ -19,9 +37,14 @@ export class FakeMapLibreMap {
   /** Forgets the recorded maps. Called after each test. */
   static reset(): void {
     FakeMapLibreMap.instances = [];
+    FakeMarker.instances = [];
   }
 
   readonly controls: { control: IControl; position: ControlPosition | undefined }[] = [];
+  /** The GeoJSON sources added, by id. */
+  readonly sources = new Map<string, FakeGeoJSONSource>();
+  /** The layers added, in order (the last is drawn on top). */
+  readonly layers: AddLayerObject[] = [];
   removed = false;
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
@@ -39,6 +62,20 @@ export class FakeMapLibreMap {
     return this;
   }
 
+  addSource(id: string, source: { data: unknown }): this {
+    this.sources.set(id, new FakeGeoJSONSource(source.data));
+    return this;
+  }
+
+  getSource(id: string): FakeGeoJSONSource | undefined {
+    return this.sources.get(id);
+  }
+
+  addLayer(layer: AddLayerObject): this {
+    this.layers.push(layer);
+    return this;
+  }
+
   /** Test helper: calls the listeners of `type` as MapLibre would, with `event`. */
   fire(type: string, event: unknown): void {
     for (const listener of this.listeners[type] ?? []) listener(event);
@@ -46,6 +83,66 @@ export class FakeMapLibreMap {
 
   remove(): void {
     this.removed = true;
+  }
+}
+
+/** Fake `Marker`. Every instance is recorded in {@link FakeMarker.instances}. */
+export class FakeMarker {
+  /** The markers created since the last {@link FakeMapLibreMap.reset}, oldest first. */
+  static instances: FakeMarker[] = [];
+
+  /** The markers that are on a map and were not removed. */
+  static placed(): FakeMarker[] {
+    return FakeMarker.instances.filter((marker) => marker.map !== null && !marker.removed);
+  }
+
+  lngLat: LngLatLike | null = null;
+  map: FakeMapLibreMap | null = null;
+  removed = false;
+  private dropped: unknown = null;
+  private readonly listeners: Record<string, (() => void)[]> = {};
+
+  constructor(readonly options: MarkerOptions = {}) {
+    FakeMarker.instances.push(this);
+  }
+
+  on(type: string, listener: () => void): this {
+    (this.listeners[type] ??= []).push(listener);
+    return this;
+  }
+
+  /** The position given to the last {@link FakeMarker.drop}, as MapLibre's `LngLat`. */
+  getLngLat(): unknown {
+    return this.dropped;
+  }
+
+  /**
+   * Test helper: drops the marker as if the user had dragged it to `lngLat`, a fake
+   * MapLibre `LngLat` (it needs `wrap()`), and fires `dragend`.
+   */
+  drop(lngLat: unknown): void {
+    this.dropped = lngLat;
+    for (const listener of this.listeners['dragend'] ?? []) listener();
+  }
+
+  /** Test helper: fires `click`, as when the user clicks the marker without dragging it. */
+  click(): void {
+    for (const listener of this.listeners['click'] ?? []) listener();
+  }
+
+  setLngLat(lngLat: LngLatLike): this {
+    this.lngLat = lngLat;
+    return this;
+  }
+
+  addTo(map: FakeMapLibreMap): this {
+    this.map = map;
+    return this;
+  }
+
+  remove(): this {
+    this.removed = true;
+    return this;
   }
 }
 
@@ -63,5 +160,6 @@ export class FakeNavigationControl implements IControl {
 /** The module that replaces `maplibre-gl` in tests. */
 export const fakeMaplibreModule = {
   MapLibreMap: FakeMapLibreMap,
+  Marker: FakeMarker,
   NavigationControl: FakeNavigationControl,
 };

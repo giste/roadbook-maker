@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { describe, expect, it } from 'vitest';
+
+import { type ControlPoint, controlPointId } from './control-point';
+import { type GeoPoint, geoPoint } from './geo-point';
+import {
+  addControlPoint,
+  EMPTY_ROUTE,
+  moveControlPoint,
+  pendingSegments,
+  removeControlPoint,
+  type Route,
+  setSegmentGeometry,
+} from './route';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const A: ControlPoint = { id: controlPointId('a'), position: at(-3.7, 40.4) };
+const B: ControlPoint = { id: controlPointId('b'), position: at(-3.6, 40.5) };
+const C: ControlPoint = { id: controlPointId('c'), position: at(-3.5, 40.6) };
+const D: ControlPoint = { id: controlPointId('d'), position: at(-3.4, 40.7) };
+
+/** A line for the segment from `from` to `to`: its two ends and a point in between. */
+function lineBetween(from: ControlPoint, to: ControlPoint): readonly GeoPoint[] {
+  const middle = at(
+    (from.position.lon + to.position.lon) / 2,
+    (from.position.lat + to.position.lat) / 2,
+  );
+  return [from.position, middle, to.position];
+}
+
+/** A route through `points` with every segment routed. */
+function routedRoute(...points: ControlPoint[]): Route {
+  let route = EMPTY_ROUTE;
+  for (const point of points) route = addControlPoint(route, point);
+  for (const ends of pendingSegments(route)) {
+    route = setSegmentGeometry(route, ends, lineBetween(ends.from, ends.to));
+  }
+  return route;
+}
+
+describe('EMPTY_ROUTE', () => {
+  it('has no points and no segments', () => {
+    expect(EMPTY_ROUTE).toEqual({ controlPoints: [], segments: [] });
+  });
+});
+
+describe('addControlPoint', () => {
+  it('adds the first point with no segment', () => {
+    expect(addControlPoint(EMPTY_ROUTE, A)).toEqual({ controlPoints: [A], segments: [] });
+  });
+
+  it('adds a point at the end, with a segment from the last point that needs routing', () => {
+    const route = addControlPoint(routedRoute(A, B), C);
+
+    expect(route.controlPoints).toEqual([A, B, C]);
+    expect(pendingSegments(route)).toEqual([{ from: B, to: C }]);
+  });
+
+  it('keeps the other segments as they were', () => {
+    const before = routedRoute(A, B);
+
+    const after = addControlPoint(before, C);
+
+    expect(after.segments[0]).toBe(before.segments[0]);
+  });
+});
+
+describe('moveControlPoint', () => {
+  const moved = (point: ControlPoint) => ({ ...point, position: at(0, 0) });
+
+  it('moves the point and re-routes the segments before and after it', () => {
+    const before = routedRoute(A, B, C, D);
+
+    const after = moveControlPoint(before, B.id, at(0, 0));
+
+    expect(after.controlPoints).toEqual([A, moved(B), C, D]);
+    expect(pendingSegments(after)).toEqual([
+      { from: A, to: moved(B) },
+      { from: moved(B), to: C },
+    ]);
+    // The segment from C to D keeps its line.
+    expect(after.segments[2]).toBe(before.segments[2]);
+  });
+
+  it('re-routes only the segment after the first point', () => {
+    const before = routedRoute(A, B, C);
+
+    const after = moveControlPoint(before, A.id, at(0, 0));
+
+    expect(pendingSegments(after)).toEqual([{ from: moved(A), to: B }]);
+    expect(after.segments[1]).toBe(before.segments[1]);
+  });
+
+  it('re-routes only the segment before the last point', () => {
+    const before = routedRoute(A, B, C);
+
+    const after = moveControlPoint(before, C.id, at(0, 0));
+
+    expect(pendingSegments(after)).toEqual([{ from: B, to: moved(C) }]);
+    expect(after.segments[0]).toBe(before.segments[0]);
+  });
+
+  it('moves a lone point, which has no segment', () => {
+    const after = moveControlPoint(routedRoute(A), A.id, at(0, 0));
+
+    expect(after).toEqual({ controlPoints: [moved(A)], segments: [] });
+  });
+
+  it('returns the same route when no point has the id', () => {
+    const route = routedRoute(A, B);
+
+    expect(moveControlPoint(route, controlPointId('unknown'), at(0, 0))).toBe(route);
+  });
+});
+
+describe('removeControlPoint', () => {
+  it('joins the two segments of a point in between into one that needs routing', () => {
+    const before = routedRoute(A, B, C, D);
+
+    const after = removeControlPoint(before, B.id);
+
+    expect(after.controlPoints).toEqual([A, C, D]);
+    expect(after.segments).toHaveLength(2);
+    expect(pendingSegments(after)).toEqual([{ from: A, to: C }]);
+    expect(after.segments[1]).toBe(before.segments[2]);
+  });
+
+  it('removes the first point with its segment, routing nothing', () => {
+    const before = routedRoute(A, B, C);
+
+    const after = removeControlPoint(before, A.id);
+
+    expect(after.controlPoints).toEqual([B, C]);
+    expect(after.segments).toEqual([before.segments[1]]);
+    expect(pendingSegments(after)).toEqual([]);
+  });
+
+  it('removes the last point with its segment, routing nothing', () => {
+    const before = routedRoute(A, B, C);
+
+    const after = removeControlPoint(before, C.id);
+
+    expect(after.controlPoints).toEqual([A, B]);
+    expect(after.segments).toEqual([before.segments[0]]);
+  });
+
+  it('removes a lone point', () => {
+    expect(removeControlPoint(routedRoute(A), A.id)).toEqual(EMPTY_ROUTE);
+  });
+
+  it('returns the same route when no point has the id', () => {
+    const route = routedRoute(A, B);
+
+    expect(removeControlPoint(route, controlPointId('unknown'))).toBe(route);
+  });
+});
+
+describe('pendingSegments', () => {
+  it('lists nothing for a route with every segment routed', () => {
+    expect(pendingSegments(routedRoute(A, B, C))).toEqual([]);
+  });
+
+  it('lists the ends of every segment that needs routing, in route order', () => {
+    let route = EMPTY_ROUTE;
+    for (const point of [A, B, C]) route = addControlPoint(route, point);
+
+    expect(pendingSegments(route)).toEqual([
+      { from: A, to: B },
+      { from: B, to: C },
+    ]);
+  });
+});
+
+describe('setSegmentGeometry', () => {
+  /** A route through A, B and C whose segments both need routing. */
+  function pendingRoute(): Route {
+    return addControlPoint(addControlPoint(addControlPoint(EMPTY_ROUTE, A), B), C);
+  }
+
+  it('gives the segment between the two points its line', () => {
+    const line = lineBetween(B, C);
+
+    const route = setSegmentGeometry(pendingRoute(), { from: B, to: C }, line);
+
+    expect(route.segments[1]?.geometry).toBe(line);
+    expect(pendingSegments(route)).toEqual([{ from: A, to: B }]);
+  });
+
+  it('ignores a line for a point that moved after it was asked for', () => {
+    const route = moveControlPoint(pendingRoute(), B.id, at(0, 0));
+
+    expect(setSegmentGeometry(route, { from: B, to: C }, lineBetween(B, C))).toBe(route);
+  });
+
+  it('ignores a line for a segment that no longer exists', () => {
+    const route = removeControlPoint(pendingRoute(), B.id);
+
+    expect(setSegmentGeometry(route, { from: A, to: B }, lineBetween(A, B))).toBe(route);
+  });
+
+  it('ignores a line for a segment that is already routed', () => {
+    const route = routedRoute(A, B);
+
+    expect(setSegmentGeometry(route, { from: A, to: B }, lineBetween(A, B))).toBe(route);
+  });
+
+  it('ignores a line asked for in the opposite direction', () => {
+    const route = pendingRoute();
+
+    expect(setSegmentGeometry(route, { from: B, to: A }, lineBetween(B, A))).toBe(route);
+  });
+});

@@ -3,12 +3,31 @@
 
 import './app.css';
 
-import { AppShell, Group, Title } from '@mantine/core';
+import { AppShell, Group, ScrollArea, Stack, Title } from '@mantine/core';
+import { useHotkeys } from '@mantine/hooks';
+import {
+  addControlPoint,
+  type ControlPoint,
+  EMPTY_ROUTE,
+  controlPointId,
+  type ControlPointId,
+  type GeoPoint,
+  moveControlPoint,
+  removeControlPoint,
+  type Route,
+  type SegmentEnds,
+  setSegmentGeometry,
+} from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
+import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { MapView } from './ui/map/map-view';
+import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
+import { RouteFailures } from './ui/route/route-failures';
+import { useSegmentRouting } from './ui/route/use-segment-routing';
+import type { Selection } from './ui/selection';
+import { SidePanel } from './ui/side-panel/side-panel';
 import { SettingsButton } from './ui/settings/settings-button';
 
 /**
@@ -26,14 +45,119 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  */
 const HEADER_HEIGHT = 56;
 
+/** The width of the side panel, in pixels at the browser's default font size, as above. */
+const SIDE_PANEL_WIDTH = 360;
+
 /**
- * The root component of the editor: a title bar, with the settings button, and the map,
- * which fills the rest of the window.
+ * The root component of the editor: a title bar, with the settings button, a side panel on
+ * the left, and the map, which fills the rest of the window.
+ *
+ * A click on the map adds a control point at the end of the route, drawn as a marker, and
+ * clears the selection; dragging a marker moves its point. Clicking a marker selects its
+ * point, or clears the selection if it was selected; Escape clears it too. The side panel
+ * shows the selected point; Delete (or Backspace) removes it.
  */
 export function App() {
+  // The route: its control points, in order, and the segments between them. App keeps it,
+  // and gives its points to the map and the side panel. Routing a segment keeps the same
+  // `controlPoints` array, so the markers are not drawn again for it.
+  const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
+  const { controlPoints } = route;
+  const [selection, setSelection] = useState<Selection>(null);
+  // Routes the segments that need it, and gives each its line. The segments that failed
+  // are shown at the top of the side panel.
+  const routingFailures = useSegmentRouting(
+    route,
+    (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
+      setRoute((current) => setSegmentGeometry(current, ends, geometry));
+    },
+  );
+  // Each control point is drawn as a marker with its number. useMemo keeps the same list
+  // until the points change, so the map does not draw its markers again on every render.
+  const markers = useMemo<readonly MapMarker[]>(
+    () => controlPoints.map((point, index) => ({ ...point, label: String(index + 1) })),
+    [controlPoints],
+  );
+  // Each segment is drawn as a line: its route along the roads once routed, or a dashed
+  // straight line between its two points while it needs routing.
+  const lines = useMemo<readonly MapLine[]>(
+    () =>
+      route.segments.flatMap((segment, index) => {
+        const from = controlPoints[index];
+        const to = controlPoints[index + 1];
+        // Both exist by the route's rule; the check narrows them for the compiler.
+        if (from === undefined || to === undefined) return [];
+        const id = `${from.id}>${to.id}`;
+        return segment.geometry === null
+          ? [{ id, coordinates: [from.position, to.position], dashed: true }]
+          : [{ id, coordinates: segment.geometry }];
+      }),
+    [route.segments, controlPoints],
+  );
+  // The calculated points of the routed segments, drawn so that any can become a waypoint.
+  // Not the first and last of each line: they meet the control points, drawn as markers.
+  // The ids only tell the points apart on the map; calculated points have none of their own.
+  const calculatedPoints = useMemo<readonly MapPoint[]>(
+    () =>
+      route.segments.flatMap((segment, segmentIndex) =>
+        (segment.geometry ?? [])
+          .slice(1, -1)
+          .map((position, index) => ({ id: `${String(segmentIndex)}:${String(index)}`, position })),
+      ),
+    [route.segments],
+  );
+
+  function removeSelected() {
+    if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
+  }
+
+  // Mantine's hook listens to the keyboard on the whole page, except in text fields.
+  // Backspace too, because Mac keyboards label it "delete".
+  useHotkeys([
+    [
+      'Escape',
+      () => {
+        setSelection(null);
+      },
+    ],
+    ['Delete', removeSelected],
+    ['Backspace', removeSelected],
+  ]);
+
+  function handleMapClick(position: GeoPoint) {
+    const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
+    // The updater form gets the current route, so quick clicks never lose a point.
+    setRoute((current) => addControlPoint(current, point));
+    setSelection(null);
+  }
+
+  function handleMarkerClick(id: string) {
+    // The markers are the control points, so their ids are control point ids.
+    const pointId = controlPointId(id);
+    setSelection((current) =>
+      current?.kind === 'controlPoint' && current.id === pointId
+        ? null
+        : { kind: 'controlPoint', id: pointId },
+    );
+  }
+
+  function handleRemoveControlPoint(id: ControlPointId) {
+    setRoute((current) => removeControlPoint(current, id));
+    setSelection(null);
+  }
+
+  function handleMarkerDragEnd(id: string, position: GeoPoint) {
+    // The markers are the control points, so their ids are control point ids.
+    setRoute((current) => moveControlPoint(current, controlPointId(id), position));
+  }
+
   return (
-    // AppShell lays out the page: a fixed header, and a main area below it.
-    <AppShell header={{ height: HEADER_HEIGHT }}>
+    // AppShell lays out the page: a fixed header, a panel on the left (the navbar), and a
+    // main area for the map. Breakpoint 0: the panel stays beside the map on every screen.
+    <AppShell
+      header={{ height: HEADER_HEIGHT }}
+      navbar={{ width: SIDE_PANEL_WIDTH, breakpoint: 0 }}
+    >
       <AppShell.Header>
         {/* The app name on the left, the settings button on the right. */}
         <Group h="100%" px="md" justify="space-between">
@@ -43,10 +167,36 @@ export function App() {
           <SettingsButton />
         </Group>
       </AppShell.Header>
+      <AppShell.Navbar p="md">
+        {/* The section takes the panel's height and scrolls its content on its own. */}
+        <AppShell.Section grow component={ScrollArea}>
+          <Stack>
+            <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
+            <SidePanel
+              controlPoints={controlPoints}
+              selection={selection}
+              onRemoveControlPoint={handleRemoveControlPoint}
+              onClearSelection={() => {
+                setSelection(null);
+              }}
+            />
+          </Stack>
+        </AppShell.Section>
+      </AppShell.Navbar>
       {/* The main area is the whole window height, and AppShell pads it below the
-          header, so the map fills exactly the space left. */}
+          header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
-        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={INITIAL_BOUNDS} />
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={INITIAL_BOUNDS}
+          markers={markers}
+          lines={lines}
+          points={calculatedPoints}
+          selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
+          onMapClick={handleMapClick}
+          onMarkerDragEnd={handleMarkerDragEnd}
+          onMarkerClick={handleMarkerClick}
+        />
       </AppShell.Main>
     </AppShell>
   );

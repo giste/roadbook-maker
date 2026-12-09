@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Giste */
+
+/* The markers of MapView: a circle with an optional label, such as a number. MapLibre
+   positions the element with `transform`, so these rules must not set one.
+
+   The base maps are light whatever the app's color scheme, so the markers always use the
+   light scheme's roles (`--beer-light-*`, set in src/ui/theme/mantine-theme.ts). */
+
+.map-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--beer-light-on-primary);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+  background: var(--beer-light-primary);
+  color: var(--beer-light-on-primary);
+  font: bold 13px / 1 var(--mantine-font-family);
+  cursor: pointer;
+}
+
+/* The selected marker: the primary container (tripel) with its content color, and drawn
+   above the others. */
+.map-marker--selected {
+  background: var(--beer-light-primary-container);
+  color: var(--beer-light-on-primary-container);
+  z-index: 1;
+}

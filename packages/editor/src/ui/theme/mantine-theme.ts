@@ -8,7 +8,8 @@
  * - {@link beerTheme}: the beer shades as Mantine colors, with a primary color that is
  *   bock in the light scheme and tripel in the dark one, as in Roadbook Navigator.
  * - {@link beerCssVariablesResolver}: maps the palette's Material 3 roles (surface,
- *   onSurface, error, …) to the CSS variables Mantine components read.
+ *   onSurface, error, …) to the CSS variables Mantine components read, and publishes the
+ *   light scheme's primary roles as `--beer-light-*` for what is drawn on the light maps.
  */
 
 import {
@@ -55,6 +56,9 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
     '--mantine-color-primary-filled': scheme.primary,
     '--mantine-primary-color-contrast': scheme.onPrimary,
     '--mantine-color-primary-contrast': scheme.onPrimary,
+    // The secondary role and its content color, for components that use them directly.
+    '--beer-secondary': scheme.secondary,
+    '--beer-on-secondary': scheme.onSecondary,
     // The "default" variant: inputs and neutral buttons.
     '--mantine-color-default': scheme.surface,
     '--mantine-color-default-hover': scheme.surfaceContainerHigh,
@@ -66,9 +70,20 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
   };
 }
 
+/**
+ * The light scheme's primary roles, whatever the color scheme: for what is drawn on the
+ * base maps, which are light in both schemes (for example the map markers).
+ */
+const LIGHT_SURFACE_VARIABLES: Record<string, string> = {
+  '--beer-light-primary': LIGHT_COLOR_SCHEME.primary,
+  '--beer-light-on-primary': LIGHT_COLOR_SCHEME.onPrimary,
+  '--beer-light-primary-container': LIGHT_COLOR_SCHEME.primaryContainer,
+  '--beer-light-on-primary-container': LIGHT_COLOR_SCHEME.onPrimaryContainer,
+};
+
 /** Mantine merges these variables over its defaults. */
 export const beerCssVariablesResolver: CSSVariablesResolver = () => ({
-  variables: {},
+  variables: LIGHT_SURFACE_VARIABLES,
   light: schemeVariables(LIGHT_COLOR_SCHEME),
   dark: schemeVariables(DARK_COLOR_SCHEME),
 });

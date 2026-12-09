@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { err, type Result } from '@roadbook-maker/core';
+import { err, type GeoPoint, type Result } from '@roadbook-maker/core';
 
-import type { ControlPoints, RoutedPath, RoutingError, RoutingService } from '../routing-service';
+import type { RoutedPath, RoutingError, RoutingService } from '../routing-service';
 import { mapErrorResponse } from './map-error-response';
 import { parseDirectionsResponse } from './parse-directions-response';
 
@@ -48,14 +48,14 @@ export class OpenRouteServiceRouting implements RoutingService {
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
   }
 
-  async route(controlPoints: ControlPoints): Promise<Result<RoutedPath, RoutingError>> {
+  async route(from: GeoPoint, to: GeoPoint): Promise<Result<RoutedPath, RoutingError>> {
     let response: Response;
     try {
       response = await this.#fetch(`${DIRECTIONS_URL}/${PROFILE}/geojson`, {
         method: 'POST',
         headers: { Authorization: this.#apiKey, 'Content-Type': 'application/json' },
         // GeoJSON positions are [lon, lat].
-        body: JSON.stringify({ coordinates: controlPoints.map(({ lon, lat }) => [lon, lat]) }),
+        body: JSON.stringify({ coordinates: [from, to].map(({ lon, lat }) => [lon, lat]) }),
       });
     } catch {
       // `fetch` rejects only when there is no answer at all, for example when offline.
@@ -64,6 +64,6 @@ export class OpenRouteServiceRouting implements RoutingService {
 
     const body = await readJson(response);
     if (!response.ok) return err(mapErrorResponse(response.status, body));
-    return parseDirectionsResponse(body, controlPoints.length);
+    return parseDirectionsResponse(body);
   }
 }

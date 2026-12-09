@@ -5,15 +5,15 @@ import { describe, expect, it } from 'vitest';
 
 import { parseDirectionsResponse } from './parse-directions-response';
 
-/** A response body like OpenRouteService's, with the given line and way points. */
-function responseWith(coordinates: unknown, wayPoints: unknown = [0, 2]) {
+/** A response body like OpenRouteService's, with the given line. */
+function responseWith(coordinates: unknown) {
   return {
     type: 'FeatureCollection',
     features: [
       {
         type: 'Feature',
         geometry: { type: 'LineString', coordinates },
-        properties: { way_points: wayPoints, summary: { distance: 1234.5, duration: 98.7 } },
+        properties: { way_points: [0, 2], summary: { distance: 1234.5, duration: 98.7 } },
       },
     ],
   };
@@ -29,8 +29,8 @@ const LINE = [
 const SERVICE_ERROR = { ok: false, error: { kind: 'serviceError' } };
 
 describe('parseDirectionsResponse', () => {
-  it('reads the line as GeoPoints and the index of each control point', () => {
-    expect(parseDirectionsResponse(responseWith(LINE), 2)).toEqual({
+  it('reads the line as GeoPoints', () => {
+    expect(parseDirectionsResponse(responseWith(LINE))).toEqual({
       ok: true,
       value: {
         coordinates: [
@@ -38,31 +38,22 @@ describe('parseDirectionsResponse', () => {
           { lon: -3.7, lat: 40.42 },
           { lon: -3.6883, lat: 40.4531 },
         ],
-        controlPointIndices: [0, 2],
       },
     });
   });
 
   it('ignores the elevation of each position', () => {
     const result = parseDirectionsResponse(
-      responseWith(
-        [
-          [-3.7, 40.4, 650.2],
-          [-3.6, 40.5, 700],
-        ],
-        [0, 1],
-      ),
-      2,
+      responseWith([
+        [-3.7, 40.4, 650.2],
+        [-3.6, 40.5, 700],
+      ]),
     );
 
     expect(result.ok && result.value.coordinates).toEqual([
       { lon: -3.7, lat: 40.4 },
       { lon: -3.6, lat: 40.5 },
     ]);
-  });
-
-  it('accepts control points at the same index, as for two equal points', () => {
-    expect(parseDirectionsResponse(responseWith(LINE, [0, 0, 2]), 3).ok).toBe(true);
   });
 
   it.each([
@@ -74,12 +65,8 @@ describe('parseDirectionsResponse', () => {
       case: 'a feature with no geometry',
       body: { features: [{ properties: { way_points: [0, 1] } }] },
     },
-    {
-      case: 'a feature with no properties',
-      body: { features: [{ geometry: { type: 'LineString', coordinates: LINE } }] },
-    },
   ])('returns serviceError for $case', ({ body }) => {
-    expect(parseDirectionsResponse(body, 2)).toEqual(SERVICE_ERROR);
+    expect(parseDirectionsResponse(body)).toEqual(SERVICE_ERROR);
   });
 
   it('returns serviceError when the geometry is not a LineString', () => {
@@ -89,7 +76,7 @@ describe('parseDirectionsResponse', () => {
       ],
     };
 
-    expect(parseDirectionsResponse(body, 2)).toEqual(SERVICE_ERROR);
+    expect(parseDirectionsResponse(body)).toEqual(SERVICE_ERROR);
   });
 
   it.each([
@@ -119,19 +106,6 @@ describe('parseDirectionsResponse', () => {
       ],
     },
   ])('returns serviceError for $case', ({ coordinates }) => {
-    expect(parseDirectionsResponse(responseWith(coordinates, [0, 0]), 2)).toEqual(SERVICE_ERROR);
-  });
-
-  it.each([
-    { case: 'way points that are not a list', wayPoints: null },
-    { case: 'fewer way points than control points', wayPoints: [0] },
-    { case: 'more way points than control points', wayPoints: [0, 1, 2] },
-    { case: 'an index past the end of the line', wayPoints: [0, 3] },
-    { case: 'a negative index', wayPoints: [-1, 2] },
-    { case: 'an index that is not an integer', wayPoints: [0, 1.5] },
-    { case: 'an index that is text', wayPoints: [0, '2'] },
-    { case: 'indices out of order', wayPoints: [2, 0] },
-  ])('returns serviceError for $case', ({ wayPoints }) => {
-    expect(parseDirectionsResponse(responseWith(LINE, wayPoints), 2)).toEqual(SERVICE_ERROR);
+    expect(parseDirectionsResponse(responseWith(coordinates))).toEqual(SERVICE_ERROR);
   });
 });

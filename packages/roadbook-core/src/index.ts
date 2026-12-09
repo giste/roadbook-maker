@@ -10,5 +10,17 @@
  * @packageDocumentation
  */
 
+export { type ControlPoint, controlPointId, type ControlPointId } from './domain/control-point';
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
+export {
+  addControlPoint,
+  EMPTY_ROUTE,
+  moveControlPoint,
+  pendingSegments,
+  removeControlPoint,
+  type Route,
+  type Segment,
+  type SegmentEnds,
+  setSegmentGeometry,
+} from './domain/route';
 export { err, ok, type Err, type Ok, type Result } from './result';
