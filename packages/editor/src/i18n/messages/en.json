@@ -30,6 +30,7 @@
   "sidePanel": {
     "hint": "Click the map to add a control point.",
     "controlPoint": "Control point {number} of {total}",
+    "routePoint": "Route point between control points {from} and {to}",
     "latitude": "Latitude",
     "longitude": "Longitude",
     "removeControlPoint": "Remove point",

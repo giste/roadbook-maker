@@ -206,7 +206,7 @@ export function App() {
           <Stack>
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
             <SidePanel
-              controlPoints={controlPoints}
+              route={route}
               selection={selection}
               onRemoveControlPoint={handleRemoveControlPoint}
               onClearSelection={() => {

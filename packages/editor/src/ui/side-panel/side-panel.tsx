@@ -2,15 +2,15 @@
 // Copyright (C) 2026 Giste
 
 import { Button, CloseButton, Group, Stack, Text, Title } from '@mantine/core';
-import type { ControlPoint, ControlPointId } from '@roadbook-maker/core';
+import type { ControlPoint, ControlPointId, GeoPoint, Route } from '@roadbook-maker/core';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { Selection } from '../selection';
+import { type Selection, selectedRoutePoint } from '../selection';
 
 /** Props of {@link SidePanel}. */
 export interface SidePanelProps {
-  /** The control points of the route, in order. */
-  readonly controlPoints: readonly ControlPoint[];
+  /** The route, to find what is selected in it. */
+  readonly route: Route;
   /** What is selected on the map. */
   readonly selection: Selection;
   /** Called to remove a control point. */
@@ -24,33 +24,76 @@ export interface SidePanelProps {
  * actions, or a hint when nothing is. The roadbook and the tulip editor will live here too.
  */
 export function SidePanel({
-  controlPoints,
+  route,
   selection,
   onRemoveControlPoint,
   onClearSelection,
 }: SidePanelProps) {
   const t = useTranslations('sidePanel');
-  const index =
-    selection?.kind === 'controlPoint'
-      ? controlPoints.findIndex((point) => point.id === selection.id)
-      : -1;
-  const point = controlPoints[index];
+  const { controlPoints } = route;
 
-  // Nothing selected, or a point that no longer exists.
-  if (point === undefined) {
-    return <Text c="dimmed">{t('hint')}</Text>;
+  if (selection?.kind === 'controlPoint') {
+    const index = controlPoints.findIndex((point) => point.id === selection.id);
+    const point = controlPoints[index];
+    if (point !== undefined) {
+      return (
+        <ControlPointDetails
+          point={point}
+          number={index + 1}
+          total={controlPoints.length}
+          onRemove={() => {
+            onRemoveControlPoint(point.id);
+          }}
+          onClose={onClearSelection}
+        />
+      );
+    }
   }
 
+  const routePoint = selectedRoutePoint(route, selection);
+  if (selection?.kind === 'routePoint' && routePoint !== undefined) {
+    return (
+      <Stack>
+        {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
+        <DetailsHeader
+          title={t('routePoint', { from: selection.segment + 1, to: selection.segment + 2 })}
+          onClose={onClearSelection}
+        />
+        <Coordinates position={routePoint.position} />
+      </Stack>
+    );
+  }
+
+  // Nothing selected, or a point that no longer exists.
+  return <Text c="dimmed">{t('hint')}</Text>;
+}
+
+/** The title of the details of what is selected, with a button to clear the selection. */
+function DetailsHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  const t = useTranslations('sidePanel');
   return (
-    <ControlPointDetails
-      point={point}
-      number={index + 1}
-      total={controlPoints.length}
-      onRemove={() => {
-        onRemoveControlPoint(point.id);
-      }}
-      onClose={onClearSelection}
-    />
+    <Group justify="space-between" wrap="nowrap">
+      <Title order={2} size="h4">
+        {title}
+      </Title>
+      <CloseButton aria-label={t('clearSelection')} onClick={onClose} />
+    </Group>
+  );
+}
+
+/** A position, in degrees, in the app language. */
+function Coordinates({ position }: { position: GeoPoint }) {
+  const t = useTranslations('sidePanel');
+  const format = useFormatter();
+  // Five decimals of a degree are about one metre, as precise as a click on the map.
+  const degrees = (value: number) =>
+    format.number(value, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+  return (
+    <Text>
+      {t('latitude')}: {degrees(position.lat)}
+      <br />
+      {t('longitude')}: {degrees(position.lon)}
+    </Text>
   );
 }
 
@@ -74,24 +117,11 @@ function ControlPointDetails({
   onClose,
 }: ControlPointDetailsProps) {
   const t = useTranslations('sidePanel');
-  const format = useFormatter();
-  // Five decimals of a degree are about one metre, as precise as a click on the map.
-  const degrees = (value: number) =>
-    format.number(value, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
 
   return (
     <Stack>
-      <Group justify="space-between" wrap="nowrap">
-        <Title order={2} size="h4">
-          {t('controlPoint', { number, total })}
-        </Title>
-        <CloseButton aria-label={t('clearSelection')} onClick={onClose} />
-      </Group>
-      <Text>
-        {t('latitude')}: {degrees(point.position.lat)}
-        <br />
-        {t('longitude')}: {degrees(point.position.lon)}
-      </Text>
+      <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
+      <Coordinates position={point.position} />
       {/* Filled with the scheme's secondary role and its content color, which Mantine's own
           colors cannot give in both schemes (see the editor README, Theme). On hover, a
           layer of the content color at 8% over the fill, as Material 3 state layers. */}

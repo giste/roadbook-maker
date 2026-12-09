@@ -2,7 +2,16 @@
 // Copyright (C) 2026 Giste
 
 import { fireEvent, screen } from '@testing-library/react';
-import { type ControlPoint, controlPointId, geoPoint, type GeoPoint } from '@roadbook-maker/core';
+import {
+  addControlPoint,
+  type ControlPoint,
+  controlPointId,
+  EMPTY_ROUTE,
+  geoPoint,
+  type GeoPoint,
+  type Route,
+  setSegmentGeometry,
+} from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
@@ -18,6 +27,18 @@ function at(lon: number, lat: number): GeoPoint {
 
 const MADRID: ControlPoint = { id: controlPointId('madrid'), position: at(-3.7038, 40.4168) };
 const TOLEDO: ControlPoint = { id: controlPointId('toledo'), position: at(-4.0273, 39.8628) };
+/** The calculated point between them, at index 1 of segment 0. */
+const MIDDLE = at(-3.8, 40.1);
+
+/** A route from Madrid to Toledo, routed through MIDDLE. */
+function route(): Route {
+  const unrouted = addControlPoint(addControlPoint(EMPTY_ROUTE, MADRID), TOLEDO);
+  return setSegmentGeometry(unrouted, { from: MADRID, to: TOLEDO }, [
+    MADRID.position,
+    MIDDLE,
+    TOLEDO.position,
+  ]);
+}
 
 /** Renders the panel with both points and `selection`, and fake callbacks. */
 function renderPanel(selection: Selection, locale: 'en' | 'es' = 'en') {
@@ -25,7 +46,7 @@ function renderPanel(selection: Selection, locale: 'en' | 'es' = 'en') {
   const onClearSelection = vi.fn();
   renderWithProviders(
     <SidePanel
-      controlPoints={[MADRID, TOLEDO]}
+      route={route()}
       selection={selection}
       onRemoveControlPoint={onRemoveControlPoint}
       onClearSelection={onClearSelection}
@@ -40,6 +61,35 @@ describe('SidePanel', () => {
     renderPanel(null);
 
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it('shows a selected calculated point: its segment and where it is', () => {
+    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: MIDDLE });
+
+    expect(
+      screen.getByRole('heading', { name: 'Route point between control points 1 and 2' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Latitude: 40\.10000/)).toBeInTheDocument();
+    expect(screen.getByText(/Longitude: -3\.80000/)).toBeInTheDocument();
+  });
+
+  it('shows the hint when the selected calculated point is no longer there', () => {
+    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: at(0, 0) });
+
+    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it('asks to clear the selection of a calculated point', () => {
+    const { onClearSelection } = renderPanel({
+      kind: 'routePoint',
+      segment: 0,
+      index: 1,
+      position: MIDDLE,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+    expect(onClearSelection).toHaveBeenCalledOnce();
   });
 
   it('shows the hint when the selected point no longer exists', () => {

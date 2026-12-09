@@ -30,6 +30,7 @@
   "sidePanel": {
     "hint": "Haz clic en el mapa para añadir un punto de control.",
     "controlPoint": "Punto de control {number} de {total}",
+    "routePoint": "Punto de la ruta entre los puntos de control {from} y {to}",
     "latitude": "Latitud",
     "longitude": "Longitud",
     "removeControlPoint": "Quitar punto",
