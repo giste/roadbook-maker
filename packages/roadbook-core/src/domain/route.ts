@@ -4,6 +4,7 @@
 import type { ControlPoint, ControlPointId } from './control-point';
 import type { GeoPoint } from './geo-point';
 import type { RoutePoint } from './route-point';
+import { markForReview } from './waypoint';
 
 /** The line between two consecutive control points of a {@link Route}. */
 export interface Segment {
@@ -56,7 +57,8 @@ export function addControlPoint(route: Route, point: ControlPoint): Route {
 
 /**
  * Moves a control point. The segments before and after it need routing; the others keep
- * their lines.
+ * their lines. If the point is a waypoint, the waypoint moves with it and needs review,
+ * since its tulip may no longer match the roads.
  *
  * @returns A new route, or `route` itself if no point has `id`.
  */
@@ -64,9 +66,13 @@ export function moveControlPoint(route: Route, id: ControlPointId, position: Geo
   const index = route.controlPoints.findIndex((point) => point.id === id);
   if (index === -1) return route;
   return {
-    controlPoints: route.controlPoints.map((point, i) =>
-      i === index ? { ...point, position } : point,
-    ),
+    controlPoints: route.controlPoints.map((point, i) => {
+      if (i !== index) return point;
+      const { waypoint } = point;
+      return waypoint === undefined
+        ? { ...point, position }
+        : { ...point, position, waypoint: markForReview(waypoint) };
+    }),
     // Segment index - 1 ends at the point, segment index starts at it.
     segments: route.segments.map((segment, i) =>
       i === index - 1 || i === index ? pendingSegment() : segment,

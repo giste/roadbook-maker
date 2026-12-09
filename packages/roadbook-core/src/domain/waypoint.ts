@@ -43,3 +43,11 @@ export interface Waypoint {
 export function createWaypoint(id: WaypointId): Waypoint {
   return { id, needsReview: false };
 }
+
+/**
+ * A copy of `waypoint` that the user should check again, for example because its point
+ * moved.
+ */
+export function markForReview(waypoint: Waypoint): Waypoint {
+  return { ...waypoint, needsReview: true };
+}

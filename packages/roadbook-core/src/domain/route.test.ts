@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type ControlPoint, controlPointId } from './control-point';
 import { type GeoPoint, geoPoint } from './geo-point';
+import { createWaypoint, waypointId } from './waypoint';
 import {
   addControlPoint,
   EMPTY_ROUTE,
@@ -118,6 +119,25 @@ describe('moveControlPoint', () => {
     const route = routedRoute(A, B);
 
     expect(moveControlPoint(route, controlPointId('unknown'), at(0, 0))).toBe(route);
+  });
+
+  it('moves the waypoint of the point with it, marked for review', () => {
+    const waypoint = createWaypoint(waypointId('w1'));
+    const route = routedRoute(A, { ...B, waypoint }, C);
+
+    const after = moveControlPoint(route, B.id, at(0, 0));
+
+    expect(after.controlPoints[1]).toEqual({
+      ...B,
+      position: at(0, 0),
+      waypoint: { id: waypoint.id, needsReview: true },
+    });
+  });
+
+  it('adds no waypoint to a point that is not one', () => {
+    const after = moveControlPoint(routedRoute(A, B), B.id, at(0, 0));
+
+    expect(after.controlPoints[1]).not.toHaveProperty('waypoint');
   });
 });
 
