@@ -30,10 +30,19 @@
   "sidePanel": {
     "hint": "Haz clic en el mapa para añadir un punto de control.",
     "controlPoint": "Punto de control {number} de {total}",
+    "routePoint": "Punto de la ruta entre los puntos de control {from} y {to}",
     "latitude": "Latitud",
     "longitude": "Longitud",
+    "setWaypoint": "Hacer waypoint",
+    "removeWaypoint": "Quitar waypoint",
+    "endsAreWaypoints": "La salida y la llegada siempre son waypoints.",
     "removeControlPoint": "Quitar punto",
-    "clearSelection": "Quitar selección"
+    "clearSelection": "Quitar selección",
+    "review": {
+      "title": "Este waypoint se ha movido",
+      "message": "Comprueba que sigue estando en el sitio correcto.",
+      "markReviewed": "Marcar como revisado"
+    }
   },
   "routeFailures": {
     "title": "No se ha podido calcular la ruta entre los puntos {from} → {to}",
@@ -44,5 +53,16 @@
       "noRouteFound": "No hay ninguna carretera entre estos puntos. Acerca uno de ellos a una carretera.",
       "serviceError": "El servicio de rutas ha fallado. Mueve uno de los puntos para volver a intentarlo."
     }
+  },
+  "confirmRemoveWaypoint": {
+    "title": "¿Quitar este waypoint?",
+    "message": "Este punto de control es un waypoint. Si lo quitas, también se quita su waypoint.",
+    "cancel": "Cancelar",
+    "confirm": "Quitar"
+  },
+  "droppedWaypoints": {
+    "title": "{count, plural, one {Se ha quitado # waypoint} other {Se han quitado # waypoints}}",
+    "message": "Su carretera ya no está en la ruta.",
+    "close": "Cerrar"
   }
 }

@@ -30,10 +30,19 @@
   "sidePanel": {
     "hint": "Click the map to add a control point.",
     "controlPoint": "Control point {number} of {total}",
+    "routePoint": "Route point between control points {from} and {to}",
     "latitude": "Latitude",
     "longitude": "Longitude",
+    "setWaypoint": "Make waypoint",
+    "removeWaypoint": "Remove waypoint",
+    "endsAreWaypoints": "The start and the finish are always waypoints.",
     "removeControlPoint": "Remove point",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "review": {
+      "title": "This waypoint moved",
+      "message": "Check that it is still the right place for it.",
+      "markReviewed": "Mark as reviewed"
+    }
   },
   "routeFailures": {
     "title": "Points {from} → {to} could not be routed",
@@ -44,5 +53,16 @@
       "noRouteFound": "There is no road between these points. Move one of them closer to a road.",
       "serviceError": "The routing service failed. Move one of the points to try again."
     }
+  },
+  "confirmRemoveWaypoint": {
+    "title": "Remove this waypoint?",
+    "message": "This control point is a waypoint. Removing it also removes its waypoint.",
+    "cancel": "Cancel",
+    "confirm": "Remove"
+  },
+  "droppedWaypoints": {
+    "title": "{count, plural, one {# waypoint was removed} other {# waypoints were removed}}",
+    "message": "Their road is no longer on the route.",
+    "close": "Close"
   }
 }

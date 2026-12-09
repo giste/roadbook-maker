@@ -46,6 +46,13 @@ export class FakeMapLibreMap {
   /** The layers added, in order (the last is drawn on top). */
   readonly layers: AddLayerObject[] = [];
   removed = false;
+  /** The zoom {@link FakeMapLibreMap.getZoom} returns. Tests set it. */
+  zoom = 0;
+  /**
+   * The features drawn on the map, for {@link FakeMapLibreMap.queryRenderedFeatures}. Tests
+   * set them, as if MapLibre had drawn them under the queried area.
+   */
+  renderedFeatures: { layer: { id: string }; properties: Record<string, unknown> }[] = [];
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
   constructor(readonly options: MapOptions) {
@@ -76,6 +83,22 @@ export class FakeMapLibreMap {
     return this;
   }
 
+  getLayer(id: string): AddLayerObject | undefined {
+    return this.layers.find((layer) => layer.id === id);
+  }
+
+  getZoom(): number {
+    return this.zoom;
+  }
+
+  /** The {@link FakeMapLibreMap.renderedFeatures} of the given layers; the area is ignored. */
+  queryRenderedFeatures(
+    _geometry: unknown,
+    options: { layers: string[] },
+  ): { layer: { id: string }; properties: Record<string, unknown> }[] {
+    return this.renderedFeatures.filter((feature) => options.layers.includes(feature.layer.id));
+  }
+
   /** Test helper: calls the listeners of `type` as MapLibre would, with `event`. */
   fire(type: string, event: unknown): void {
     for (const listener of this.listeners[type] ?? []) listener(event);
@@ -104,6 +127,8 @@ export class FakeMarker {
 
   constructor(readonly options: MarkerOptions = {}) {
     FakeMarker.instances.push(this);
+    // MapLibre gives every marker element this class.
+    options.element?.classList.add('maplibregl-marker');
   }
 
   on(type: string, listener: () => void): this {

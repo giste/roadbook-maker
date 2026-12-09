@@ -26,6 +26,11 @@ export default defineConfig(
         },
       },
     },
+    rules: {
+      // Allow leaving a property out of a copy with rest syntax, such as
+      // `const { waypoint, ...rest } = point`: `waypoint` is unused on purpose.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
   },
 
   // Plain JavaScript files (like this one) are in no tsconfig, so no type information.

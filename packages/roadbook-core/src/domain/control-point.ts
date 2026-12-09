@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { GeoPoint } from './geo-point';
+import type { Waypoint } from './waypoint';
 
 /** Makes {@link ControlPointId} a branded type. It exists only for the compiler. */
 declare const controlPointIdBrand: unique symbol;
@@ -27,4 +28,6 @@ export interface ControlPoint {
   readonly id: ControlPointId;
   /** Where the user placed it. */
   readonly position: GeoPoint;
+  /** The waypoint on this point, if it is one, such as the start or the finish. */
+  readonly waypoint?: Waypoint;
 }

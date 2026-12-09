@@ -22,10 +22,18 @@
   cursor: pointer;
 }
 
-/* The selected marker: the primary container (tripel) with its content color, and drawn
-   above the others. */
+/* The selected marker: a ring in the primary container (tripel) around its border, as the
+   selected point of the line, and drawn above the others. Its fill and shape stay, so they
+   still show what the point is. The ring follows the shape, round or square. */
 .map-marker--selected {
-  background: var(--beer-light-primary-container);
-  color: var(--beer-light-on-primary-container);
+  box-shadow:
+    0 0 0 3px var(--beer-light-primary-container),
+    0 1px 4px rgb(0 0 0 / 40%);
   z-index: 1;
+}
+
+/* An emphasized marker, such as a control point that is also a waypoint: a rounded square
+   instead of a circle, so it reads differently while keeping the same colors. */
+.map-marker--emphasized {
+  border-radius: 6px;
 }

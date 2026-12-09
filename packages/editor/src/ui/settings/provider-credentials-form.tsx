@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Alert, Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } from '@mantine/core';
+import { Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } from '@mantine/core';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -9,6 +9,7 @@ import type { KeyCheck } from '../../routing/check-api-key';
 import type { RoutingProvider } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
 import { useKeyChecker } from '../key-checker-context';
+import { type Tone, ToneAlert } from '../tone-alert';
 
 /** Props of {@link ProviderCredentialsForm}. */
 export interface ProviderCredentialsFormProps {
@@ -52,9 +53,6 @@ type Status =
   | 'removeFailed'
   | 'invalidKey';
 
-/** How a {@link Status} is shown: as a success, a warning or an error. */
-type Tone = 'success' | 'warning' | 'error';
-
 const STATUS_TONE: Record<Status, Tone> = {
   saved: 'success',
   removed: 'success',
@@ -65,9 +63,6 @@ const STATUS_TONE: Record<Status, Tone> = {
   invalidKey: 'error',
 };
 
-// sage, straw and kriek are the beer theme's green, amber and red (src/ui/theme/mantine-theme.ts).
-const TONE_COLOR: Record<Tone, string> = { success: 'sage', warning: 'straw', error: 'kriek' };
-
 /** The status after saving a key, for each check answer that lets it be saved. */
 const SAVED_STATUS: Record<Exclude<KeyCheck, 'invalidKey'>, Status> = {
   valid: 'saved',
@@ -77,12 +72,7 @@ const SAVED_STATUS: Record<Exclude<KeyCheck, 'invalidKey'>, Status> = {
 
 /** Shows the result of the last action in the color of its tone. Errors are read out at once. */
 function StatusAlert({ status, message }: { status: Status; message: string }) {
-  const tone = STATUS_TONE[status];
-  return (
-    <Alert color={TONE_COLOR[tone]} role={tone === 'error' ? 'alert' : 'status'}>
-      {message}
-    </Alert>
-  );
+  return <ToneAlert tone={STATUS_TONE[status]}>{message}</ToneAlert>;
 }
 
 /** Props of {@link ApiKeyFields}. */

@@ -2,15 +2,35 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPoint, ControlPointId } from './control-point';
+import { distanceInMetres } from './geo-distance';
 import type { GeoPoint } from './geo-point';
+import type { RoutePoint } from './route-point';
+import { markForReview, type PlacedWaypoint } from './waypoint';
 
-/** The line between two consecutive control points of a {@link Route}. */
-export interface Segment {
+/**
+ * The line between two consecutive control points of a {@link Route}: routed, or waiting
+ * for routing. Checking `geometry === null` tells which one it is.
+ */
+export type Segment = RoutedSegment | PendingSegment;
+
+/** A segment with its line. */
+export interface RoutedSegment {
   /**
-   * The line from the first point to the second, as the router placed it on the roads, or
-   * `null` while the segment needs routing.
+   * The line from the first point to the second, as the router placed it on the roads. Its
+   * first and last points meet the control points and never carry a waypoint: a waypoint
+   * there belongs to the control point.
    */
-  readonly geometry: readonly GeoPoint[] | null;
+  readonly geometry: readonly RoutePoint[];
+}
+
+/** A segment that needs routing, because one of its points changed. */
+export interface PendingSegment {
+  readonly geometry: null;
+  /**
+   * The waypoints of the line (or lines) it replaces, at their old positions, in route
+   * order. They wait here until the new line arrives.
+   */
+  readonly keptWaypoints: readonly PlacedWaypoint[];
 }
 
 /**
@@ -36,9 +56,23 @@ export interface SegmentEnds {
 /** A route with no points. */
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
-/** A new segment that needs routing. A new object each time, so each segment is its own. */
-function pendingSegment(): Segment {
-  return { geometry: null };
+/**
+ * A new segment that needs routing, keeping `keptWaypoints`. A new object each time, so
+ * each segment is its own.
+ */
+function pendingSegment(keptWaypoints: readonly PlacedWaypoint[] = []): PendingSegment {
+  return { geometry: null, keptWaypoints };
+}
+
+/**
+ * The waypoints of a segment, in route order: those on the inner points of its line, or,
+ * while it needs routing, those it kept from its old line. Not those of its control points.
+ */
+export function segmentWaypoints(segment: Segment): readonly PlacedWaypoint[] {
+  if (segment.geometry === null) return segment.keptWaypoints;
+  return segment.geometry
+    .slice(1, -1)
+    .flatMap(({ waypoint, position }) => (waypoint === undefined ? [] : [{ waypoint, position }]));
 }
 
 /**
@@ -53,8 +87,9 @@ export function addControlPoint(route: Route, point: ControlPoint): Route {
 }
 
 /**
- * Moves a control point. The segments before and after it need routing; the others keep
- * their lines.
+ * Moves a control point. The segments before and after it need routing, and keep the
+ * waypoints of their old lines; the others keep their lines. If the point is a waypoint, the waypoint moves with it and needs review,
+ * since its tulip may no longer match the roads.
  *
  * @returns A new route, or `route` itself if no point has `id`.
  */
@@ -62,20 +97,26 @@ export function moveControlPoint(route: Route, id: ControlPointId, position: Geo
   const index = route.controlPoints.findIndex((point) => point.id === id);
   if (index === -1) return route;
   return {
-    controlPoints: route.controlPoints.map((point, i) =>
-      i === index ? { ...point, position } : point,
-    ),
+    controlPoints: route.controlPoints.map((point, i) => {
+      if (i !== index) return point;
+      const { waypoint } = point;
+      return waypoint === undefined
+        ? { ...point, position }
+        : { ...point, position, waypoint: markForReview(waypoint) };
+    }),
     // Segment index - 1 ends at the point, segment index starts at it.
     segments: route.segments.map((segment, i) =>
-      i === index - 1 || i === index ? pendingSegment() : segment,
+      i === index - 1 || i === index ? pendingSegment(segmentWaypoints(segment)) : segment,
     ),
   };
 }
 
 /**
- * Removes a control point. The first or last point takes its only segment with it. A point
- * in between joins its two segments into one, from the previous point to the next, which
- * needs routing. The other segments keep their lines.
+ * Removes a control point, and its waypoint if it is one. The first or last point takes
+ * its only segment with it, and that segment's waypoints, since the route no longer goes
+ * there. A point in between joins its two segments into one, from the previous point to
+ * the next, which needs routing and keeps the waypoints of both. The other segments keep
+ * their lines.
  *
  * @returns A new route, or `route` itself if no point has `id`.
  */
@@ -88,9 +129,14 @@ export function removeControlPoint(route: Route, id: ControlPointId): Route {
   const last = controlPoints.length - 1;
   if (index === 0) return { controlPoints: remaining, segments: segments.slice(1) };
   if (index === last) return { controlPoints: remaining, segments: segments.slice(0, -1) };
+  const before = segments[index - 1];
+  const after = segments[index];
+  // Both exist for a point in between; the check narrows them for the compiler.
+  if (before === undefined || after === undefined) return route;
+  const joined = pendingSegment([...segmentWaypoints(before), ...segmentWaypoints(after)]);
   return {
     controlPoints: remaining,
-    segments: [...segments.slice(0, index - 1), pendingSegment(), ...segments.slice(index + 1)],
+    segments: [...segments.slice(0, index - 1), joined, ...segments.slice(index + 1)],
   };
 }
 
@@ -114,14 +160,68 @@ function samePoint(a: ControlPoint | undefined, b: ControlPoint): boolean {
 }
 
 /**
+ * How close, in metres, a point of a new line must be to a kept waypoint's old position
+ * for the waypoint to move onto it. The router builds lines from the same map data, so
+ * where the road did not change the new line usually passes through the very same
+ * positions; the tolerance only absorbs small differences.
+ */
+export const WAYPOINT_MATCH_METRES = 5;
+
+/**
+ * The index of the inner point of `points` nearest to `position`, within
+ * {@link WAYPOINT_MATCH_METRES}, that is not a waypoint yet; `undefined` if there is none.
+ */
+function nearestFreeInnerPoint(
+  points: readonly RoutePoint[],
+  position: GeoPoint,
+): number | undefined {
+  let nearest: number | undefined;
+  let nearestDistance = WAYPOINT_MATCH_METRES;
+  // The ends are skipped: they meet the control points.
+  for (let i = 1; i < points.length - 1; i++) {
+    const point = points[i];
+    if (point === undefined || point.waypoint !== undefined) continue;
+    const distance = distanceInMetres(point.position, position);
+    if (distance <= nearestDistance) {
+      nearest = i;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * The route points of a new line, with each kept waypoint moved onto its nearest free
+ * inner point, in route order. A waypoint with no point near enough is dropped: its road
+ * is no longer on the route.
+ */
+function lineWithKeptWaypoints(
+  line: readonly GeoPoint[],
+  kept: readonly PlacedWaypoint[],
+): RoutePoint[] {
+  // A new array that nothing else sees yet, so changing it in place is safe.
+  const points: RoutePoint[] = line.map((position) => ({ position }));
+  for (const { waypoint, position } of kept) {
+    const index = nearestFreeInnerPoint(points, position);
+    const point = index === undefined ? undefined : points[index];
+    if (index !== undefined && point !== undefined) points[index] = { ...point, waypoint };
+  }
+  return points;
+}
+
+/**
  * Gives the segment between `ends.from` and `ends.to` its line. It applies only if that
  * segment still exists, still needs routing, and both points are still where they were
  * when the line was asked for, so an answer that arrives after the route changed is
  * ignored.
  *
+ * The waypoints the segment kept move onto the new line, keeping their ids: each to the
+ * nearest free inner point within {@link WAYPOINT_MATCH_METRES} of its old position. The
+ * others are dropped.
+ *
  * @param ends - The control points the line was asked for, as {@link pendingSegments}
  *   gave them.
- * @param geometry - The line from `ends.from` to `ends.to`.
+ * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it.
  * @returns A new route, or `route` itself if the answer no longer applies.
  */
 export function setSegmentGeometry(
@@ -139,6 +239,10 @@ export function setSegmentGeometry(
   if (index === -1) return route;
   return {
     controlPoints,
-    segments: segments.map((segment, i) => (i === index ? { geometry } : segment)),
+    segments: segments.map((segment, i) =>
+      i === index && segment.geometry === null
+        ? { geometry: lineWithKeptWaypoints(geometry, segment.keptWaypoints) }
+        : segment,
+    ),
   };
 }

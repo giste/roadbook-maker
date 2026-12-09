@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { DEFAULT_BASE_MAP } from './base-maps';
-import { type MapLine, type MapMarker, type MapPoint, MapView } from './map-view';
+import {
+  type MapLine,
+  type MapMarker,
+  type MapPoint,
+  MAP_CLICK_DELAY_MS,
+  MapView,
+} from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
@@ -52,7 +58,11 @@ function clickEvent(
   wrapped = lngLat,
   target: EventTarget = document.createElement('canvas'),
 ) {
-  return { lngLat: { ...lngLat, wrap: () => wrapped }, originalEvent: { target } };
+  return {
+    lngLat: { ...lngLat, wrap: () => wrapped },
+    point: { x: 100, y: 100 },
+    originalEvent: { target },
+  };
 }
 
 /** A fake MapLibre `LngLat` whose `wrap()` returns `wrapped`. */
@@ -61,6 +71,15 @@ function lngLat(lng: number, lat: number, wrapped = { lng, lat }) {
 }
 
 describe('MapView', () => {
+  // Map clicks are reported after MAP_CLICK_DELAY_MS, so the tests move a fake clock. It
+  // also runs on its own, so animations and waits still end.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('creates a map in its container with the base map style and the initial bounds', () => {
     renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
 
@@ -130,6 +149,7 @@ describe('MapView', () => {
     );
 
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
   });
@@ -144,6 +164,7 @@ describe('MapView', () => {
       'click',
       clickEvent({ lng: 356.3, lat: 40.4 }, { lng: -3.7, lat: 40.4 }),
     );
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).toHaveBeenCalledWith({ lon: -3.7, lat: 40.4 });
   });
@@ -157,10 +178,43 @@ describe('MapView', () => {
 
     rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={second} />);
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(FakeMapLibreMap.instances).toHaveLength(1);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('waits before reporting a click, in case it starts a double-click', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+
+    FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+    expect(onMapClick).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+    expect(onMapClick).toHaveBeenCalledOnce();
+  });
+
+  it('reports neither click of a double-click on the map, and lets it zoom', () => {
+    const onMapClick = vi.fn();
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
+    );
+    const map = FakeMapLibreMap.instances[0];
+    const preventDefault = vi.fn();
+
+    map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+    map?.fire('dblclick', { ...clickEvent({ lng: -3.7, lat: 40.4 }), preventDefault });
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 
   it('ignores a click when there is no onMapClick', () => {
@@ -168,6 +222,7 @@ describe('MapView', () => {
 
     expect(() => {
       FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     }).not.toThrow();
   });
 
@@ -186,6 +241,7 @@ describe('MapView', () => {
       'click',
       clickEvent({ lng: -3.7, lat: 40.4 }, undefined, pin),
     );
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).not.toHaveBeenCalled();
   });
@@ -197,6 +253,7 @@ describe('MapView', () => {
     );
 
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: 0, lat: 95 }));
+    vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
     expect(onMapClick).not.toHaveBeenCalled();
     expect(logger.entries).toEqual([
@@ -334,7 +391,11 @@ describe('MapView', () => {
     loadMap();
 
     const elements = FakeMarker.placed().map((marker) => marker.options.element);
-    expect(elements.map((element) => element?.className)).toEqual(['map-marker', 'map-marker']);
+    // Our class, and the one MapLibre gives every marker.
+    expect(elements.map((element) => element?.className)).toEqual([
+      'map-marker maplibregl-marker',
+      'map-marker maplibregl-marker',
+    ]);
     expect(elements.map((element) => element?.textContent)).toEqual(['1', '']);
   });
 
@@ -350,6 +411,23 @@ describe('MapView', () => {
     loadMap();
 
     expect(selectedFlags()).toEqual([false, true]);
+  });
+
+  it('draws emphasized markers as such and the others not', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, { ...TOLEDO, emphasized: true }]}
+      />,
+    );
+    loadMap();
+
+    expect(
+      FakeMarker.placed().map(
+        (marker) => marker.options.element?.classList.contains('map-marker--emphasized') ?? false,
+      ),
+    ).toEqual([false, true]);
   });
 
   it('draws the markers again when the selection changes', () => {
@@ -385,6 +463,32 @@ describe('MapView', () => {
     FakeMarker.placed()[0]?.click();
 
     expect(onMarkerClick).toHaveBeenCalledWith('madrid');
+  });
+
+  it('calls onMarkerDoubleClick with the id of a double-clicked marker, without zooming', () => {
+    const onMarkerDoubleClick = vi.fn();
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDoubleClick={onMarkerDoubleClick}
+      />,
+    );
+    loadMap();
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+    const preventDefault = vi.fn();
+
+    fireEvent.dblClick(element);
+    // MapLibre gets the double-click too, with the marker as its target.
+    FakeMapLibreMap.instances[0]?.fire('dblclick', {
+      ...clickEvent({ lng: -4.0, lat: 39.9 }, undefined, element),
+      preventDefault,
+    });
+
+    expect(onMarkerDoubleClick).toHaveBeenCalledWith('toledo');
+    expect(preventDefault).toHaveBeenCalled();
   });
 
   it('ignores a marker click when there is no onMarkerClick', () => {
@@ -475,6 +579,7 @@ describe('MapView', () => {
           filter: ['get', 'dashed'],
           paint: { 'line-color': LIGHT_COLOR_SCHEME.primary, 'line-dasharray': [2, 2] },
         },
+        { id: 'map-view-points-selection', type: 'circle' },
         { id: 'map-view-points', type: 'circle' },
       ]);
     });
@@ -488,7 +593,7 @@ describe('MapView', () => {
       rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[PENDING]} />);
 
       expect(linesData()).toMatchObject({ features: [{ id: 'pending' }] });
-      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(4);
+      expect(FakeMapLibreMap.instances[0]?.layers).toHaveLength(5);
     });
 
     it('adds the lines to a new map when the map is created again', () => {
@@ -517,7 +622,7 @@ describe('MapView', () => {
   describe('points', () => {
     const POINTS: MapPoint[] = [
       { id: 'p1', position: at(-3.8, 40.2) },
-      { id: 'p2', position: at(-3.9, 40.0) },
+      { id: 'p2', position: at(-3.9, 40.0), emphasized: true },
     ];
 
     /** The data of the points' source, if it was added. */
@@ -538,13 +643,13 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'p1',
-            properties: {},
+            properties: { id: 'p1', selected: false, emphasized: false },
             geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
           },
           {
             type: 'Feature',
             id: 'p2',
-            properties: {},
+            properties: { id: 'p2', selected: false, emphasized: true },
             geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
           },
         ],
@@ -561,12 +666,69 @@ describe('MapView', () => {
       expect(layer).toMatchObject({
         id: 'map-view-points',
         source: 'map-view-points',
+        // Emphasized points over plain ones.
+        layout: { 'circle-sort-key': ['case', ['get', 'emphasized'], 1, 0] },
         paint: {
-          'circle-color': LIGHT_COLOR_SCHEME.onPrimary,
-          'circle-stroke-color': LIGHT_COLOR_SCHEME.primary,
-          // Hidden up to zoom 12, full size from zoom 15.
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 4],
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 12, 0, 15, 1.5],
+          // Emphasized: primary with a light border, like the markers. Plain: the opposite.
+          'circle-color': [
+            'case',
+            ['get', 'emphasized'],
+            LIGHT_COLOR_SCHEME.primary,
+            LIGHT_COLOR_SCHEME.onPrimary,
+          ],
+          'circle-stroke-color': [
+            'case',
+            ['get', 'emphasized'],
+            LIGHT_COLOR_SCHEME.onPrimary,
+            LIGHT_COLOR_SCHEME.primary,
+          ],
+          // Plain points hidden up to zoom 12 and full size from zoom 15; emphasized points
+          // shown at every zoom.
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            ['case', ['get', 'emphasized'], 6, 0],
+            15,
+            ['case', ['get', 'emphasized'], 6, 4],
+          ],
+          'circle-stroke-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            ['case', ['get', 'emphasized'], 2, 0],
+            15,
+            ['case', ['get', 'emphasized'], 2, 1.5],
+          ],
+        },
+      });
+    });
+
+    it('draws a ring in the primary container under the selected point only', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+      );
+      loadMap();
+
+      const layer = FakeMapLibreMap.instances[0]?.layers.at(-2);
+      expect(layer).toMatchObject({
+        id: 'map-view-points-selection',
+        source: 'map-view-points',
+        filter: ['get', 'selected'],
+        paint: {
+          'circle-color': LIGHT_COLOR_SCHEME.primaryContainer,
+          // Larger than the point, so it shows as a ring; hidden with plain points.
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            12,
+            ['case', ['get', 'emphasized'], 11, 0],
+            15,
+            ['case', ['get', 'emphasized'], 11, 9],
+          ],
         },
       });
     });
@@ -582,6 +744,130 @@ describe('MapView', () => {
       );
 
       expect(pointsData()).toMatchObject({ features: [{ id: 'p2' }] });
+    });
+
+    it('marks the selected point, and follows the selection when it changes', () => {
+      const { rerender } = renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          points={POINTS}
+          selectedPointId="p2"
+        />,
+      );
+      loadMap();
+      const selected = () =>
+        (pointsData() as { features: { properties: { selected: boolean } }[] }).features.map(
+          (feature) => feature.properties.selected,
+        );
+
+      expect(selected()).toEqual([false, true]);
+
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />);
+
+      expect(selected()).toEqual([false, false]);
+    });
+
+    describe('clicks', () => {
+      /**
+       * Renders the map with the points and fake callbacks, loads it, zooms it to `zoom`, and
+       * draws point `p2` under any click.
+       */
+      function renderClickable(zoom: number) {
+        const onMapClick = vi.fn();
+        const onPointClick = vi.fn();
+        const onPointDoubleClick = vi.fn();
+        renderWithProviders(
+          <MapView
+            baseMap={DEFAULT_BASE_MAP}
+            initialBounds={BOUNDS}
+            points={POINTS}
+            onMapClick={onMapClick}
+            onPointClick={onPointClick}
+            onPointDoubleClick={onPointDoubleClick}
+          />,
+        );
+        loadMap();
+        const map = FakeMapLibreMap.instances[0];
+        if (map !== undefined) {
+          map.zoom = zoom;
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p2', emphasized: true } },
+          ];
+        }
+        return { map, onMapClick, onPointClick, onPointDoubleClick };
+      }
+
+      it('reports a double-click on a point, and stops the map from zooming', () => {
+        const { map, onPointDoubleClick } = renderClickable(15);
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.9, lat: 40.0 }), preventDefault });
+
+        expect(onPointDoubleClick).toHaveBeenCalledWith('p2');
+        expect(preventDefault).toHaveBeenCalled();
+      });
+
+      it('lets the map zoom on a double-click away from the points', () => {
+        const { map, onPointDoubleClick } = renderClickable(15);
+        if (map !== undefined) map.renderedFeatures = [];
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.7, lat: 40.4 }), preventDefault });
+
+        expect(onPointDoubleClick).not.toHaveBeenCalled();
+        expect(preventDefault).not.toHaveBeenCalled();
+      });
+
+      it('reports a click on a point, and not as a click on the map', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(15);
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+        expect(onPointClick).toHaveBeenCalledWith('p2');
+        expect(onMapClick).not.toHaveBeenCalled();
+      });
+
+      it('reports a click on an emphasized point when zoomed out, where it is still shown', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(12);
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+        expect(onPointClick).toHaveBeenCalledWith('p2');
+        expect(onMapClick).not.toHaveBeenCalled();
+      });
+
+      it('reports a click on the map when zoomed out, where plain points are hidden', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(12);
+        if (map !== undefined) {
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p1', emphasized: false } },
+          ];
+        }
+
+        map?.fire('click', clickEvent({ lng: -3.9, lat: 40.0 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+        expect(onPointClick).not.toHaveBeenCalled();
+        expect(onMapClick).toHaveBeenCalledOnce();
+      });
+
+      it('reports a click on the map when no point is near it', () => {
+        const { map, onMapClick, onPointClick } = renderClickable(15);
+        if (map !== undefined) map.renderedFeatures = [];
+
+        map?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+
+        expect(onPointClick).not.toHaveBeenCalled();
+        expect(onMapClick).toHaveBeenCalledOnce();
+      });
     });
   });
 });

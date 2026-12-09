@@ -13,6 +13,7 @@ import {
   type LngLat,
   type LngLatBoundsLike,
   MapLibreMap,
+  type MapMouseEvent,
   Marker,
   NavigationControl,
 } from 'maplibre-gl';
@@ -29,6 +30,8 @@ export interface MapMarker {
   readonly position: GeoPoint;
   /** A short text shown inside the marker, such as its number. */
   readonly label?: string;
+  /** Drawn as a rounded square instead of a circle, for markers that matter more. */
+  readonly emphasized?: boolean;
 }
 
 /** A line drawn on the map, identified by `id`. */
@@ -40,10 +43,15 @@ export interface MapLine {
   readonly dashed?: boolean;
 }
 
-/** A small point drawn on the map, identified by `id`, shown only when zoomed in. */
+/**
+ * A small point drawn on the map, identified by `id`, shown only when zoomed in unless it is
+ * emphasized.
+ */
 export interface MapPoint {
   readonly id: string;
   readonly position: GeoPoint;
+  /** Drawn filled, over the others and at every zoom, for points that matter more. */
+  readonly emphasized?: boolean;
 }
 
 /** Props of {@link MapView}. */
@@ -63,6 +71,8 @@ export interface MapViewProps {
   readonly points?: readonly MapPoint[];
   /** The id of the marker drawn as selected, if any. */
   readonly selectedMarkerId?: string;
+  /** The id of the point drawn as selected, if any. */
+  readonly selectedPointId?: string;
   /** Called with the position the user clicked on the map, if given. */
   readonly onMapClick?: (position: GeoPoint) => void;
   /**
@@ -72,7 +82,26 @@ export interface MapViewProps {
   readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
   /** Called with a marker's id when the user clicks it (not when they drag it). */
   readonly onMarkerClick?: (id: string) => void;
+  /**
+   * Called with a point's id when the user clicks it, instead of `onMapClick`. Points can
+   * be clicked only where they are shown, when zoomed in.
+   */
+  readonly onPointClick?: (id: string) => void;
+  /** Called with a marker's id when the user double-clicks it. The map does not zoom. */
+  readonly onMarkerDoubleClick?: (id: string) => void;
+  /**
+   * Called with a point's id when the user double-clicks it, where it is shown. The map
+   * does not zoom.
+   */
+  readonly onPointDoubleClick?: (id: string) => void;
 }
+
+/**
+ * How long a click on the map waits, in milliseconds, before it is reported with
+ * `onMapClick`. A double-click starts with two clicks: if it comes within this time, they
+ * are dropped, so a double-click only zooms.
+ */
+export const MAP_CLICK_DELAY_MS = 300;
 
 /** The GeoJSON source of the lines, and its layers. */
 const LINES_SOURCE = 'map-view-lines';
@@ -83,13 +112,36 @@ const DASHED_LINES_LAYER = 'map-view-lines-dashed';
 /** The GeoJSON source of the points, and its layer. */
 const POINTS_SOURCE = 'map-view-points';
 const POINTS_LAYER = 'map-view-points';
+const POINTS_SELECTION_LAYER = 'map-view-points-selection';
+
+/** The zoom up to which the points are hidden, and from which they are full size. */
+const POINTS_HIDDEN_UP_TO_ZOOM = 12;
+const POINTS_FULL_SIZE_FROM_ZOOM = 15;
 
 /**
- * A MapLibre expression for a value that grows with the zoom: 0 up to zoom 12, `shown` from
- * zoom 15, and in proportion in between. MapLibre evaluates it while drawing.
+ * How far from a point, in pixels, a click still hits it. The points are small, so a click
+ * near one counts.
  */
-function byZoom(shown: number): ExpressionSpecification {
-  return ['interpolate', ['linear'], ['zoom'], 12, 0, 15, shown];
+const POINT_HIT_PIXELS = 6;
+
+/**
+ * A MapLibre expression for a value that changes with the zoom: `hidden` up to
+ * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
+ * proportion in between. MapLibre evaluates it while drawing.
+ */
+function byZoom(
+  hidden: number | ExpressionSpecification,
+  shown: number | ExpressionSpecification,
+): ExpressionSpecification {
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    POINTS_HIDDEN_UP_TO_ZOOM,
+    hidden,
+    POINTS_FULL_SIZE_FROM_ZOOM,
+    shown,
+  ];
 }
 
 /**
@@ -99,6 +151,21 @@ function byZoom(shown: number): ExpressionSpecification {
  */
 const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
 const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
+
+/**
+ * The color of the ring around what is selected, a point or a marker: the primary container
+ * (tripel). Selection is a ring, never a change of fill or shape, so it never hides what the
+ * point is.
+ */
+const SELECTION_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
+
+/** A MapLibre expression that is `emphasized` for the emphasized points and `plain` for the rest. */
+function ifEmphasized(
+  emphasized: string | number,
+  plain: string | number,
+): ExpressionSpecification {
+  return ['case', ['get', 'emphasized'], emphasized, plain];
+}
 
 /** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
 function linesData(lines: readonly MapLine[]) {
@@ -116,14 +183,21 @@ function linesData(lines: readonly MapLine[]) {
   };
 }
 
-/** The points as a GeoJSON feature collection, with `[lon, lat]` positions. */
-function pointsData(points: readonly MapPoint[]) {
+/**
+ * The points as a GeoJSON feature collection, with `[lon, lat]` positions. MapLibre keeps
+ * only numeric feature ids, so the id is also a property, which a click can read.
+ */
+function pointsData(points: readonly MapPoint[], selectedId: string | undefined) {
   return {
     type: 'FeatureCollection' as const,
     features: points.map((point) => ({
       type: 'Feature' as const,
       id: point.id,
-      properties: {},
+      properties: {
+        id: point.id,
+        selected: point.id === selectedId,
+        emphasized: point.emphasized ?? false,
+      },
       geometry: {
         type: 'Point' as const,
         coordinates: [point.position.lon, point.position.lat],
@@ -140,9 +214,10 @@ function addOverlayLayers(
   map: MapLibreMap,
   lines: readonly MapLine[],
   points: readonly MapPoint[],
+  selectedPointId: string | undefined,
 ): void {
   map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
-  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points) });
+  map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points, selectedPointId) });
   const solid: FilterSpecification = ['!', ['get', 'dashed']];
   // Rounded joins and ends, so the line looks continuous where segments meet.
   const layout: LineLayerSpecification['layout'] = { 'line-join': 'round', 'line-cap': 'round' };
@@ -169,18 +244,55 @@ function addOverlayLayers(
     filter: ['get', 'dashed'],
     paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
   });
-  // Light dots with a border in the line's color, so they read as points on the line.
+  // The selection: a larger circle under the selected point only, which shows as a ring
+  // around it. Shown, like the point, at every zoom if emphasized, else when zoomed in.
+  map.addLayer({
+    id: POINTS_SELECTION_LAYER,
+    type: 'circle',
+    source: POINTS_SOURCE,
+    filter: ['get', 'selected'],
+    paint: {
+      'circle-color': SELECTION_COLOR,
+      'circle-radius': byZoom(ifEmphasized(11, 0), ifEmphasized(11, 9)),
+    },
+  });
+  // Light dots with a border in the line's color, so they read as points on the line, shown
+  // when zoomed in. Emphasized points are filled with the line's color, like the markers,
+  // and shown at every zoom; the sort key draws them over the plain ones.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
     source: POINTS_SOURCE,
+    layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
-      'circle-color': LINE_CASING_COLOR,
-      'circle-radius': byZoom(4),
-      'circle-stroke-color': LINE_COLOR,
-      'circle-stroke-width': byZoom(1.5),
+      'circle-color': ifEmphasized(LINE_COLOR, LINE_CASING_COLOR),
+      'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
+      'circle-stroke-color': ifEmphasized(LINE_CASING_COLOR, LINE_COLOR),
+      'circle-stroke-width': byZoom(ifEmphasized(2, 0), ifEmphasized(2, 1.5)),
     },
   });
+}
+
+/**
+ * The id of the point drawn near a click, or `undefined` if there is none. Up to
+ * {@link POINTS_HIDDEN_UP_TO_ZOOM} only the emphasized points are shown, so only they can
+ * be hit there.
+ */
+function pointAt(map: MapLibreMap, event: MapMouseEvent): string | undefined {
+  if (map.getLayer(POINTS_LAYER) === undefined) return undefined;
+  const plainShown = map.getZoom() > POINTS_HIDDEN_UP_TO_ZOOM;
+  const { x, y } = event.point;
+  // A small square around the click, so a click near a point hits it.
+  const hits = map.queryRenderedFeatures(
+    [
+      [x - POINT_HIT_PIXELS, y - POINT_HIT_PIXELS],
+      [x + POINT_HIT_PIXELS, y + POINT_HIT_PIXELS],
+    ],
+    { layers: [POINTS_LAYER] },
+  );
+  const hit = hits.find((feature) => plainShown || feature.properties.emphasized === true);
+  const id: unknown = hit?.properties.id;
+  return typeof id === 'string' ? id : undefined;
 }
 
 /** The class MapLibre gives every marker element. */
@@ -189,12 +301,18 @@ const MARKER_CLASS = 'maplibregl-marker';
 /** The classes of a marker's element, styled in `map-view.css`. */
 const MARKER_ELEMENT_CLASS = 'map-marker';
 const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
+const EMPHASIZED_MARKER_ELEMENT_CLASS = 'map-marker--emphasized';
 
-/** Creates the element of a marker: a circle with `label` inside. */
-function createMarkerElement(label: string | undefined, selected: boolean): HTMLElement {
+/** Creates the element of a marker: a circle (or a rounded square) with `label` inside. */
+function createMarkerElement(
+  label: string | undefined,
+  selected: boolean,
+  emphasized: boolean,
+): HTMLElement {
   const element = document.createElement('div');
   element.classList.add(MARKER_ELEMENT_CLASS);
   if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
+  if (emphasized) element.classList.add(EMPHASIZED_MARKER_ELEMENT_CLASS);
   element.textContent = label ?? '';
   return element;
 }
@@ -209,11 +327,14 @@ function createMarkerElement(label: string | undefined, selected: boolean): HTML
  * MapLibre's own texts (button tooltips, the map's label for screen readers) are shown
  * in the app's language. Changing the language creates the map again.
  *
- * A click on the map calls `onMapClick` with the clicked position; a click on a marker does
- * not. `markers` are drawn once the map has loaded, as circles with their label, the
- * selected one in red. Clicking a
- * marker calls `onMarkerClick`. Dropping a dragged marker calls `onMarkerDragEnd`; the
- * parent then gives the marker its new position.
+ * A click on the map calls `onMapClick` with the clicked position after
+ * {@link MAP_CLICK_DELAY_MS}, unless it is part of a double-click, which only zooms; a click
+ * on a marker does not call it. `markers` are drawn once the map has loaded, as circles with their label, the
+ * selected one highlighted. Clicking a marker calls `onMarkerClick`; clicking a point,
+ * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
+ * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and does not zoom.
+ * Dropping a dragged marker calls `onMarkerDragEnd`; the parent then gives the marker its
+ * new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
@@ -225,9 +346,13 @@ export function MapView({
   lines,
   points,
   selectedMarkerId,
+  selectedPointId,
   onMapClick,
   onMarkerDragEnd,
   onMarkerClick,
+  onPointClick,
+  onMarkerDoubleClick,
+  onPointDoubleClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -275,6 +400,15 @@ export function MapView({
   const handleMarkerClick = useEffectEvent((id: string) => {
     onMarkerClick?.(id);
   });
+  const handlePointClick = useEffectEvent((id: string) => {
+    onPointClick?.(id);
+  });
+  const handleMarkerDoubleClick = useEffectEvent((id: string) => {
+    onMarkerDoubleClick?.(id);
+  });
+  const handlePointDoubleClick = useEffectEvent((id: string) => {
+    onPointDoubleClick?.(id);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -296,14 +430,47 @@ export function MapView({
     map.on('load', () => {
       setLoadedMap(map);
     });
+    // The clicks on the map waiting for MAP_CLICK_DELAY_MS, in case a double-click follows.
+    const pendingClicks = new Set<ReturnType<typeof setTimeout>>();
+    const dropPendingClicks = () => {
+      for (const timer of pendingClicks) clearTimeout(timer);
+      pendingClicks.clear();
+    };
     map.on('click', (event) => {
       // A click on a marker reaches the map too, also when a dragged marker is dropped.
       const target = event.originalEvent.target;
       if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
-      handleClick(event.lngLat);
+      // A click on a point selects it, so it adds nothing to the map.
+      const pointId = pointAt(map, event);
+      if (pointId !== undefined) {
+        handlePointClick(pointId);
+        return;
+      }
+      const { lngLat } = event;
+      const timer = setTimeout(() => {
+        pendingClicks.delete(timer);
+        handleClick(lngLat);
+      }, MAP_CLICK_DELAY_MS);
+      pendingClicks.add(timer);
+    });
+    map.on('dblclick', (event) => {
+      // The two clicks of a double-click are not map clicks.
+      dropPendingClicks();
+      // On a marker or a point, a double-click is for them: preventDefault() stops MapLibre
+      // from zooming in. The marker's own listener reports it.
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) {
+        event.preventDefault();
+        return;
+      }
+      const pointId = pointAt(map, event);
+      if (pointId === undefined) return;
+      event.preventDefault();
+      handlePointDoubleClick(pointId);
     });
 
     return () => {
+      dropPendingClicks();
       setLoadedMap(null);
       map.remove();
     };
@@ -322,19 +489,19 @@ export function MapView({
     const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
     const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
     if (linesSource === undefined || pointsSource === undefined) {
-      addOverlayLayers(loadedMap, currentLines, currentPoints);
+      addOverlayLayers(loadedMap, currentLines, currentPoints, selectedPointId);
       return;
     }
     void linesSource.setData(linesData(currentLines));
-    void pointsSource.setData(pointsData(currentPoints));
-  }, [loadedMap, lines, points]);
+    void pointsSource.setData(pointsData(currentPoints, selectedPointId));
+  }, [loadedMap, lines, points, selectedPointId]);
 
   // Draws the markers. When they change, or the map is created again, the cleanup removes
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ id, position, label }) => {
-      const element = createMarkerElement(label, id === selectedMarkerId);
+    const placed = markers.map(({ id, position, label, emphasized }) => {
+      const element = createMarkerElement(label, id === selectedMarkerId, emphasized ?? false);
       const marker = new Marker({ element, draggable })
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);
@@ -344,6 +511,9 @@ export function MapView({
       // MapLibre does not fire it after a drag.
       marker.on('click', () => {
         handleMarkerClick(id);
+      });
+      element.addEventListener('dblclick', () => {
+        handleMarkerDoubleClick(id);
       });
       return marker;
     });

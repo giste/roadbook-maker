@@ -2,7 +2,20 @@
 // Copyright (C) 2026 Giste
 
 import { fireEvent, screen } from '@testing-library/react';
-import { type ControlPoint, controlPointId, geoPoint, type GeoPoint } from '@roadbook-maker/core';
+import {
+  addControlPoint,
+  type ControlPoint,
+  controlPointId,
+  EMPTY_ROUTE,
+  geoPoint,
+  type GeoPoint,
+  type Route,
+  setSegmentGeometry,
+  setWaypoint,
+  waypointId,
+  createWaypoint,
+  markForReview,
+} from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
@@ -18,28 +31,87 @@ function at(lon: number, lat: number): GeoPoint {
 
 const MADRID: ControlPoint = { id: controlPointId('madrid'), position: at(-3.7038, 40.4168) };
 const TOLEDO: ControlPoint = { id: controlPointId('toledo'), position: at(-4.0273, 39.8628) };
+/** The calculated point between them, at index 1 of segment 0. */
+const MIDDLE = at(-3.8, 40.1);
+
+/** A route from Madrid to Toledo, routed through MIDDLE. */
+function route(): Route {
+  const unrouted = addControlPoint(addControlPoint(EMPTY_ROUTE, MADRID), TOLEDO);
+  return setSegmentGeometry(unrouted, { from: MADRID, to: TOLEDO }, [
+    MADRID.position,
+    MIDDLE,
+    TOLEDO.position,
+  ]);
+}
 
 /** Renders the panel with both points and `selection`, and fake callbacks. */
-function renderPanel(selection: Selection, locale: 'en' | 'es' = 'en') {
+function renderPanel(
+  selection: Selection,
+  { locale = 'en', withRoute = route() }: { locale?: 'en' | 'es'; withRoute?: Route } = {},
+) {
   const onRemoveControlPoint = vi.fn();
   const onClearSelection = vi.fn();
+  const onSetWaypoint = vi.fn();
+  const onRemoveWaypoint = vi.fn();
+  const onMarkReviewed = vi.fn();
   renderWithProviders(
     <SidePanel
-      controlPoints={[MADRID, TOLEDO]}
+      route={withRoute}
       selection={selection}
       onRemoveControlPoint={onRemoveControlPoint}
       onClearSelection={onClearSelection}
+      onSetWaypoint={onSetWaypoint}
+      onRemoveWaypoint={onRemoveWaypoint}
+      onMarkReviewed={onMarkReviewed}
     />,
     { locale },
   );
-  return { onRemoveControlPoint, onClearSelection };
+  return {
+    onRemoveControlPoint,
+    onClearSelection,
+    onSetWaypoint,
+    onRemoveWaypoint,
+    onMarkReviewed,
+  };
 }
+
+const W1 = createWaypoint(waypointId('w1'));
+const SELECTED_MIDDLE: Selection = { kind: 'routePoint', segment: 0, index: 1, position: MIDDLE };
 
 describe('SidePanel', () => {
   it('shows a hint when nothing is selected', () => {
     renderPanel(null);
 
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it('shows a selected calculated point: its segment and where it is', () => {
+    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: MIDDLE });
+
+    expect(
+      screen.getByRole('heading', { name: 'Route point between control points 1 and 2' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Latitude: 40\.10000/)).toBeInTheDocument();
+    expect(screen.getByText(/Longitude: -3\.80000/)).toBeInTheDocument();
+  });
+
+  it('shows the hint when the selected calculated point is no longer there', () => {
+    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: at(0, 0) });
+
+    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  });
+
+  it('asks to clear the selection of a calculated point', () => {
+    const { onClearSelection } = renderPanel({
+      kind: 'routePoint',
+      segment: 0,
+      index: 1,
+      position: MIDDLE,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+
+    expect(onClearSelection).toHaveBeenCalledOnce();
   });
 
   it('shows the hint when the selected point no longer exists', () => {
@@ -57,7 +129,7 @@ describe('SidePanel', () => {
   });
 
   it('formats the coordinates in the app language', () => {
-    renderPanel({ kind: 'controlPoint', id: MADRID.id }, 'es');
+    renderPanel({ kind: 'controlPoint', id: MADRID.id }, { locale: 'es' });
 
     expect(screen.getByRole('heading', { name: 'Punto de control 1 de 2' })).toBeInTheDocument();
     expect(screen.getByText(/Latitud: 40,41680/)).toBeInTheDocument();
@@ -77,5 +149,93 @@ describe('SidePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
     expect(onClearSelection).toHaveBeenCalledOnce();
+  });
+
+  describe('waypoint button', () => {
+    it('asks to make a control point a waypoint', () => {
+      const { onSetWaypoint } = renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(onSetWaypoint).toHaveBeenCalledWith({ kind: 'controlPoint', id: TOLEDO.id });
+    });
+
+    it('asks to make a calculated point a waypoint', () => {
+      const { onSetWaypoint } = renderPanel(SELECTED_MIDDLE);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(onSetWaypoint).toHaveBeenCalledWith({ kind: 'calculated', segment: 0, index: 1 });
+    });
+
+    it('asks to remove the waypoint of a control point in between that is one', () => {
+      // Madrid, Cuenca and Toledo: Cuenca is in between.
+      const cuenca: ControlPoint = { id: controlPointId('cuenca'), position: at(-2.13, 40.07) };
+      const threePoints = addControlPoint(
+        addControlPoint(addControlPoint(EMPTY_ROUTE, MADRID), cuenca),
+        TOLEDO,
+      );
+      const withRoute = setWaypoint(threePoints, { kind: 'controlPoint', id: cuenca.id }, W1);
+      const { onRemoveWaypoint } = renderPanel(
+        { kind: 'controlPoint', id: cuenca.id },
+        { withRoute },
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+      expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
+      expect(screen.queryByRole('button', { name: 'Make waypoint' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the waypoint of the first or last control point: its button is disabled', () => {
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+
+      expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
+      expect(
+        screen.getByText('The start and the finish are always waypoints.'),
+      ).toBeInTheDocument();
+    });
+
+    it('asks to remove the waypoint of a calculated point that is one', () => {
+      const withRoute = setWaypoint(route(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+      const { onRemoveWaypoint } = renderPanel(SELECTED_MIDDLE, { withRoute });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+      expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
+    });
+  });
+
+  describe('review notice', () => {
+    it('asks to review a waypoint whose point moved, and marks it as reviewed', () => {
+      const moved = markForReview(W1);
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, moved);
+      const { onMarkReviewed } = renderPanel(
+        { kind: 'controlPoint', id: MADRID.id },
+        { withRoute },
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
+      fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
+
+      expect(onMarkReviewed).toHaveBeenCalledWith(W1.id);
+    });
+
+    it('asks to review a calculated point too', () => {
+      const moved = markForReview(W1);
+      const withRoute = setWaypoint(route(), { kind: 'calculated', segment: 0, index: 1 }, moved);
+      renderPanel(SELECTED_MIDDLE, { withRoute, locale: 'es' });
+
+      expect(screen.getByRole('status')).toHaveTextContent('Este waypoint se ha movido');
+    });
+
+    it('says nothing about a waypoint that needs no review', () => {
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).not.toBeInTheDocument();
+    });
   });
 });

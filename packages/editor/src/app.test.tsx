@@ -3,7 +3,7 @@
 
 import { act, fireEvent, screen } from '@testing-library/react';
 import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
 import { FakeApiKeyStorage } from './test/fake-api-key-storage';
@@ -11,6 +11,7 @@ import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
 import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
+import { MAP_CLICK_DELAY_MS } from './ui/map/map-view';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -26,7 +27,11 @@ function lngLat(lng: number, lat: number) {
 
 /** A MapLibre click on the map itself (its canvas), at `lng`, `lat`. */
 function clickEvent(lng: number, lat: number) {
-  return { lngLat: lngLat(lng, lat), originalEvent: { target: document.createElement('canvas') } };
+  return {
+    lngLat: lngLat(lng, lat),
+    point: { x: 100, y: 100 },
+    originalEvent: { target: document.createElement('canvas') },
+  };
 }
 
 /**
@@ -42,6 +47,7 @@ function renderWithPoints(...positions: [number, number][]) {
   for (const [lng, lat] of positions) {
     act(() => {
       map?.fire('click', clickEvent(lng, lat));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
   }
   return { ...result, map };
@@ -53,6 +59,12 @@ const selectedFlags = () =>
     (marker) => marker.options.element?.classList.contains('map-marker--selected') ?? false,
   );
 
+/** Whether each placed marker is drawn as emphasized. */
+const emphasizedFlags = () =>
+  FakeMarker.placed().map(
+    (marker) => marker.options.element?.classList.contains('map-marker--emphasized') ?? false,
+  );
+
 /** Clicks the placed marker at `index`. It updates React state, so it goes inside act(). */
 function clickMarker(index: number) {
   act(() => {
@@ -61,6 +73,15 @@ function clickMarker(index: number) {
 }
 
 describe('App', () => {
+  // Map clicks are reported after MAP_CLICK_DELAY_MS, so the tests move a fake clock. It
+  // also runs on its own, so animations and waits still end.
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the app name as the main heading', () => {
     renderWithProviders(<App />);
 
@@ -84,9 +105,11 @@ describe('App', () => {
 
     act(() => {
       map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
     act(() => {
       map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
@@ -103,6 +126,7 @@ describe('App', () => {
     });
     act(() => {
       map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     act(() => {
@@ -165,6 +189,7 @@ describe('App', () => {
 
     act(() => {
       map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
     });
 
     expect(selectedFlags()).toEqual([false, false]);
@@ -187,6 +212,95 @@ describe('App', () => {
     clickMarker(0);
 
     expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
+  });
+
+  it('makes the first and last points waypoints, moving the last one as points are added', () => {
+    renderWithPoints([-3.7, 40.4]);
+
+    // A lone point is both the start and the finish.
+    expect(emphasizedFlags()).toEqual([true]);
+
+    act(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+    act(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent(-3.5, 40.6));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+
+    expect(emphasizedFlags()).toEqual([true, false, true]);
+  });
+
+  it('keeps the last point a waypoint: its button is disabled, and double-clicks do nothing', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+
+    fireEvent.dblClick(element);
+
+    expect(emphasizedFlags()).toEqual([true, true]);
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
+    expect(screen.getByText('The start and the finish are always waypoints.')).toBeInTheDocument();
+  });
+
+  it('removes an end point without asking: its waypoint is automatic', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed()).toHaveLength(2);
+    // The new last point is a waypoint now.
+    expect(emphasizedFlags()).toEqual([true, true]);
+  });
+
+  it('makes the selected point a waypoint, and a plain point again', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
+    // Its marker stands out, as the ends do.
+    expect(emphasizedFlags()).toEqual([true, true, true]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
+
+    expect(screen.getByRole('button', { name: 'Make waypoint' })).toBeInTheDocument();
+    expect(emphasizedFlags()).toEqual([true, false, true]);
+  });
+
+  it('asks before removing a point that is a waypoint, and keeps it if cancelled', async () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    // The dialog opens with a transition, so the test waits for it.
+    expect(
+      await screen.findByRole('dialog', { name: 'Remove this waypoint?' }),
+    ).toBeInTheDocument();
+    expect(FakeMarker.placed()).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(FakeMarker.placed()).toHaveLength(3);
+  });
+
+  it('removes a point that is a waypoint once confirmed, also with Delete', async () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
+      [-3.7, 40.4],
+      [-3.5, 40.6],
+    ]);
   });
 
   it('removes the selected point with the side panel button', () => {
@@ -237,9 +351,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
 
       act(() => {
@@ -269,9 +385,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       const features = () =>
         (map?.getSource('map-view-lines')?.data as { features: unknown[] }).features;
@@ -324,9 +442,11 @@ describe('App', () => {
       });
       act(() => {
         map?.fire('click', clickEvent(-3.7, 40.4));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         map?.fire('click', clickEvent(-3.6, 40.5));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
       });
       act(() => {
         vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
@@ -343,6 +463,177 @@ describe('App', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /**
+   * Renders the App with a saved key, adds two points and routes their segment through one
+   * calculated point (segment 0, index 1). The map is zoomed in, with that point under every
+   * click. Uses fake timers: call it inside a try that restores the real ones.
+   */
+  async function renderRoutedWithOnePoint() {
+    vi.useFakeTimers();
+    const { routingServices } = renderWithProviders(<App />, {
+      apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
+    });
+    const map = FakeMapLibreMap.instances[0];
+    act(() => {
+      map?.fire('load', {});
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.7, 40.4));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+    act(() => {
+      map?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+    act(() => {
+      vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+    });
+    const request = routingServices.requests[0];
+    await act(async () => {
+      request?.answer(ok({ coordinates: [request.from, at(-3.65, 40.45), request.to] }));
+      await Promise.resolve();
+    });
+    if (map !== undefined) {
+      map.zoom = 15;
+      map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: '0:1' } }];
+    }
+    // The properties of each point drawn on the map.
+    const pointProperties = () =>
+      (
+        map?.getSource('map-view-points')?.data as {
+          features: { properties: { selected: boolean; emphasized: boolean } }[];
+        }
+      ).features.map((feature) => feature.properties);
+    return { map, routingServices, pointProperties };
+  }
+
+  it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const selected = () => pointProperties().map((properties) => properties.selected);
+
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      expect(selected()).toEqual([true]);
+      // The click selected the point, and added no control point.
+      expect(FakeMarker.placed()).toHaveLength(2);
+
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      expect(selected()).toEqual([false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a calculated point that is a waypoint emphasized', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('toggles the waypoint of a control point with a double-click, and selects it', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+
+    fireEvent.dblClick(element);
+
+    expect(emphasizedFlags()).toEqual([true, true, true]);
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
+
+    // The markers were drawn again, so the second double-click goes to the new element.
+    const redrawn = FakeMarker.placed()[1]?.options.element;
+    if (redrawn === undefined) throw new Error('The marker has no element');
+    fireEvent.dblClick(redrawn);
+
+    expect(emphasizedFlags()).toEqual([true, false, true]);
+  });
+
+  it('toggles the waypoint of a calculated point with a double-click', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const doubleClick = () => {
+        act(() => {
+          map?.fire('dblclick', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        });
+      };
+
+      doubleClick();
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true, selected: true }]);
+
+      doubleClick();
+
+      expect(pointProperties()).toMatchObject([{ emphasized: false, selected: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says how many waypoints routing removed, until the user closes it', async () => {
+    try {
+      const { map, routingServices } = await renderRoutedWithOnePoint();
+      // The calculated point between the two control points becomes a waypoint.
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      // The last point moves, and its segment is routed again far from the waypoint.
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.5, 40.6));
+      });
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+      const request = routingServices.requests[1];
+      await act(async () => {
+        request?.answer(ok({ coordinates: [request.from, at(-3.55, 40.55), request.to] }));
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent('1 waypoint was removed');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks to review the waypoint of a moved point, until it is marked as reviewed', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    // The first point is always a waypoint; moving it means its waypoint needs review.
+    act(() => {
+      FakeMarker.placed()[0]?.drop(lngLat(-3.75, 40.35));
+    });
+    clickMarker(0);
+
+    expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('has a settings button in the title bar', () => {
