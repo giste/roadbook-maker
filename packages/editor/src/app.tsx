@@ -29,6 +29,7 @@ import { useMemo, useState } from 'react';
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
+import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
 import { RouteFailures } from './ui/route/route-failures';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
@@ -67,7 +68,7 @@ interface CalculatedMapPoint extends MapPoint {
  * clears the selection; dragging a marker moves its point. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Escape clears the selection too. The side panel shows the
- * selected control point; Delete (or Backspace) removes it.
+ * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
  */
 export function App() {
   // The route: its control points, in order, and the segments between them. App keeps it,
@@ -76,6 +77,8 @@ export function App() {
   const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
   const { controlPoints } = route;
   const [selection, setSelection] = useState<Selection>(null);
+  // The control point waiting for the user to confirm its removal, if any.
+  const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
   const routingFailures = useSegmentRouting(
@@ -192,7 +195,14 @@ export function App() {
     setRoute((current) => setWaypoint(current, at, waypoint));
   }
 
+  /** Removes a control point, after asking if it is a waypoint, which goes with it. */
   function handleRemoveControlPoint(id: ControlPointId) {
+    const point = controlPoints.find((candidate) => candidate.id === id);
+    if (point?.waypoint === undefined) removeNow(id);
+    else setPointToConfirm(id);
+  }
+
+  function removeNow(id: ControlPointId) {
     setRoute((current) => removeControlPoint(current, id));
     setSelection(null);
   }
@@ -255,6 +265,16 @@ export function App() {
           onPointClick={handlePointClick}
         />
       </AppShell.Main>
+      <ConfirmRemoveWaypointModal
+        opened={pointToConfirm !== null}
+        onConfirm={() => {
+          if (pointToConfirm !== null) removeNow(pointToConfirm);
+          setPointToConfirm(null);
+        }}
+        onCancel={() => {
+          setPointToConfirm(null);
+        }}
+      />
     </AppShell>
   );
 }

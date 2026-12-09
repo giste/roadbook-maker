@@ -47,5 +47,11 @@
       "noRouteFound": "No hay ninguna carretera entre estos puntos. Acerca uno de ellos a una carretera.",
       "serviceError": "El servicio de rutas ha fallado. Mueve uno de los puntos para volver a intentarlo."
     }
+  },
+  "confirmRemoveWaypoint": {
+    "title": "¿Quitar este waypoint?",
+    "message": "Este punto de control es un waypoint. Si lo quitas, también se quita su waypoint.",
+    "cancel": "Cancelar",
+    "confirm": "Quitar"
   }
 }

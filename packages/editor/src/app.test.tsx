@@ -215,6 +215,35 @@ describe('App', () => {
     expect(emphasizedFlags()).toEqual([false, false]);
   });
 
+  it('asks before removing a point that is a waypoint, and keeps it if cancelled', async () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    // The dialog opens with a transition, so the test waits for it.
+    expect(
+      await screen.findByRole('dialog', { name: 'Remove this waypoint?' }),
+    ).toBeInTheDocument();
+    expect(FakeMarker.placed()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(FakeMarker.placed()).toHaveLength(2);
+  });
+
+  it('removes a point that is a waypoint once confirmed, also with Delete', async () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    clickMarker(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+    fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.7, 40.4]]);
+  });
+
   it('removes the selected point with the side panel button', () => {
     renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
     clickMarker(0);

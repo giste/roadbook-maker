@@ -47,5 +47,11 @@
       "noRouteFound": "There is no road between these points. Move one of them closer to a road.",
       "serviceError": "The routing service failed. Move one of the points to try again."
     }
+  },
+  "confirmRemoveWaypoint": {
+    "title": "Remove this waypoint?",
+    "message": "This control point is a waypoint. Removing it also removes its waypoint.",
+    "cancel": "Cancel",
+    "confirm": "Remove"
   }
 }
