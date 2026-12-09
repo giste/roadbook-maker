@@ -63,6 +63,7 @@ export function SidePanel({
           waypointButton={
             <WaypointButton
               waypoint={point.waypoint}
+              required={index === 0 || index === controlPoints.length - 1}
               onSet={() => {
                 onSetWaypoint({ kind: 'controlPoint', id: point.id });
               }}
@@ -104,6 +105,8 @@ export function SidePanel({
 interface WaypointButtonProps {
   /** The waypoint on the point, if it is one. */
   readonly waypoint: Waypoint | undefined;
+  /** Whether the point must stay a waypoint, as the first and last control points. */
+  readonly required?: boolean;
   readonly onSet: () => void;
   readonly onRemove: (id: WaypointId) => void;
 }
@@ -112,10 +115,23 @@ interface WaypointButtonProps {
  * Marks the selected point as a waypoint, or, if it is one, turns it back into a plain
  * point. Filled to make one, outlined to remove one, so the two read differently.
  */
-function WaypointButton({ waypoint, onSet, onRemove }: WaypointButtonProps) {
+function WaypointButton({ waypoint, required = false, onSet, onRemove }: WaypointButtonProps) {
   const t = useTranslations('sidePanel');
   if (waypoint === undefined) {
     return <Button onClick={onSet}>{t('setWaypoint')}</Button>;
+  }
+  if (required) {
+    // Disabled, with the reason next to it: a disabled button cannot show a tooltip.
+    return (
+      <Stack gap={4}>
+        <Button variant="outline" disabled>
+          {t('removeWaypoint')}
+        </Button>
+        <Text size="sm" c="dimmed">
+          {t('endsAreWaypoints')}
+        </Text>
+      </Stack>
+    );
   }
   return (
     <Button

@@ -35,6 +35,7 @@
     "longitude": "Longitude",
     "setWaypoint": "Make waypoint",
     "removeWaypoint": "Remove waypoint",
+    "endsAreWaypoints": "The start and the finish are always waypoints.",
     "removeControlPoint": "Remove point",
     "clearSelection": "Clear selection"
   },

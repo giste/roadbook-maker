@@ -10,6 +10,7 @@ import {
   type ControlPoint,
   createWaypoint,
   EMPTY_ROUTE,
+  ensureEndWaypoints,
   controlPointId,
   type ControlPointId,
   type GeoPoint,
@@ -19,6 +20,7 @@ import {
   type Route,
   type RoutePointRef,
   type Waypoint,
+  type WaypointId,
   type SegmentEnds,
   setSegmentGeometry,
   setWaypoint,
@@ -55,6 +57,20 @@ const HEADER_HEIGHT = 56;
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
 
+/**
+ * `route` with its first and last control points as waypoints (see `ensureEndWaypoints`),
+ * with new ids from `crypto.randomUUID()`. Called after every change to the control points.
+ */
+function withEndWaypoints(route: Route): Route {
+  return ensureEndWaypoints(route, () => waypointId(crypto.randomUUID()));
+}
+
+/** Whether the control point `id` is the first or the last of `route`. */
+function isEnd(route: Route, id: ControlPointId): boolean {
+  const { controlPoints } = route;
+  return controlPoints[0]?.id === id || controlPoints.at(-1)?.id === id;
+}
+
 /** The waypoint on the point `at` of `route`, if it is one. */
 function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
   if (at.kind === 'controlPoint') {
@@ -72,6 +88,9 @@ interface CalculatedMapPoint extends MapPoint {
 /**
  * The root component of the editor: a title bar, with the settings button, a side panel on
  * the left, and the map, which fills the rest of the window.
+ *
+ * The first and last control points are always waypoints (automatic ones, which move to
+ * the new end when a point is added or removed).
  *
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
  * clears the selection; dragging a marker moves its point. Clicking a marker selects its
@@ -175,7 +194,7 @@ export function App() {
   function handleMapClick(position: GeoPoint) {
     const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
     // The updater form gets the current route, so quick clicks never lose a point.
-    setRoute((current) => addControlPoint(current, point));
+    setRoute((current) => withEndWaypoints(addControlPoint(current, point)));
     setSelection(null);
   }
 
@@ -205,11 +224,20 @@ export function App() {
     setRoute((current) => setWaypoint(current, at, waypoint));
   }
 
-  /** Makes the point a waypoint, or a plain point again if it is one. */
+  function handleRemoveWaypoint(id: WaypointId) {
+    // The ends keep theirs: if one lost it, it gets an automatic one again.
+    setRoute((current) => withEndWaypoints(removeWaypoint(current, id)));
+  }
+
+  /**
+   * Makes the point a waypoint, or a plain point again if it is one. The first and last
+   * control points are always waypoints, so theirs stays.
+   */
   function toggleWaypoint(at: RoutePointRef) {
+    if (at.kind === 'controlPoint' && isEnd(route, at.id)) return;
     const waypoint = waypointAt(route, at);
     if (waypoint === undefined) handleSetWaypoint(at);
-    else setRoute((current) => removeWaypoint(current, waypoint.id));
+    else handleRemoveWaypoint(waypoint.id);
   }
 
   // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
@@ -229,15 +257,18 @@ export function App() {
     setSelection({ kind: 'routePoint', segment, index, position });
   }
 
-  /** Removes a control point, after asking if it is a waypoint, which goes with it. */
+  /**
+   * Removes a control point, after asking if it is a waypoint the user made, which goes
+   * with it. An automatic waypoint (at an end) goes without asking: the route made it.
+   */
   function handleRemoveControlPoint(id: ControlPointId) {
     const point = controlPoints.find((candidate) => candidate.id === id);
-    if (point?.waypoint === undefined) removeNow(id);
+    if (point?.waypoint === undefined || point.waypoint.automatic) removeNow(id);
     else setPointToConfirm(id);
   }
 
   function removeNow(id: ControlPointId) {
-    setRoute((current) => removeControlPoint(current, id));
+    setRoute((current) => withEndWaypoints(removeControlPoint(current, id)));
     setSelection(null);
   }
 
@@ -275,9 +306,7 @@ export function App() {
                 setSelection(null);
               }}
               onSetWaypoint={handleSetWaypoint}
-              onRemoveWaypoint={(id) => {
-                setRoute((current) => removeWaypoint(current, id));
-              }}
+              onRemoveWaypoint={handleRemoveWaypoint}
             />
           </Stack>
         </AppShell.Section>

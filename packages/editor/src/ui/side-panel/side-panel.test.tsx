@@ -159,10 +159,16 @@ describe('SidePanel', () => {
       expect(onSetWaypoint).toHaveBeenCalledWith({ kind: 'calculated', segment: 0, index: 1 });
     });
 
-    it('asks to remove the waypoint of a control point that is one', () => {
-      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+    it('asks to remove the waypoint of a control point in between that is one', () => {
+      // Madrid, Cuenca and Toledo: Cuenca is in between.
+      const cuenca: ControlPoint = { id: controlPointId('cuenca'), position: at(-2.13, 40.07) };
+      const threePoints = addControlPoint(
+        addControlPoint(addControlPoint(EMPTY_ROUTE, MADRID), cuenca),
+        TOLEDO,
+      );
+      const withRoute = setWaypoint(threePoints, { kind: 'controlPoint', id: cuenca.id }, W1);
       const { onRemoveWaypoint } = renderPanel(
-        { kind: 'controlPoint', id: MADRID.id },
+        { kind: 'controlPoint', id: cuenca.id },
         { withRoute },
       );
 
@@ -170,6 +176,16 @@ describe('SidePanel', () => {
 
       expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
       expect(screen.queryByRole('button', { name: 'Make waypoint' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the waypoint of the first or last control point: its button is disabled', () => {
+      const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
+      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+
+      expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
+      expect(
+        screen.getByText('The start and the finish are always waypoints.'),
+      ).toBeInTheDocument();
     });
 
     it('asks to remove the waypoint of a calculated point that is one', () => {

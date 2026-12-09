@@ -214,24 +214,65 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
   });
 
-  it('makes the selected point a waypoint, and a plain point again', () => {
+  it('makes the first and last points waypoints, moving the last one as points are added', () => {
+    renderWithPoints([-3.7, 40.4]);
+
+    // A lone point is both the start and the finish.
+    expect(emphasizedFlags()).toEqual([true]);
+
+    act(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent(-3.6, 40.5));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+    act(() => {
+      FakeMapLibreMap.instances[0]?.fire('click', clickEvent(-3.5, 40.6));
+      vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+    });
+
+    expect(emphasizedFlags()).toEqual([true, false, true]);
+  });
+
+  it('keeps the last point a waypoint: its button is disabled, and double-clicks do nothing', () => {
     renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    const element = FakeMarker.placed()[1]?.options.element;
+    if (element === undefined) throw new Error('The marker has no element');
+
+    fireEvent.dblClick(element);
+
+    expect(emphasizedFlags()).toEqual([true, true]);
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
+    expect(screen.getByText('The start and the finish are always waypoints.')).toBeInTheDocument();
+  });
+
+  it('removes an end point without asking: its waypoint is automatic', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
+    clickMarker(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(FakeMarker.placed()).toHaveLength(2);
+    // The new last point is a waypoint now.
+    expect(emphasizedFlags()).toEqual([true, true]);
+  });
+
+  it('makes the selected point a waypoint, and a plain point again', () => {
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
     clickMarker(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
 
     expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
-    // Its marker stands out from the other.
-    expect(emphasizedFlags()).toEqual([false, true]);
+    // Its marker stands out, as the ends do.
+    expect(emphasizedFlags()).toEqual([true, true, true]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
 
     expect(screen.getByRole('button', { name: 'Make waypoint' })).toBeInTheDocument();
-    expect(emphasizedFlags()).toEqual([false, false]);
+    expect(emphasizedFlags()).toEqual([true, false, true]);
   });
 
   it('asks before removing a point that is a waypoint, and keeps it if cancelled', async () => {
-    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
     clickMarker(1);
     fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
 
@@ -241,22 +282,25 @@ describe('App', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Remove this waypoint?' }),
     ).toBeInTheDocument();
-    expect(FakeMarker.placed()).toHaveLength(2);
+    expect(FakeMarker.placed()).toHaveLength(3);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(FakeMarker.placed()).toHaveLength(2);
+    expect(FakeMarker.placed()).toHaveLength(3);
   });
 
   it('removes a point that is a waypoint once confirmed, also with Delete', async () => {
-    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
     clickMarker(1);
     fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
 
     fireEvent.keyDown(document.documentElement, { key: 'Delete' });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
-    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.7, 40.4]]);
+    expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([
+      [-3.7, 40.4],
+      [-3.5, 40.6],
+    ]);
   });
 
   it('removes the selected point with the side panel button', () => {
@@ -507,13 +551,13 @@ describe('App', () => {
   });
 
   it('toggles the waypoint of a control point with a double-click, and selects it', () => {
-    renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    renderWithPoints([-3.7, 40.4], [-3.6, 40.5], [-3.5, 40.6]);
     const element = FakeMarker.placed()[1]?.options.element;
     if (element === undefined) throw new Error('The marker has no element');
 
     fireEvent.dblClick(element);
 
-    expect(emphasizedFlags()).toEqual([false, true]);
+    expect(emphasizedFlags()).toEqual([true, true, true]);
     expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeInTheDocument();
 
     // The markers were drawn again, so the second double-click goes to the new element.
@@ -521,7 +565,7 @@ describe('App', () => {
     if (redrawn === undefined) throw new Error('The marker has no element');
     fireEvent.dblClick(redrawn);
 
-    expect(emphasizedFlags()).toEqual([false, false]);
+    expect(emphasizedFlags()).toEqual([true, false, true]);
   });
 
   it('toggles the waypoint of a calculated point with a double-click', async () => {
