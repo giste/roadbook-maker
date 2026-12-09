@@ -140,3 +140,15 @@ export function ensureEndWaypoints(route: Route, newId: () => WaypointId): Route
   const changed = controlPoints.some((point, i) => point !== route.controlPoints[i]);
   return changed ? { ...route, controlPoints } : route;
 }
+
+/**
+ * The waypoints of `before` that are no longer in `after`, in route order. For example,
+ * those a segment dropped when it got its new line, because their road is no longer on the
+ * route.
+ */
+export function droppedWaypoints(before: Route, after: Route): Waypoint[] {
+  const kept = new Set(routeWaypoints(after).map(({ waypoint }) => waypoint.id));
+  return routeWaypoints(before)
+    .map(({ waypoint }) => waypoint)
+    .filter((waypoint) => !kept.has(waypoint.id));
+}

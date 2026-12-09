@@ -12,6 +12,7 @@ import {
   EMPTY_ROUTE,
   ensureEndWaypoints,
   controlPointId,
+  droppedWaypoints,
   type ControlPointId,
   type GeoPoint,
   moveControlPoint,
@@ -33,6 +34,7 @@ import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
 import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
+import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
@@ -110,10 +112,16 @@ export function App() {
   const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
+  // How many waypoints routing removed since the user last closed the alert about them.
+  const [droppedCount, setDroppedCount] = useState(0);
   const routingFailures = useSegmentRouting(
     route,
     (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
+      // The waypoints the new line drops, counted on the route of the last render, which
+      // the hook's callback always sees. The update itself uses the current route.
+      const dropped = droppedWaypoints(route, setSegmentGeometry(route, ends, geometry));
       setRoute((current) => setSegmentGeometry(current, ends, geometry));
+      if (dropped.length > 0) setDroppedCount((count) => count + dropped.length);
     },
   );
   // Each control point is drawn as a marker with its number. useMemo keeps the same list
@@ -297,6 +305,12 @@ export function App() {
         {/* The section takes the panel's height and scrolls its content on its own. */}
         <AppShell.Section grow component={ScrollArea}>
           <Stack>
+            <DroppedWaypointsAlert
+              count={droppedCount}
+              onClose={() => {
+                setDroppedCount(0);
+              }}
+            />
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
             <SidePanel
               route={route}

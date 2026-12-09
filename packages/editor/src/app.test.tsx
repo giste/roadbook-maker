@@ -506,7 +506,7 @@ describe('App', () => {
           features: { properties: { selected: boolean; emphasized: boolean } }[];
         }
       ).features.map((feature) => feature.properties);
-    return { map, pointProperties };
+    return { map, routingServices, pointProperties };
   }
 
   it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
@@ -584,6 +584,38 @@ describe('App', () => {
       doubleClick();
 
       expect(pointProperties()).toMatchObject([{ emphasized: false, selected: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says how many waypoints routing removed, until the user closes it', async () => {
+    try {
+      const { map, routingServices } = await renderRoutedWithOnePoint();
+      // The calculated point between the two control points becomes a waypoint.
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
+
+      // The last point moves, and its segment is routed again far from the waypoint.
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.5, 40.6));
+      });
+      act(() => {
+        vi.advanceTimersByTime(ROUTE_DEBOUNCE_MS);
+      });
+      const request = routingServices.requests[1];
+      await act(async () => {
+        request?.answer(ok({ coordinates: [request.from, at(-3.55, 40.55), request.to] }));
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('1 waypoint was removed');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

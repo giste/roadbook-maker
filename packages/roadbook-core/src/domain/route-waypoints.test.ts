@@ -13,7 +13,13 @@ import {
   type Route,
   setSegmentGeometry,
 } from './route';
-import { ensureEndWaypoints, removeWaypoint, routeWaypoints, setWaypoint } from './route-waypoints';
+import {
+  droppedWaypoints,
+  ensureEndWaypoints,
+  removeWaypoint,
+  routeWaypoints,
+  setWaypoint,
+} from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
@@ -254,5 +260,29 @@ describe('ensureEndWaypoints', () => {
 
     expect(after.controlPoints[1]).toBe(before.controlPoints[1]);
     expect(after.segments).toBe(before.segments);
+  });
+});
+
+describe('droppedWaypoints', () => {
+  it('finds none when the same waypoints are still there, even on other points', () => {
+    const before = setWaypoint(routedRoute(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    // W1 moves to the next point: it is still in the route.
+    const after = setWaypoint(
+      removeWaypoint(before, W1.id),
+      { kind: 'calculated', segment: 0, index: 2 },
+      W1,
+    );
+
+    expect(droppedWaypoints(before, after)).toEqual([]);
+  });
+
+  it('finds the waypoints that are gone, in route order', () => {
+    let before = setWaypoint(routedRoute(), { kind: 'calculated', segment: 1, index: 1 }, W1);
+    before = setWaypoint(before, { kind: 'controlPoint', id: B.id }, W2);
+    before = setWaypoint(before, { kind: 'calculated', segment: 0, index: 1 }, W3);
+
+    const after = removeWaypoint(removeWaypoint(before, W1.id), W3.id);
+
+    expect(droppedWaypoints(before, after)).toEqual([W3, W1]);
   });
 });

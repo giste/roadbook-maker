@@ -54,5 +54,10 @@
     "message": "Este punto de control es un waypoint. Si lo quitas, también se quita su waypoint.",
     "cancel": "Cancelar",
     "confirm": "Quitar"
+  },
+  "droppedWaypoints": {
+    "title": "{count, plural, one {Se ha quitado # waypoint} other {Se han quitado # waypoints}}",
+    "message": "Su carretera ya no está en la ruta.",
+    "close": "Cerrar"
   }
 }

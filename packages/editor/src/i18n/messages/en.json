@@ -54,5 +54,10 @@
     "message": "This control point is a waypoint. Removing it also removes its waypoint.",
     "cancel": "Cancel",
     "confirm": "Remove"
+  },
+  "droppedWaypoints": {
+    "title": "{count, plural, one {# waypoint was removed} other {# waypoints were removed}}",
+    "message": "Their road is no longer on the route.",
+    "close": "Close"
   }
 }
