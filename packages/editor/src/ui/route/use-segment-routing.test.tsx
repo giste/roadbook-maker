@@ -114,12 +114,13 @@ describe('useSegmentRouting', () => {
     expect(routingServices.requests).toHaveLength(0);
   });
 
-  it('reports the line of a routed segment', async () => {
+  it('reports the routed path of a segment', async () => {
     const { routingServices, onRouted } = renderRouting(routeThrough(A, B));
+    const path = { coordinates: LINE, suggestedWaypoints: [1] };
 
-    await answer(routingServices.requests[0], ok({ coordinates: LINE, suggestedWaypoints: [] }));
+    await answer(routingServices.requests[0], ok(path));
 
-    expect(onRouted).toHaveBeenCalledWith({ from: A, to: B }, LINE);
+    expect(onRouted).toHaveBeenCalledWith({ from: A, to: B }, path);
   });
 
   it('routes a change once the segments have stayed the same for the debounce time', () => {

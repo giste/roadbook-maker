@@ -4,7 +4,6 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import {
   type ControlPoint,
-  type GeoPoint,
   pendingSegments,
   type Route,
   type SegmentEnds,
@@ -12,7 +11,7 @@ import {
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import type { RoutingProviderId } from '../../routing/routing-providers';
-import type { RoutingError } from '../../routing/routing-service';
+import type { RoutedPath, RoutingError } from '../../routing/routing-service';
 import { useApiKey } from '../api-key-context';
 import { useRoutingServiceFactory } from '../routing-service-context';
 
@@ -46,8 +45,8 @@ function segmentKey({ from, to }: SegmentEnds): string {
 
 /**
  * Routes the segments of `route` that need routing, with the saved API key, and reports
- * each line with `onRouted`; the caller gives it to the segment with `setSegmentGeometry`,
- * which ignores a line for a segment that changed in the meantime.
+ * each routed path with `onRouted`; the caller gives it to the segment with
+ * `setSegmentGeometry`, which ignores a line for a segment that changed in the meantime.
  *
  * Segments are routed once the segments that need routing have stayed the same for
  * {@link ROUTE_DEBOUNCE_MS}. A segment is never asked for twice at the same time. A segment
@@ -55,12 +54,12 @@ function segmentKey({ from, to }: SegmentEnds): string {
  * changes, so failures do not use up the quota.
  *
  * @param route - The route, as React state.
- * @param onRouted - Called with the ends of a segment and its line.
+ * @param onRouted - Called with the ends of a segment and its routed path.
  * @returns The segments that need routing and failed, with the reason.
  */
 export function useSegmentRouting(
   route: Route,
-  onRouted: (ends: SegmentEnds, geometry: readonly GeoPoint[]) => void,
+  onRouted: (ends: SegmentEnds, path: RoutedPath) => void,
 ): readonly SegmentFailure[] {
   const { key: apiKey } = useApiKey(PROVIDER_ID);
   const createService = useRoutingServiceFactory();
@@ -72,8 +71,8 @@ export function useSegmentRouting(
   const inFlight = useRef(new Set<string>());
   const [failures, setFailures] = useState<readonly Failure[]>([]);
   // An effect event, so a new onRouted on each render does not run the effect again.
-  const reportRouted = useEffectEvent((ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
-    onRouted(ends, geometry);
+  const reportRouted = useEffectEvent((ends: SegmentEnds, path: RoutedPath) => {
+    onRouted(ends, path);
   });
 
   useEffect(() => {
@@ -92,7 +91,7 @@ export function useSegmentRouting(
         .then((result) => {
           inFlight.current.delete(requestKey);
           if (result.ok) {
-            reportRouted(ends, result.value.coordinates);
+            reportRouted(ends, result.value);
             return;
           }
           const failure = { ends, error: result.error, segmentKey: key, apiKey };

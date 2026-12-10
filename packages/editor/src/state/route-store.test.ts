@@ -6,6 +6,7 @@ import {
   geoPoint,
   type GeoPoint,
   pendingSegments,
+  routeWaypoints,
   waypointId,
 } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
@@ -43,11 +44,19 @@ function pointId(store: ReturnType<typeof newStore>, index: number) {
   return point.id;
 }
 
-/** Routes the store's first pending segment along `line`, from its start to its end. */
-function routeFirstSegment(store: ReturnType<typeof newStore>, line: GeoPoint[]) {
+/**
+ * Routes the store's first pending segment along `line`, from its start to its end, with
+ * the router's `suggestedWaypoints` (indexes into the whole line, ends included).
+ */
+function routeFirstSegment(
+  store: ReturnType<typeof newStore>,
+  line: GeoPoint[],
+  suggestedWaypoints: number[] = [],
+) {
   const [ends] = pendingSegments(store.getState().route);
   if (ends === undefined) throw new Error('No segment needs routing');
-  store.getState().applyRouting(ends, [ends.from.position, ...line, ends.to.position]);
+  const coordinates = [ends.from.position, ...line, ends.to.position];
+  store.getState().applyRouting(ends, { coordinates, suggestedWaypoints });
 }
 
 describe('createRouteStore', () => {
@@ -187,6 +196,19 @@ describe('applyRouting', () => {
     expect(droppedCount).toBe(0);
   });
 
+  it('proposes a waypoint, with a new id, at each point the router suggests', () => {
+    const store = storeWith(A, B);
+    const first = at(-3.68, 40.42);
+    const second = at(-3.64, 40.47);
+
+    routeFirstSegment(store, [first, second], [2]);
+
+    const inner = routeWaypoints(store.getState().route).slice(1, -1);
+    expect(inner).toEqual([
+      { waypoint: { id: 'id-5', status: 'proposed', automatic: false }, position: second },
+    ]);
+  });
+
   it('counts the waypoints the new line drops, until the count is cleared', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)]);
@@ -209,7 +231,7 @@ describe('applyRouting', () => {
     store.getState().moveControlPoint(pointId(store, 1), C);
     const before = store.getState().route;
 
-    store.getState().applyRouting(ends, [A, B]);
+    store.getState().applyRouting(ends, { coordinates: [A, B], suggestedWaypoints: [1] });
 
     expect(store.getState().route).toBe(before);
   });
