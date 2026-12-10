@@ -24,6 +24,13 @@ import { useTranslations } from 'use-intl';
 import { useLogger } from '../logger-context';
 import type { BaseMap } from './base-maps';
 
+/**
+ * How an emphasized marker or point is drawn, besides being emphasized:
+ * - `tentative`: hollow, for one that is not decided yet.
+ * - `attention`: in the warning color, for one the user should check.
+ */
+export type MapVariant = 'tentative' | 'attention';
+
 /** A marker drawn on the map, identified by `id`. */
 export interface MapMarker {
   readonly id: string;
@@ -32,6 +39,8 @@ export interface MapMarker {
   readonly label?: string;
   /** Drawn as a rounded square instead of a circle, for markers that matter more. */
   readonly emphasized?: boolean;
+  /** How it is drawn if it is emphasized; ignored otherwise. */
+  readonly variant?: MapVariant;
 }
 
 /** A line drawn on the map, identified by `id`. */
@@ -52,6 +61,8 @@ export interface MapPoint {
   readonly position: GeoPoint;
   /** Drawn filled, over the others and at every zoom, for points that matter more. */
   readonly emphasized?: boolean;
+  /** How it is drawn if it is emphasized; ignored otherwise. */
+  readonly variant?: MapVariant;
 }
 
 /** Props of {@link MapView}. */
@@ -159,12 +170,28 @@ const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
  */
 const SELECTION_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
 
+/** The fill of the emphasized points in the `attention` variant: the warning role. */
+const ATTENTION_COLOR = LIGHT_COLOR_SCHEME.secondary;
+
 /** A MapLibre expression that is `emphasized` for the emphasized points and `plain` for the rest. */
 function ifEmphasized(
-  emphasized: string | number,
+  emphasized: string | number | ExpressionSpecification,
   plain: string | number,
 ): ExpressionSpecification {
   return ['case', ['get', 'emphasized'], emphasized, plain];
+}
+
+/**
+ * A MapLibre expression that is the value for the point's variant: `tentative`,
+ * `attention`, or `none` for an emphasized point with no variant. Used for emphasized
+ * points, inside {@link ifEmphasized}.
+ */
+function byVariant(
+  none: string | number,
+  tentative: string | number,
+  attention: string | number,
+): ExpressionSpecification {
+  return ['match', ['get', 'variant'], 'tentative', tentative, 'attention', attention, none];
 }
 
 /** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
@@ -197,6 +224,7 @@ function pointsData(points: readonly MapPoint[], selectedId: string | undefined)
         id: point.id,
         selected: point.id === selectedId,
         emphasized: point.emphasized ?? false,
+        variant: point.variant ?? 'none',
       },
       geometry: {
         type: 'Point' as const,
@@ -258,17 +286,27 @@ function addOverlayLayers(
   });
   // Light dots with a border in the line's color, so they read as points on the line, shown
   // when zoomed in. Emphasized points are filled with the line's color, like the markers,
-  // and shown at every zoom; the sort key draws them over the plain ones.
+  // and shown at every zoom; the sort key draws them over the plain ones. Tentative ones
+  // are hollow, with a thicker border; attention ones are filled with the warning color.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
     source: POINTS_SOURCE,
     layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
-      'circle-color': ifEmphasized(LINE_COLOR, LINE_CASING_COLOR),
+      'circle-color': ifEmphasized(
+        byVariant(LINE_COLOR, LINE_CASING_COLOR, ATTENTION_COLOR),
+        LINE_CASING_COLOR,
+      ),
       'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
-      'circle-stroke-color': ifEmphasized(LINE_CASING_COLOR, LINE_COLOR),
-      'circle-stroke-width': byZoom(ifEmphasized(2, 0), ifEmphasized(2, 1.5)),
+      'circle-stroke-color': ifEmphasized(
+        byVariant(LINE_CASING_COLOR, LINE_COLOR, LINE_CASING_COLOR),
+        LINE_COLOR,
+      ),
+      'circle-stroke-width': byZoom(
+        ifEmphasized(byVariant(2, 3, 2), 0),
+        ifEmphasized(byVariant(2, 3, 2), 1.5),
+      ),
     },
   });
 }
@@ -302,17 +340,28 @@ const MARKER_CLASS = 'maplibregl-marker';
 const MARKER_ELEMENT_CLASS = 'map-marker';
 const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
 const EMPHASIZED_MARKER_ELEMENT_CLASS = 'map-marker--emphasized';
+const VARIANT_MARKER_ELEMENT_CLASSES: Record<MapVariant, string> = {
+  tentative: 'map-marker--tentative',
+  attention: 'map-marker--attention',
+};
 
-/** Creates the element of a marker: a circle (or a rounded square) with `label` inside. */
+/**
+ * Creates the element of a marker: a circle (or a rounded square, if emphasized, drawn in
+ * its `variant`) with `label` inside.
+ */
 function createMarkerElement(
   label: string | undefined,
   selected: boolean,
   emphasized: boolean,
+  variant: MapVariant | undefined,
 ): HTMLElement {
   const element = document.createElement('div');
   element.classList.add(MARKER_ELEMENT_CLASS);
   if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
   if (emphasized) element.classList.add(EMPHASIZED_MARKER_ELEMENT_CLASS);
+  if (emphasized && variant !== undefined) {
+    element.classList.add(VARIANT_MARKER_ELEMENT_CLASSES[variant]);
+  }
   element.textContent = label ?? '';
   return element;
 }
@@ -500,8 +549,13 @@ export function MapView({
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.
   useEffect(() => {
     if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ id, position, label, emphasized }) => {
-      const element = createMarkerElement(label, id === selectedMarkerId, emphasized ?? false);
+    const placed = markers.map(({ id, position, label, emphasized, variant }) => {
+      const element = createMarkerElement(
+        label,
+        id === selectedMarkerId,
+        emphasized ?? false,
+        variant,
+      );
       const marker = new Marker({ element, draggable })
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);

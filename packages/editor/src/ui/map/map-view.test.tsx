@@ -430,6 +430,28 @@ describe('MapView', () => {
     ).toEqual([false, true]);
   });
 
+  it('draws the variant of emphasized markers, and ignores it for the others', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[
+          { ...MADRID, emphasized: true, variant: 'tentative' },
+          { ...TOLEDO, emphasized: true, variant: 'attention' },
+          { ...MADRID, id: 'plain', variant: 'attention' },
+        ]}
+      />,
+    );
+    loadMap();
+
+    const variantClasses = FakeMarker.placed().map((marker) =>
+      [...(marker.options.element?.classList ?? [])].filter(
+        (name) => name === 'map-marker--tentative' || name === 'map-marker--attention',
+      ),
+    );
+    expect(variantClasses).toEqual([['map-marker--tentative'], ['map-marker--attention'], []]);
+  });
+
   it('draws the markers again when the selection changes', () => {
     const { rerender } = renderWithProviders(
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
@@ -643,15 +665,33 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'p1',
-            properties: { id: 'p1', selected: false, emphasized: false },
+            properties: { id: 'p1', selected: false, emphasized: false, variant: 'none' },
             geometry: { type: 'Point', coordinates: [-3.8, 40.2] },
           },
           {
             type: 'Feature',
             id: 'p2',
-            properties: { id: 'p2', selected: false, emphasized: true },
+            properties: { id: 'p2', selected: false, emphasized: true, variant: 'none' },
             geometry: { type: 'Point', coordinates: [-3.9, 40.0] },
           },
+        ],
+      });
+    });
+
+    it('gives the source the variant of each point', () => {
+      const points: MapPoint[] = [
+        { id: 'p1', position: at(-3.8, 40.2), emphasized: true, variant: 'tentative' },
+        { id: 'p2', position: at(-3.9, 40.0), emphasized: true, variant: 'attention' },
+      ];
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={points} />,
+      );
+      loadMap();
+
+      expect(pointsData()).toMatchObject({
+        features: [
+          { properties: { variant: 'tentative' } },
+          { properties: { variant: 'attention' } },
         ],
       });
     });
@@ -669,17 +709,34 @@ describe('MapView', () => {
         // Emphasized points over plain ones.
         layout: { 'circle-sort-key': ['case', ['get', 'emphasized'], 1, 0] },
         paint: {
-          // Emphasized: primary with a light border, like the markers. Plain: the opposite.
+          // Emphasized: primary with a light border, like the markers; tentative: hollow;
+          // attention: the warning role. Plain: light with a primary border.
           'circle-color': [
             'case',
             ['get', 'emphasized'],
-            LIGHT_COLOR_SCHEME.primary,
+            [
+              'match',
+              ['get', 'variant'],
+              'tentative',
+              LIGHT_COLOR_SCHEME.onPrimary,
+              'attention',
+              LIGHT_COLOR_SCHEME.secondary,
+              LIGHT_COLOR_SCHEME.primary,
+            ],
             LIGHT_COLOR_SCHEME.onPrimary,
           ],
           'circle-stroke-color': [
             'case',
             ['get', 'emphasized'],
-            LIGHT_COLOR_SCHEME.onPrimary,
+            [
+              'match',
+              ['get', 'variant'],
+              'tentative',
+              LIGHT_COLOR_SCHEME.primary,
+              'attention',
+              LIGHT_COLOR_SCHEME.onPrimary,
+              LIGHT_COLOR_SCHEME.onPrimary,
+            ],
             LIGHT_COLOR_SCHEME.primary,
           ],
           // Plain points hidden up to zoom 12 and full size from zoom 15; emphasized points
@@ -698,9 +755,19 @@ describe('MapView', () => {
             ['linear'],
             ['zoom'],
             12,
-            ['case', ['get', 'emphasized'], 2, 0],
+            [
+              'case',
+              ['get', 'emphasized'],
+              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
+              0,
+            ],
             15,
-            ['case', ['get', 'emphasized'], 2, 1.5],
+            [
+              'case',
+              ['get', 'emphasized'],
+              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
+              1.5,
+            ],
           ],
         },
       });

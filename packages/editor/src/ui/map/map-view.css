@@ -37,3 +37,36 @@
 .map-marker--emphasized {
   border-radius: 6px;
 }
+
+/* A tentative emphasized marker, such as a waypoint that is only proposed: hollow, with a
+   dashed border in the primary color, so it reads as not decided yet. */
+.map-marker--tentative {
+  border: 2px dashed var(--beer-light-primary);
+  background: var(--beer-light-on-primary);
+  color: var(--beer-light-primary);
+}
+
+/* An emphasized marker that needs attention, such as a waypoint to review: filled with the
+   warning role, with an exclamation mark badge on its corner, so it does not rely on color
+   alone. MapLibre positions the element absolutely, so the badge is placed against it. */
+.map-marker--attention {
+  background: var(--beer-light-secondary);
+  color: var(--beer-light-on-secondary);
+}
+
+.map-marker--attention::after {
+  content: '!';
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--beer-light-on-secondary);
+  border-radius: 50%;
+  background: var(--beer-light-secondary);
+  color: var(--beer-light-on-secondary);
+  font: bold 10px / 1 var(--mantine-font-family);
+}
