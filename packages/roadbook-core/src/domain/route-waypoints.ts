@@ -5,7 +5,7 @@ import type { ControlPointId } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import type { GeoPoint } from './geo-point';
-import { type Route, type Segment, segmentWaypoints } from './route';
+import { POINT_SNAP_METRES, type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
@@ -88,12 +88,6 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
     ),
   };
 }
-
-/**
- * How close, in metres, a point of a line must be to where a waypoint goes on that line for
- * the waypoint to go on that point, instead of on a new point.
- */
-export const POINT_SNAP_METRES = 1;
 
 /**
  * Marks a place anywhere on a routed segment's line as a waypoint, such as a petrol station

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type ControlPoint, controlPointId } from './control-point';
+import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, geoPoint } from './geo-point';
 import { routeWaypoints, setWaypoint } from './route-waypoints';
 import { createWaypoint, type Waypoint, waypointId } from './waypoint';
@@ -364,10 +365,61 @@ describe('setSegmentGeometry with kept waypoints', () => {
     expect(routeWaypoints(route)).toEqual([{ waypoint: W1, position: northOfOld(2) }]);
   });
 
-  it('drops it when no point is near enough: its road is no longer on the route', () => {
-    const route = routedThrough(movedRoute(), northOfOld(WAYPOINT_MATCH_METRES + 1));
+  it('drops it when the line passes further away: its road is no longer on the route', () => {
+    const route = routedThrough(movedRoute(), at(-3.69, 40.41), at(-3.6, 40.3));
 
     expect(routeWaypoints(route)).toEqual([]);
+  });
+
+  describe('on a straight road, where no point of the line is near enough', () => {
+    // About 85 m west and east of OLD: the line passes through OLD with no point near it.
+    const WEST = at(OLD.lon - 0.001, OLD.lat);
+    const EAST = at(OLD.lon + 0.001, OLD.lat);
+
+    it('inserts a new point for it on the line', () => {
+      const line = routedThrough(movedRoute(), WEST, EAST).segments[0]?.geometry ?? [];
+      const inserted = line[2];
+
+      expect(line).toHaveLength(5);
+      expect([line[1]?.position, line[3]?.position]).toEqual([WEST, EAST]);
+      expect(inserted?.waypoint).toEqual(W1);
+      expect(distanceInMetres(inserted?.position ?? at(0, 0), OLD)).toBeLessThan(1);
+    });
+
+    it('drops it when that place is an end of the line', () => {
+      const route = setWaypoint(
+        routedRoute(A, B),
+        { kind: 'calculated', segment: 0, index: 1 },
+        W1,
+      );
+      // B moves just north of W1's place, and the new line comes to it from the north: the
+      // nearest place of the line is its end.
+      const end = northOfOld(WAYPOINT_MATCH_METRES - 1);
+      const moved = moveControlPoint(route, B.id, end);
+
+      const routed = setSegmentGeometry(moved, { from: A, to: { ...B, position: end } }, [
+        A.position,
+        northOfOld(500),
+        end,
+      ]);
+
+      expect(routeWaypoints(routed)).toEqual([]);
+    });
+
+    it('still proposes waypoints on the points the router suggested', () => {
+      const FAR = at(-3.6, 40.3);
+      const line = [A.position, WEST, EAST, FAR, MOVED_B.position];
+
+      const routed = setSegmentGeometry(movedRoute(), { from: A, to: MOVED_B }, line, {
+        indexes: [3],
+        newId: () => waypointId('p1'),
+      });
+
+      expect(routed.segments[0]?.geometry?.[4]).toEqual({
+        position: FAR,
+        waypoint: createWaypoint(waypointId('p1'), { status: 'proposed' }),
+      });
+    });
   });
 
   it('never puts it on an end of the line, which meets a control point', () => {
