@@ -386,3 +386,102 @@ describe('setSegmentGeometry with kept waypoints', () => {
     ]);
   });
 });
+
+describe('setSegmentGeometry with proposals', () => {
+  // A line from A to B with four inner points, about 1.1 km apart.
+  const LINE = [
+    A.position,
+    at(-3.69, 40.41),
+    at(-3.68, 40.42),
+    at(-3.67, 40.43),
+    at(-3.66, 40.44),
+    B.position,
+  ];
+
+  /** Makes ids p1, p2, … in order, like the editor's id generator. */
+  function idMaker() {
+    let count = 0;
+    return () => waypointId(`p${String(++count)}`);
+  }
+
+  /** A route through A and B whose segment needs routing. */
+  function pendingRoute(): Route {
+    return addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+  }
+
+  /** The line given to `route` with these suggestions. */
+  function routedWith(route: Route, indexes: number[], line = LINE): Route {
+    return setSegmentGeometry(route, { from: A, to: B }, line, { indexes, newId: idMaker() });
+  }
+
+  /** A proposed waypoint with the id `id`. */
+  function proposed(id: string): Waypoint {
+    return createWaypoint(waypointId(id), { status: 'proposed' });
+  }
+
+  it('puts a proposed waypoint on each suggested point, in route order', () => {
+    const route = routedWith(pendingRoute(), [1, 3]);
+
+    expect(routeWaypoints(route)).toEqual([
+      { waypoint: proposed('p1'), position: LINE[1] },
+      { waypoint: proposed('p2'), position: LINE[3] },
+    ]);
+  });
+
+  it('proposes none without suggestions', () => {
+    const route = setSegmentGeometry(pendingRoute(), { from: A, to: B }, LINE);
+
+    expect(routeWaypoints(route)).toEqual([]);
+  });
+
+  it.each([
+    { case: 'the start of the line', index: 0 },
+    { case: 'the end of the line', index: LINE.length - 1 },
+    { case: 'a point past the end', index: LINE.length },
+    { case: 'a negative index', index: -1 },
+  ])('skips $case', ({ index }) => {
+    expect(routeWaypoints(routedWith(pendingRoute(), [index]))).toEqual([]);
+  });
+
+  it('skips a suggestion near a waypoint the segment kept', () => {
+    const W1 = createWaypoint(waypointId('w1'));
+    let route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    route = moveControlPoint(route, B.id, B.position);
+    const old = lineBetween(A, B)[1] ?? at(0, 0);
+    // A point 2 m north of where W1 was, next to the one W1 moves onto.
+    const nearOld = at(old.lon, old.lat + 2 / 111_195);
+    const line = [A.position, old, nearOld, B.position];
+
+    const routed = routedWith(route, [2], line);
+
+    expect(routeWaypoints(routed)).toEqual([{ waypoint: W1, position: old }]);
+  });
+
+  it('skips a suggestion near a control point that is a waypoint', () => {
+    const W1 = createWaypoint(waypointId('w1'));
+    const route = setWaypoint(pendingRoute(), { kind: 'controlPoint', id: A.id }, W1);
+    // A point 2 m north of A.
+    const nearA = at(A.position.lon, A.position.lat + 2 / 111_195);
+    const line = [A.position, nearA, LINE[2] ?? at(0, 0), B.position];
+
+    const routed = setSegmentGeometry(route, { from: { ...A, waypoint: W1 }, to: B }, line, {
+      indexes: [1, 2],
+      newId: idMaker(),
+    });
+
+    expect(routeWaypoints(routed)).toEqual([
+      { waypoint: W1, position: A.position },
+      { waypoint: proposed('p1'), position: LINE[2] },
+    ]);
+  });
+
+  it('keeps only the first of two suggestions near each other', () => {
+    const first = LINE[2] ?? at(0, 0);
+    const second = at(first.lon, first.lat + 2 / 111_195);
+    const line = [A.position, LINE[1] ?? at(0, 0), first, second, B.position];
+
+    const route = routedWith(pendingRoute(), [2, 3], line);
+
+    expect(routeWaypoints(route)).toEqual([{ waypoint: proposed('p1'), position: first }]);
+  });
+});

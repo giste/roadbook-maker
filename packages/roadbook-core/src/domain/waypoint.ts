@@ -48,17 +48,20 @@ export interface Waypoint {
 }
 
 /**
- * Makes a new `confirmed` waypoint.
+ * Makes a new waypoint.
  *
  * @param id - Its id, created by the editor.
  * @param options - `automatic` if the route makes it rather than the user (`false` if
- *   absent).
+ *   absent); its `status` (`confirmed` if absent).
  */
 export function createWaypoint(
   id: WaypointId,
-  { automatic = false }: { automatic?: boolean } = {},
+  {
+    automatic = false,
+    status = 'confirmed',
+  }: { automatic?: boolean; status?: WaypointStatus } = {},
 ): Waypoint {
-  return { id, status: 'confirmed', automatic };
+  return { id, status, automatic };
 }
 
 /**

@@ -5,7 +5,7 @@ import type { ControlPoint, ControlPointId } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import type { GeoPoint } from './geo-point';
 import type { RoutePoint } from './route-point';
-import { markForReview, type PlacedWaypoint } from './waypoint';
+import { createWaypoint, markForReview, type PlacedWaypoint, type WaypointId } from './waypoint';
 
 /**
  * The line between two consecutive control points of a {@link Route}: routed, or waiting
@@ -209,6 +209,50 @@ function lineWithKeptWaypoints(
   return points;
 }
 
+/** Where the router suggests waypoints on a new line, and how to make their ids. */
+export interface WaypointProposals {
+  /** Indexes into the line, as the router gave them. */
+  readonly indexes: readonly number[];
+  /** Makes the id of each new waypoint. */
+  readonly newId: () => WaypointId;
+}
+
+/**
+ * Whether a waypoint is within {@link WAYPOINT_MATCH_METRES} of `position`: one on `points`
+ * or one of `others`.
+ */
+function hasWaypointNear(
+  points: readonly RoutePoint[],
+  others: readonly GeoPoint[],
+  position: GeoPoint,
+): boolean {
+  const waypoints = points.flatMap((point) =>
+    point.waypoint === undefined ? [] : [point.position],
+  );
+  return [...waypoints, ...others].some(
+    (other) => distanceInMetres(other, position) <= WAYPOINT_MATCH_METRES,
+  );
+}
+
+/**
+ * Puts a `proposed` waypoint on each suggested inner point of `points`, unless a waypoint is
+ * already near: on the line, or at `endWaypoints`, the positions of the line's control
+ * points that are waypoints. Suggestions that are not inner points are skipped.
+ */
+function addProposedWaypoints(
+  points: RoutePoint[],
+  endWaypoints: readonly GeoPoint[],
+  { indexes, newId }: WaypointProposals,
+): void {
+  for (const index of indexes) {
+    const point = points[index];
+    const isInner = index > 0 && index < points.length - 1;
+    if (!isInner || point === undefined || point.waypoint !== undefined) continue;
+    if (hasWaypointNear(points, endWaypoints, point.position)) continue;
+    points[index] = { ...point, waypoint: createWaypoint(newId(), { status: 'proposed' }) };
+  }
+}
+
 /**
  * Gives the segment between `ends.from` and `ends.to` its line. It applies only if that
  * segment still exists, still needs routing, and both points are still where they were
@@ -217,17 +261,20 @@ function lineWithKeptWaypoints(
  *
  * The waypoints the segment kept move onto the new line, keeping their ids: each to the
  * nearest free inner point within {@link WAYPOINT_MATCH_METRES} of its old position. The
- * others are dropped.
+ * others are dropped. Then each suggested point gets a `proposed` waypoint, unless a
+ * waypoint is already that near.
  *
  * @param ends - The control points the line was asked for, as {@link pendingSegments}
  *   gave them.
  * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it.
+ * @param proposals - Where the router suggests waypoints; none if absent.
  * @returns A new route, or `route` itself if the answer no longer applies.
  */
 export function setSegmentGeometry(
   route: Route,
   ends: SegmentEnds,
   geometry: readonly GeoPoint[],
+  proposals?: WaypointProposals,
 ): Route {
   const { controlPoints, segments } = route;
   const index = segments.findIndex(
@@ -237,12 +284,21 @@ export function setSegmentGeometry(
       samePoint(controlPoints[i + 1], ends.to),
   );
   if (index === -1) return route;
+  const segment = segments[index];
+  // It exists and needs routing, as findIndex checked; this narrows it for the compiler.
+  if (segment?.geometry !== null) return route;
+
+  const points = lineWithKeptWaypoints(geometry, segment.keptWaypoints);
+  if (proposals !== undefined) {
+    // The control points as they are now: their waypoints may have changed since the line
+    // was asked for.
+    const endWaypoints = [controlPoints[index], controlPoints[index + 1]].flatMap((point) =>
+      point?.waypoint === undefined ? [] : [point.position],
+    );
+    addProposedWaypoints(points, endWaypoints, proposals);
+  }
   return {
     controlPoints,
-    segments: segments.map((segment, i) =>
-      i === index && segment.geometry === null
-        ? { geometry: lineWithKeptWaypoints(geometry, segment.keptWaypoints) }
-        : segment,
-    ),
+    segments: segments.map((s, i) => (i === index ? { geometry: points } : s)),
   };
 }

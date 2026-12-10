@@ -20,6 +20,12 @@ describe('createWaypoint', () => {
     });
   });
 
+  it('makes a waypoint with the given status', () => {
+    expect(createWaypoint(waypointId('w1'), { status: 'proposed' })).toMatchObject({
+      status: 'proposed',
+    });
+  });
+
   it('makes an automatic waypoint', () => {
     expect(createWaypoint(waypointId('w1'), { automatic: true })).toMatchObject({
       automatic: true,
