@@ -172,7 +172,7 @@ The rule for every action in the app, so the same kind of action always looks th
 - **Text button** (`Button`): the main action of a form or dialog, and actions with no obvious icon or that are rarely used.
 - **Icon and text** (`Button` with `leftSection`, `size="compact-sm"`): an action that must be clear in a small space, such as the action of an alert.
 
-**Every icon button** has an accessible name (`aria-label`) and a `Tooltip` with the same translated text, so screen readers and mouse users both know what it does. A disabled icon button explains why in its tooltip; the tooltip goes on a wrapper element, since a disabled button gets no pointer events.
+**Every icon button is an `IconAction`** (`src/ui/icon-action.tsx`): an `ActionIcon` whose `label` is both its accessible name (`aria-label`) and its `Tooltip`, so screen readers and mouse users both know what it does. The tooltip opens on hover and on keyboard focus (Mantine's opens only on hover by default). It is `light` unless another variant is given. With a `disabledReason`, it is disabled and its tooltip says why: it uses `data-disabled` and `aria-disabled` rather than `disabled`, as Mantine recommends for buttons with a tooltip, so it stays focusable and its tooltip still opens, and the tooltip is its accessible description.
 
 **Where the app uses each** (applied in the side panel; dialogs and Settings already follow it):
 
