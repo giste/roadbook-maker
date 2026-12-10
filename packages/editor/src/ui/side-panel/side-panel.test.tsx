@@ -187,14 +187,24 @@ describe('SidePanel', () => {
       expect(screen.queryByRole('button', { name: 'Make waypoint' })).not.toBeInTheDocument();
     });
 
-    it('keeps the waypoint of the first or last control point: its button is disabled', () => {
+    it('keeps the waypoint of the first or last control point: its button is disabled', async () => {
       const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
-      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+      const { onRemoveWaypoint } = renderPanel(
+        { kind: 'controlPoint', id: MADRID.id },
+        { withRoute },
+      );
+      const button = screen.getByRole('button', { name: 'Remove waypoint' });
 
-      expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
-      expect(
-        screen.getByText('The start and the finish are always waypoints.'),
-      ).toBeInTheDocument();
+      fireEvent.click(button);
+      fireEvent.focus(button);
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(onRemoveWaypoint).not.toHaveBeenCalled();
+      // The reason is in its tooltip, and is its description for screen readers.
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'The start and the finish are always waypoints.',
+      );
+      expect(button).toHaveAccessibleDescription('The start and the finish are always waypoints.');
     });
 
     it('asks to remove the waypoint of a calculated point that is one', () => {

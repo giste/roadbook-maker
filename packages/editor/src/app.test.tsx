@@ -240,8 +240,10 @@ describe('App', () => {
     fireEvent.dblClick(element);
 
     expect(emphasizedFlags()).toEqual([true, true]);
-    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toBeDisabled();
-    expect(screen.getByText('The start and the finish are always waypoints.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove waypoint' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('removes an end point without asking: its waypoint is automatic', () => {
