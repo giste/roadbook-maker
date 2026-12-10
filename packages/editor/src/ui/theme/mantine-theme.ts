@@ -5,7 +5,8 @@
  * The Mantine adapter of the Giste beer palette (`@giste/theme`).
  *
  * It lives in the editor until another app needs it (AGENTS.md §7.1). It has two parts:
- * - {@link beerTheme}: the beer shades as Mantine colors, with a primary color that is
+ * - {@link beerTheme}: the beer shades as Mantine colors, and the palette's roles
+ *   (`primary`, `secondary`, `tertiary`, `error`) as Mantine colors made of them. Primary is
  *   bock in the light scheme and tripel in the dark one, as in Roadbook Navigator.
  * - {@link beerCssVariablesResolver}: maps the palette's Material 3 roles (surface,
  *   onSurface, error, …) to the CSS variables Mantine components read, and publishes the
@@ -31,8 +32,14 @@ export const beerTheme = createTheme({
     straw: STRAW_SHADES,
     sage: SAGE_SHADES,
     kriek: KRIEK_SHADES,
-    // A virtual color takes its shades from another color, depending on the scheme.
+    // The palette's Material 3 roles as Mantine colors, so components name a role
+    // (`color="secondary"`), never a beer. A virtual color takes its shades from another
+    // color, depending on the scheme: primary is bock in light and tripel in dark. The
+    // others keep their beer in both, in the shade of `primaryShade`.
     primary: virtualColor({ name: 'primary', light: 'bock', dark: 'tripel' }),
+    secondary: STRAW_SHADES,
+    tertiary: SAGE_SHADES,
+    error: KRIEK_SHADES,
   },
   primaryColor: 'primary',
   // Shade 6 is tone 40 (bock), shade 2 is tone 80, the Material 3 tones of primary.

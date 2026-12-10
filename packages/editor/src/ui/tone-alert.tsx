@@ -7,13 +7,13 @@ import { Alert, type AlertProps } from '@mantine/core';
 export type Tone = 'success' | 'warning' | 'error';
 
 /**
- * The color of each tone: sage, straw and kriek are the beer theme's green, amber and red
- * (src/ui/theme/mantine-theme.ts).
+ * The theme role of each tone (src/ui/theme/mantine-theme.ts): tertiary is sage, the green;
+ * secondary is straw, the amber; error is kriek, the red.
  */
 export const TONE_COLOR: Record<Tone, string> = {
-  success: 'sage',
-  warning: 'straw',
-  error: 'kriek',
+  success: 'tertiary',
+  warning: 'secondary',
+  error: 'error',
 };
 
 /** Props of {@link ToneAlert}: those of Mantine's `Alert`, with a tone instead of a color. */

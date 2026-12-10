@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { BOCK_SHADES, DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
+import {
+  BOCK_SHADES,
+  DARK_COLOR_SCHEME,
+  KRIEK_SHADES,
+  LIGHT_COLOR_SCHEME,
+  SAGE_SHADES,
+  STRAW_SHADES,
+} from '@giste/theme';
 import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +20,12 @@ const theme = mergeMantineTheme(DEFAULT_THEME, beerTheme);
 describe('beerTheme', () => {
   it('has the beer shades as Mantine colors', () => {
     expect(theme.colors.bock).toEqual(BOCK_SHADES);
+  });
+
+  it('has the secondary, tertiary and error roles as straw, sage and kriek', () => {
+    expect(theme.colors.secondary).toEqual(STRAW_SHADES);
+    expect(theme.colors.tertiary).toEqual(SAGE_SHADES);
+    expect(theme.colors.error).toEqual(KRIEK_SHADES);
   });
 
   it('uses bock as the primary color in light and tripel in dark', () => {
