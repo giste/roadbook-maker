@@ -24,7 +24,7 @@ First goal (MVP), delivered as small steps:
 - [x] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
 - [x] **5.** Mark points of the route as waypoints, kept when the route is calculated again.
 - [x] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
-- [ ] **5c.** Add a waypoint anywhere on the route, by double-clicking the line.
+- [x] **5c.** Add a waypoint anywhere on the route, by double-clicking the line.
 - [ ] **6.** Route length and distance per segment.
 - [ ] **7.** Save and open the roadbook as JSON (format version 1).
 
