@@ -68,5 +68,13 @@
     "title": "{count, plural, one {# waypoint was removed} other {# waypoints were removed}}",
     "message": "Their road is no longer on the route.",
     "close": "Close"
+  },
+  "waypointList": {
+    "title": "Waypoints",
+    "total": "Total",
+    "fromPrevious": "From previous",
+    "calculating": "Calculating…",
+    "select": "Select waypoint {number}",
+    "needsReview": "Needs review"
   }
 }
