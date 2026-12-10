@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { IntlProvider } from 'use-intl';
+import { describe, expect, it } from 'vitest';
+
+import type { AppLocale } from '../i18n/locales';
+import { useFormatDistance } from './use-format-distance';
+
+/** The distance formatter of `locale`. */
+function formatterIn(locale: AppLocale) {
+  function wrapper({ children }: { children: ReactNode }) {
+    return (
+      <IntlProvider locale={locale} messages={{}}>
+        {children}
+      </IntlProvider>
+    );
+  }
+  return renderHook(() => useFormatDistance(), { wrapper }).result.current;
+}
+
+describe('useFormatDistance', () => {
+  it('formats metres as kilometres with two decimals', () => {
+    const format = formatterIn('en');
+
+    expect(format(1234)).toBe('1.23 km');
+    expect(format(0)).toBe('0.00 km');
+    expect(format(45)).toBe('0.05 km');
+  });
+
+  it('rounds to the nearest hundredth of a kilometre', () => {
+    expect(formatterIn('en')(1235.1)).toBe('1.24 km');
+  });
+
+  it('formats in the app language', () => {
+    expect(formatterIn('es')(1234)).toBe('1,23 km');
+  });
+});
