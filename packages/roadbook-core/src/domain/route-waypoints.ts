@@ -129,12 +129,12 @@ export function removeWaypoint(route: Route, id: WaypointId): Route {
 }
 
 /**
- * Marks the waypoint with `id` as reviewed: the user checked it after its point moved, so
- * it is `confirmed` again.
+ * Makes the waypoint with `id` `confirmed`: the user accepted a proposed waypoint, or
+ * checked one that needed review after its point moved.
  *
  * @returns A new route, or `route` itself if no point has that waypoint.
  */
-export function markWaypointReviewed(route: Route, id: WaypointId): Route {
+export function confirmWaypoint(route: Route, id: WaypointId): Route {
   return changePointOfWaypoint(route, id, (point) =>
     point.waypoint === undefined
       ? point

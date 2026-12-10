@@ -14,10 +14,10 @@ export { type ControlPoint, controlPointId, type ControlPointId } from './domain
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { type RoutePoint } from './domain/route-point';
 export {
+  confirmWaypoint,
   droppedWaypoints,
   ensureEndWaypoints,
   isEndControlPoint,
-  markWaypointReviewed,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,

@@ -25,7 +25,7 @@ So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, 
 `createRouteStore({ newId })` (`src/state/route-store.ts`) makes a plain Zustand store, with no React, that holds the route the user is editing and `droppedCount`, the waypoints routing removed since the user last closed the alert about them. Every change to the route goes through its actions (AGENTS.md §4), which call the domain functions of `@roadbook-maker/core`:
 
 - `addControlPoint(position)`, `moveControlPoint(id, position)`, `removeControlPoint(id)`: change the control points. Adding and removing call `ensureEndWaypoints`, so the first and last points always have a waypoint.
-- `setWaypoint(at)`, `removeWaypoint(id)`, `toggleWaypoint(at)`, `markWaypointReviewed(id)`: change the waypoints. Removing the waypoint of an end gives it a new automatic one, and `toggleWaypoint` leaves the ends as they are.
+- `setWaypoint(at)`, `removeWaypoint(id)`, `toggleWaypoint(at)`, `markWaypointReviewed(id)`, `acceptWaypoint(id)`: change the waypoints. Marking as reviewed and accepting both make the waypoint `confirmed` (`confirmWaypoint`). Removing the waypoint of an end gives it a new automatic one, and `toggleWaypoint` leaves the ends as they are.
 - `applyRouting(ends, path)`: gives a segment its routed line (`setSegmentGeometry`), with a `proposed` waypoint (new id) at each of the path's `suggestedWaypoints`, and adds the waypoints it dropped to `droppedCount`, counted on the current route. `clearDroppedCount()` sets it back to zero.
 
 New ids come from `newId`, an `IdGenerator` port (`src/ports/id-generator.ts`): the app gives `crypto.randomUUID`, and the tests give a counter, so they can predict the ids. The tests use the store directly, with `getState()`.

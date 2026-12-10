@@ -3,6 +3,7 @@
 
 import {
   addControlPoint,
+  confirmWaypoint,
   controlPointId,
   type ControlPointId,
   createWaypoint,
@@ -11,7 +12,6 @@ import {
   ensureEndWaypoints,
   type GeoPoint,
   isEndControlPoint,
-  markWaypointReviewed,
   moveControlPoint,
   removeControlPoint,
   removeWaypoint,
@@ -53,6 +53,8 @@ export interface RouteState {
   readonly toggleWaypoint: (at: RoutePointRef) => void;
   /** Marks a waypoint as reviewed, once the user checked it after its point moved. */
   readonly markWaypointReviewed: (id: WaypointId) => void;
+  /** Accepts a proposed waypoint: it becomes one the user wants. */
+  readonly acceptWaypoint: (id: WaypointId) => void;
   /**
    * Gives a segment the line the router found, with proposed waypoints where the router
    * suggests them, and counts the waypoints the new line drops. A line for a segment that
@@ -126,7 +128,11 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
       },
 
       markWaypointReviewed: (id) => {
-        updateRoute((route) => markWaypointReviewed(route, id));
+        updateRoute((route) => confirmWaypoint(route, id));
+      },
+
+      acceptWaypoint: (id) => {
+        updateRoute((route) => confirmWaypoint(route, id));
       },
 
       applyRouting: (ends, { coordinates, suggestedWaypoints }) => {

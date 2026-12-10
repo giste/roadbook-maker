@@ -184,6 +184,20 @@ describe('markWaypointReviewed', () => {
   });
 });
 
+describe('acceptWaypoint', () => {
+  it('confirms a proposed waypoint', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, [at(-3.65, 40.45)], [1]);
+    const proposal = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    if (proposal === undefined) throw new Error('No proposed waypoint');
+
+    store.getState().acceptWaypoint(proposal.id);
+
+    const waypoint = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    expect(waypoint).toEqual({ ...proposal, status: 'confirmed' });
+  });
+});
+
 describe('applyRouting', () => {
   it('gives the segment its line, dropping no waypoints', () => {
     const store = storeWith(A, B);
