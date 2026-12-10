@@ -11,6 +11,12 @@ export interface RoutedPath {
    * coordinate is a `serviceError`.
    */
   readonly coordinates: readonly GeoPoint[];
+  /**
+   * Where the service suggests a waypoint, such as at a turn: indexes into
+   * {@link coordinates}, in route order. Empty if it suggests none. The adapter decides which
+   * of the service's instructions deserve one.
+   */
+  readonly suggestedWaypoints: readonly number[];
 }
 
 /** Why a route could not be computed. The UI maps each `kind` to a text for the user. */

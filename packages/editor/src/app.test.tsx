@@ -415,7 +415,9 @@ describe('App', () => {
       await act(async () => {
         // A line with two calculated points between its ends.
         const middle = [at(-3.68, 40.42), at(-3.64, 40.47)];
-        request?.answer(ok({ coordinates: [request.from, ...middle, request.to] }));
+        request?.answer(
+          ok({ coordinates: [request.from, ...middle, request.to], suggestedWaypoints: [] }),
+        );
         await Promise.resolve();
       });
 
@@ -494,7 +496,12 @@ describe('App', () => {
     });
     const request = routingServices.requests[0];
     await act(async () => {
-      request?.answer(ok({ coordinates: [request.from, at(-3.65, 40.45), request.to] }));
+      request?.answer(
+        ok({
+          coordinates: [request.from, at(-3.65, 40.45), request.to],
+          suggestedWaypoints: [],
+        }),
+      );
       await Promise.resolve();
     });
     if (map !== undefined) {
@@ -609,7 +616,12 @@ describe('App', () => {
       });
       const request = routingServices.requests[1];
       await act(async () => {
-        request?.answer(ok({ coordinates: [request.from, at(-3.55, 40.55), request.to] }));
+        request?.answer(
+          ok({
+            coordinates: [request.from, at(-3.55, 40.55), request.to],
+            suggestedWaypoints: [],
+          }),
+        );
         await Promise.resolve();
       });
 

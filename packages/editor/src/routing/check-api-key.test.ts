@@ -16,7 +16,7 @@ function failingWith(error: RoutingError): RoutingService {
 describe('checkApiKey', () => {
   it('is valid when the service returns a route', async () => {
     const service: RoutingService = {
-      route: () => Promise.resolve(ok({ coordinates: [] })),
+      route: () => Promise.resolve(ok({ coordinates: [], suggestedWaypoints: [] })),
     };
     expect(await checkApiKey(service)).toBe('valid');
   });

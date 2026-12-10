@@ -47,5 +47,5 @@ export function parseDirectionsResponse(body: unknown): Result<RoutedPath, Routi
   }
   if (coordinates.length === 0) return invalid;
 
-  return ok({ coordinates });
+  return ok({ coordinates, suggestedWaypoints: [] });
 }

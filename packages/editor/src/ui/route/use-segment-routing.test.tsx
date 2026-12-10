@@ -117,7 +117,7 @@ describe('useSegmentRouting', () => {
   it('reports the line of a routed segment', async () => {
     const { routingServices, onRouted } = renderRouting(routeThrough(A, B));
 
-    await answer(routingServices.requests[0], ok({ coordinates: LINE }));
+    await answer(routingServices.requests[0], ok({ coordinates: LINE, suggestedWaypoints: [] }));
 
     expect(onRouted).toHaveBeenCalledWith({ from: A, to: B }, LINE);
   });
