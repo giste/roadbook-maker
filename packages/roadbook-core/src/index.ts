@@ -16,11 +16,13 @@ export { type RoutePoint } from './domain/route-point';
 export {
   droppedWaypoints,
   ensureEndWaypoints,
+  isEndControlPoint,
   markWaypointReviewed,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
+  waypointAt,
 } from './domain/route-waypoints';
 export {
   addControlPoint,

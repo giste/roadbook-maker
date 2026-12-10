@@ -16,10 +16,12 @@ import {
 import {
   droppedWaypoints,
   ensureEndWaypoints,
+  isEndControlPoint,
   markWaypointReviewed,
   removeWaypoint,
   routeWaypoints,
   setWaypoint,
+  waypointAt,
 } from './route-waypoints';
 import { createWaypoint, markForReview, waypointId } from './waypoint';
 
@@ -49,6 +51,56 @@ function routedRoute(): Route {
   }
   return route;
 }
+
+describe('isEndControlPoint', () => {
+  it('is true for the first and the last control points', () => {
+    const route = routedRoute();
+
+    expect(isEndControlPoint(route, A.id)).toBe(true);
+    expect(isEndControlPoint(route, C.id)).toBe(true);
+  });
+
+  it('is false for a control point in between', () => {
+    expect(isEndControlPoint(routedRoute(), B.id)).toBe(false);
+  });
+
+  it('is false for an unknown control point and for an empty route', () => {
+    expect(isEndControlPoint(routedRoute(), controlPointId('x'))).toBe(false);
+    expect(isEndControlPoint(EMPTY_ROUTE, A.id)).toBe(false);
+  });
+});
+
+describe('waypointAt', () => {
+  it('finds the waypoint of a control point', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+
+    expect(waypointAt(route, { kind: 'controlPoint', id: B.id })).toBe(W1);
+  });
+
+  it('finds the waypoint of a calculated point', () => {
+    const ref = { kind: 'calculated', segment: 1, index: 2 } as const;
+    const route = setWaypoint(routedRoute(), ref, W1);
+
+    expect(waypointAt(route, ref)).toBe(W1);
+  });
+
+  it('finds nothing on a plain point', () => {
+    const route = routedRoute();
+
+    expect(waypointAt(route, { kind: 'controlPoint', id: B.id })).toBeUndefined();
+    expect(waypointAt(route, { kind: 'calculated', segment: 1, index: 2 })).toBeUndefined();
+  });
+
+  it('finds nothing where there is no such point', () => {
+    const route = routedRoute();
+    const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+
+    expect(waypointAt(route, { kind: 'controlPoint', id: controlPointId('x') })).toBeUndefined();
+    expect(waypointAt(route, { kind: 'calculated', segment: 5, index: 1 })).toBeUndefined();
+    expect(waypointAt(route, { kind: 'calculated', segment: 1, index: 9 })).toBeUndefined();
+    expect(waypointAt(pending, { kind: 'calculated', segment: 0, index: 1 })).toBeUndefined();
+  });
+});
 
 describe('setWaypoint', () => {
   it('marks a control point as a waypoint', () => {

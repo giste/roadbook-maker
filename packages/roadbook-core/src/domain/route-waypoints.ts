@@ -34,6 +34,23 @@ function withPoint(segment: Segment, index: number, point: RoutePoint): Segment 
   return { geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
 }
 
+/** Whether the control point `id` is the first or the last of `route`. */
+export function isEndControlPoint(route: Route, id: ControlPointId): boolean {
+  const { controlPoints } = route;
+  return controlPoints[0]?.id === id || controlPoints.at(-1)?.id === id;
+}
+
+/**
+ * The waypoint on the point `at` of `route`, or `undefined` if that point is not a waypoint
+ * or there is no such point.
+ */
+export function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
+  if (at.kind === 'controlPoint') {
+    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
+  }
+  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
+}
+
 /**
  * Marks a point of the route as a waypoint. A calculated point must be one between the
  * ends of a routed segment's line: the ends meet the control points, so a waypoint there

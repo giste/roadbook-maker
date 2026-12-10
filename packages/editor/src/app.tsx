@@ -15,17 +15,18 @@ import {
   droppedWaypoints,
   type ControlPointId,
   type GeoPoint,
+  isEndControlPoint,
   moveControlPoint,
   removeControlPoint,
   markWaypointReviewed,
   removeWaypoint,
   type Route,
   type RoutePointRef,
-  type Waypoint,
   type WaypointId,
   type SegmentEnds,
   setSegmentGeometry,
   setWaypoint,
+  waypointAt,
   waypointId,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
@@ -66,20 +67,6 @@ const SIDE_PANEL_WIDTH = 360;
  */
 function withEndWaypoints(route: Route): Route {
   return ensureEndWaypoints(route, () => waypointId(crypto.randomUUID()));
-}
-
-/** Whether the control point `id` is the first or the last of `route`. */
-function isEnd(route: Route, id: ControlPointId): boolean {
-  const { controlPoints } = route;
-  return controlPoints[0]?.id === id || controlPoints.at(-1)?.id === id;
-}
-
-/** The waypoint on the point `at` of `route`, if it is one. */
-function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
-  if (at.kind === 'controlPoint') {
-    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
-  }
-  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
 }
 
 /** A calculated point drawn on the map, with where it is in the route. */
@@ -247,7 +234,7 @@ export function App() {
    * control points are always waypoints, so theirs stays.
    */
   function toggleWaypoint(at: RoutePointRef) {
-    if (at.kind === 'controlPoint' && isEnd(route, at.id)) return;
+    if (at.kind === 'controlPoint' && isEndControlPoint(route, at.id)) return;
     const waypoint = waypointAt(route, at);
     if (waypoint === undefined) handleSetWaypoint(at);
     else handleRemoveWaypoint(waypoint.id);
