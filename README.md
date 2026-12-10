@@ -25,7 +25,7 @@ First goal (MVP), delivered as small steps:
 - [x] **5.** Mark points of the route as waypoints, kept when the route is calculated again.
 - [x] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
 - [x] **5c.** Add a waypoint anywhere on the route, by double-clicking the line.
-- [ ] **6.** Route length and distance per segment.
+- [ ] **6.** Waypoint list with distances: from the previous waypoint, and total.
 - [ ] **7.** Save and open the roadbook as JSON (format version 1).
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
