@@ -76,6 +76,7 @@ describe('OpenRouteServiceRouting', () => {
           { lon: -3.7, lat: 40.42 },
           { lon: -3.6883, lat: 40.4531 },
         ],
+        suggestedWaypoints: [],
       },
     });
   });

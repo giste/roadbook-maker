@@ -6,6 +6,7 @@ import {
   geoPoint,
   type GeoPoint,
   pendingSegments,
+  routeWaypoints,
   waypointId,
 } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
@@ -43,11 +44,19 @@ function pointId(store: ReturnType<typeof newStore>, index: number) {
   return point.id;
 }
 
-/** Routes the store's first pending segment along `line`, from its start to its end. */
-function routeFirstSegment(store: ReturnType<typeof newStore>, line: GeoPoint[]) {
+/**
+ * Routes the store's first pending segment along `line`, from its start to its end, with
+ * the router's `suggestedWaypoints` (indexes into the whole line, ends included).
+ */
+function routeFirstSegment(
+  store: ReturnType<typeof newStore>,
+  line: GeoPoint[],
+  suggestedWaypoints: number[] = [],
+) {
   const [ends] = pendingSegments(store.getState().route);
   if (ends === undefined) throw new Error('No segment needs routing');
-  store.getState().applyRouting(ends, [ends.from.position, ...line, ends.to.position]);
+  const coordinates = [ends.from.position, ...line, ends.to.position];
+  store.getState().applyRouting(ends, { coordinates, suggestedWaypoints });
 }
 
 describe('createRouteStore', () => {
@@ -87,7 +96,7 @@ describe('moveControlPoint', () => {
 
     const point = store.getState().route.controlPoints[1];
     expect(point?.position).toEqual(C);
-    expect(point?.waypoint?.needsReview).toBe(true);
+    expect(point?.waypoint?.status).toBe('needsReview');
   });
 });
 
@@ -110,7 +119,7 @@ describe('setWaypoint and removeWaypoint', () => {
 
     store.getState().setWaypoint(ref);
     const waypoint = store.getState().route.controlPoints[1]?.waypoint;
-    expect(waypoint).toEqual({ id: 'id-7', needsReview: false, automatic: false });
+    expect(waypoint).toEqual({ id: 'id-7', status: 'confirmed', automatic: false });
 
     store.getState().removeWaypoint(waypointId('id-7'));
     expect(store.getState().route.controlPoints[1]?.waypoint).toBeUndefined();
@@ -171,7 +180,21 @@ describe('markWaypointReviewed', () => {
 
     store.getState().markWaypointReviewed(waypoint.id);
 
-    expect(store.getState().route.controlPoints[1]?.waypoint?.needsReview).toBe(false);
+    expect(store.getState().route.controlPoints[1]?.waypoint?.status).toBe('confirmed');
+  });
+});
+
+describe('acceptWaypoint', () => {
+  it('confirms a proposed waypoint', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, [at(-3.65, 40.45)], [1]);
+    const proposal = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    if (proposal === undefined) throw new Error('No proposed waypoint');
+
+    store.getState().acceptWaypoint(proposal.id);
+
+    const waypoint = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    expect(waypoint).toEqual({ ...proposal, status: 'confirmed' });
   });
 });
 
@@ -185,6 +208,19 @@ describe('applyRouting', () => {
     const { route, droppedCount } = store.getState();
     expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, middle, B]);
     expect(droppedCount).toBe(0);
+  });
+
+  it('proposes a waypoint, with a new id, at each point the router suggests', () => {
+    const store = storeWith(A, B);
+    const first = at(-3.68, 40.42);
+    const second = at(-3.64, 40.47);
+
+    routeFirstSegment(store, [first, second], [2]);
+
+    const inner = routeWaypoints(store.getState().route).slice(1, -1);
+    expect(inner).toEqual([
+      { waypoint: { id: 'id-5', status: 'proposed', automatic: false }, position: second },
+    ]);
   });
 
   it('counts the waypoints the new line drops, until the count is cleared', () => {
@@ -209,7 +245,7 @@ describe('applyRouting', () => {
     store.getState().moveControlPoint(pointId(store, 1), C);
     const before = store.getState().route;
 
-    store.getState().applyRouting(ends, [A, B]);
+    store.getState().applyRouting(ends, { coordinates: [A, B], suggestedWaypoints: [1] });
 
     expect(store.getState().route).toBe(before);
   });

@@ -14,10 +14,10 @@ export { type ControlPoint, controlPointId, type ControlPointId } from './domain
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { type RoutePoint } from './domain/route-point';
 export {
+  confirmWaypoint,
   droppedWaypoints,
   ensureEndWaypoints,
   isEndControlPoint,
-  markWaypointReviewed,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,
@@ -37,6 +37,7 @@ export {
   type SegmentEnds,
   setSegmentGeometry,
   WAYPOINT_MATCH_METRES,
+  type WaypointProposals,
 } from './domain/route';
 export {
   createWaypoint,
@@ -45,5 +46,6 @@ export {
   type Waypoint,
   waypointId,
   type WaypointId,
+  type WaypointStatus,
 } from './domain/waypoint';
 export { err, ok, type Err, type Ok, type Result } from './result';

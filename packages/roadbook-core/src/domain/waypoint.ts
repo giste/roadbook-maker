@@ -23,6 +23,15 @@ export function waypointId(value: string): WaypointId {
 }
 
 /**
+ * Where a waypoint stands with the user:
+ * - `proposed`: the route suggested it, for example at a turn; the user has not accepted it.
+ * - `confirmed`: the user made it or accepted it.
+ * - `needsReview`: the user should check it again, for example because its point moved and
+ *   its tulip may no longer match the roads.
+ */
+export type WaypointStatus = 'proposed' | 'confirmed' | 'needsReview';
+
+/**
  * A point of the route marked as a roadbook entry. It belongs to the route point it sits
  * on, and keeps its id when it moves with that point, so what is linked to it (its tulip,
  * its place in the roadbook) stays linked. Its distances are computed from the route, not
@@ -30,11 +39,7 @@ export function waypointId(value: string): WaypointId {
  */
 export interface Waypoint {
   readonly id: WaypointId;
-  /**
-   * Whether the user should check it again, for example because its point moved and its
-   * tulip may no longer match the roads.
-   */
-  readonly needsReview: boolean;
+  readonly status: WaypointStatus;
   /**
    * Whether the route made it, not the user: the first and last control points are always
    * waypoints. An automatic waypoint goes away when its point is no longer an end.
@@ -43,25 +48,28 @@ export interface Waypoint {
 }
 
 /**
- * Makes a new waypoint, which needs no review yet.
+ * Makes a new waypoint.
  *
  * @param id - Its id, created by the editor.
  * @param options - `automatic` if the route makes it rather than the user (`false` if
- *   absent).
+ *   absent); its `status` (`confirmed` if absent).
  */
 export function createWaypoint(
   id: WaypointId,
-  { automatic = false }: { automatic?: boolean } = {},
+  {
+    automatic = false,
+    status = 'confirmed',
+  }: { automatic?: boolean; status?: WaypointStatus } = {},
 ): Waypoint {
-  return { id, needsReview: false, automatic };
+  return { id, status, automatic };
 }
 
 /**
- * A copy of `waypoint` that the user should check again, for example because its point
- * moved.
+ * A copy of `waypoint` with the status `needsReview`: the user should check it again, for
+ * example because its point moved.
  */
 export function markForReview(waypoint: Waypoint): Waypoint {
-  return { ...waypoint, needsReview: true };
+  return { ...waypoint, status: 'needsReview' };
 }
 
 /** A waypoint, with the position of the point it sits on. */

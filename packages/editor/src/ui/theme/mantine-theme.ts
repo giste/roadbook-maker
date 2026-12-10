@@ -10,7 +10,8 @@
  *   bock in the light scheme and tripel in the dark one, as in Roadbook Navigator.
  * - {@link beerCssVariablesResolver}: maps the palette's Material 3 roles (surface,
  *   onSurface, error, …) to the CSS variables Mantine components read, and publishes the
- *   light scheme's primary roles as `--beer-light-*` for what is drawn on the light maps.
+ *   light scheme's primary and secondary roles as `--beer-light-*` for what is drawn on the
+ *   light maps.
  */
 
 import {
@@ -199,14 +200,16 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
 }
 
 /**
- * The light scheme's primary roles, whatever the color scheme: for what is drawn on the
- * base maps, which are light in both schemes (for example the map markers).
+ * The light scheme's primary and secondary roles, whatever the color scheme: for what is
+ * drawn on the base maps, which are light in both schemes (for example the map markers).
  */
 const LIGHT_SURFACE_VARIABLES: Record<string, string> = {
   '--beer-light-primary': LIGHT_COLOR_SCHEME.primary,
   '--beer-light-on-primary': LIGHT_COLOR_SCHEME.onPrimary,
   '--beer-light-primary-container': LIGHT_COLOR_SCHEME.primaryContainer,
   '--beer-light-on-primary-container': LIGHT_COLOR_SCHEME.onPrimaryContainer,
+  '--beer-light-secondary': LIGHT_COLOR_SCHEME.secondary,
+  '--beer-light-on-secondary': LIGHT_COLOR_SCHEME.onSecondary,
 };
 
 /** Mantine merges these variables over its defaults. */

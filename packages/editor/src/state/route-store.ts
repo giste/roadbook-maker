@@ -3,6 +3,7 @@
 
 import {
   addControlPoint,
+  confirmWaypoint,
   controlPointId,
   type ControlPointId,
   createWaypoint,
@@ -11,7 +12,6 @@ import {
   ensureEndWaypoints,
   type GeoPoint,
   isEndControlPoint,
-  markWaypointReviewed,
   moveControlPoint,
   removeControlPoint,
   removeWaypoint,
@@ -27,6 +27,7 @@ import {
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { IdGenerator } from '../ports/id-generator';
+import type { RoutedPath } from '../routing/routing-service';
 
 /** What the route store holds, and the actions that change it. */
 export interface RouteState {
@@ -52,11 +53,14 @@ export interface RouteState {
   readonly toggleWaypoint: (at: RoutePointRef) => void;
   /** Marks a waypoint as reviewed, once the user checked it after its point moved. */
   readonly markWaypointReviewed: (id: WaypointId) => void;
+  /** Accepts a proposed waypoint: it becomes one the user wants. */
+  readonly acceptWaypoint: (id: WaypointId) => void;
   /**
-   * Gives a segment the line the router found, and counts the waypoints the new line drops.
-   * A line for a segment that changed meanwhile is ignored.
+   * Gives a segment the line the router found, with proposed waypoints where the router
+   * suggests them, and counts the waypoints the new line drops. A line for a segment that
+   * changed meanwhile is ignored.
    */
-  readonly applyRouting: (ends: SegmentEnds, geometry: readonly GeoPoint[]) => void;
+  readonly applyRouting: (ends: SegmentEnds, path: RoutedPath) => void;
   /** Sets the count of dropped waypoints back to zero, when the user closes the alert. */
   readonly clearDroppedCount: () => void;
 }
@@ -124,12 +128,19 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
       },
 
       markWaypointReviewed: (id) => {
-        updateRoute((route) => markWaypointReviewed(route, id));
+        updateRoute((route) => confirmWaypoint(route, id));
       },
 
-      applyRouting: (ends, geometry) => {
+      acceptWaypoint: (id) => {
+        updateRoute((route) => confirmWaypoint(route, id));
+      },
+
+      applyRouting: (ends, { coordinates, suggestedWaypoints }) => {
         set((state) => {
-          const route = setSegmentGeometry(state.route, ends, geometry);
+          const route = setSegmentGeometry(state.route, ends, coordinates, {
+            indexes: suggestedWaypoints,
+            newId: () => waypointId(newId()),
+          });
           const dropped = droppedWaypoints(state.route, route).length;
           return { route, droppedCount: state.droppedCount + dropped };
         });

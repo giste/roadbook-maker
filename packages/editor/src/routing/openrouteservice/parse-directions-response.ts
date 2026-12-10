@@ -19,6 +19,50 @@ function toGeoPoint(position: unknown): GeoPoint | null {
 }
 
 /**
+ * The OpenRouteService instruction types where a roadbook needs a waypoint: the turns,
+ * entering a roundabout, a U-turn and keeping left or right at a fork. Left out: straight
+ * on (6), leaving a roundabout (8, the waypoint is at its entry), the goal (10) and the
+ * departure (11), since the ends of a segment are control points.
+ */
+const WAYPOINT_INSTRUCTION_TYPES: ReadonlySet<number> = new Set([
+  0, // turn left
+  1, // turn right
+  2, // sharp left
+  3, // sharp right
+  4, // slight left
+  5, // slight right
+  7, // enter roundabout
+  9, // U-turn
+  12, // keep left
+  13, // keep right
+]);
+
+/**
+ * The indexes of the line where a step of the route needs a waypoint, in route order. Each
+ * step's maneuver happens where it starts, the first of its `way_points`. A step that is not
+ * as expected, or whose index is not a point of the line, is skipped: the route is still
+ * good without it.
+ *
+ * @param properties - The route's properties: `{ segments: [{ steps: [{ type, way_points }] }] }`.
+ * @param pointCount - How many points the line has.
+ */
+function readSuggestedWaypoints(properties: unknown, pointCount: number): number[] {
+  if (!isRecord(properties) || !Array.isArray(properties.segments)) return [];
+  const indexes: number[] = [];
+  for (const segment of properties.segments) {
+    if (!isRecord(segment) || !Array.isArray(segment.steps)) continue;
+    for (const step of segment.steps) {
+      if (!isRecord(step) || !Array.isArray(step.way_points)) continue;
+      if (typeof step.type !== 'number' || !WAYPOINT_INSTRUCTION_TYPES.has(step.type)) continue;
+      const index: unknown = step.way_points[0];
+      if (typeof index !== 'number' || !Number.isInteger(index)) continue;
+      if (index >= 0 && index < pointCount) indexes.push(index);
+    }
+  }
+  return indexes;
+}
+
+/**
  * Reads the body of an OpenRouteService directions response in GeoJSON
  * (`POST /v2/directions/{profile}/geojson`) into a {@link RoutedPath}.
  *
@@ -47,5 +91,8 @@ export function parseDirectionsResponse(body: unknown): Result<RoutedPath, Routi
   }
   if (coordinates.length === 0) return invalid;
 
-  return ok({ coordinates });
+  return ok({
+    coordinates,
+    suggestedWaypoints: readSuggestedWaypoints(feature.properties, coordinates.length),
+  });
 }

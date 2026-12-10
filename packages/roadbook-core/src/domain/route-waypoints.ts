@@ -129,15 +129,16 @@ export function removeWaypoint(route: Route, id: WaypointId): Route {
 }
 
 /**
- * Marks the waypoint with `id` as reviewed: the user checked it after its point moved.
+ * Makes the waypoint with `id` `confirmed`: the user accepted a proposed waypoint, or
+ * checked one that needed review after its point moved.
  *
  * @returns A new route, or `route` itself if no point has that waypoint.
  */
-export function markWaypointReviewed(route: Route, id: WaypointId): Route {
+export function confirmWaypoint(route: Route, id: WaypointId): Route {
   return changePointOfWaypoint(route, id, (point) =>
     point.waypoint === undefined
       ? point
-      : { ...point, waypoint: { ...point.waypoint, needsReview: false } },
+      : { ...point, waypoint: { ...point.waypoint, status: 'confirmed' } },
   );
 }
 
@@ -188,11 +189,12 @@ export function ensureEndWaypoints(route: Route, newId: () => WaypointId): Route
 /**
  * The waypoints of `before` that are no longer in `after`, in route order. For example,
  * those a segment dropped when it got its new line, because their road is no longer on the
- * route.
+ * route. Proposed waypoints are left out: the user never accepted them, so losing one is
+ * not worth telling.
  */
 export function droppedWaypoints(before: Route, after: Route): Waypoint[] {
   const kept = new Set(routeWaypoints(after).map(({ waypoint }) => waypoint.id));
   return routeWaypoints(before)
     .map(({ waypoint }) => waypoint)
-    .filter((waypoint) => !kept.has(waypoint.id));
+    .filter((waypoint) => waypoint.status !== 'proposed' && !kept.has(waypoint.id));
 }

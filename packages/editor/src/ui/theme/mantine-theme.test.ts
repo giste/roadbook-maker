@@ -48,6 +48,8 @@ describe('beerCssVariablesResolver in both schemes', () => {
     ['--beer-light-on-primary', LIGHT_COLOR_SCHEME.onPrimary],
     ['--beer-light-primary-container', LIGHT_COLOR_SCHEME.primaryContainer],
     ['--beer-light-on-primary-container', LIGHT_COLOR_SCHEME.onPrimaryContainer],
+    ['--beer-light-secondary', LIGHT_COLOR_SCHEME.secondary],
+    ['--beer-light-on-secondary', LIGHT_COLOR_SCHEME.onSecondary],
   ])('sets %s to the light palette color %s', (variable, color) => {
     expect(variables[variable]).toBe(color);
   });

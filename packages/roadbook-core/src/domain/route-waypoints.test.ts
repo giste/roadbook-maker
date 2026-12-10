@@ -14,10 +14,10 @@ import {
   setSegmentGeometry,
 } from './route';
 import {
+  confirmWaypoint,
   droppedWaypoints,
   ensureEndWaypoints,
   isEndControlPoint,
-  markWaypointReviewed,
   removeWaypoint,
   routeWaypoints,
   setWaypoint,
@@ -338,32 +338,58 @@ describe('droppedWaypoints', () => {
 
     expect(droppedWaypoints(before, after)).toEqual([W3, W1]);
   });
+
+  it('leaves out proposed waypoints that are gone', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    const before = setWaypoint(
+      routedRoute(),
+      { kind: 'calculated', segment: 0, index: 1 },
+      proposal,
+    );
+
+    const after = removeWaypoint(before, proposal.id);
+
+    expect(droppedWaypoints(before, after)).toEqual([]);
+  });
 });
 
-describe('markWaypointReviewed', () => {
+describe('confirmWaypoint', () => {
   const MOVED = markForReview(W1);
 
-  it('marks the waypoint of a control point as reviewed', () => {
+  it('confirms the waypoint of a control point that needed review', () => {
     const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, MOVED);
 
-    const after = markWaypointReviewed(route, W1.id);
+    const after = confirmWaypoint(route, W1.id);
 
-    expect(after.controlPoints[1]?.waypoint).toEqual({ ...MOVED, needsReview: false });
+    expect(after.controlPoints[1]?.waypoint).toEqual({ ...MOVED, status: 'confirmed' });
   });
 
-  it('marks the waypoint of a calculated point as reviewed', () => {
+  it('confirms a proposed waypoint, keeping its id', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const route = setWaypoint(routedRoute(), ref, proposal);
+
+    const after = confirmWaypoint(route, proposal.id);
+
+    expect(after.segments[0]?.geometry?.[1]?.waypoint).toEqual({
+      ...proposal,
+      status: 'confirmed',
+    });
+  });
+
+  it('confirms the waypoint of a calculated point, changing only its segment', () => {
     const ref = { kind: 'calculated', segment: 1, index: 2 } as const;
     const route = setWaypoint(routedRoute(), ref, MOVED);
 
-    const after = markWaypointReviewed(route, W1.id);
+    const after = confirmWaypoint(route, W1.id);
 
-    expect(after.segments[1]?.geometry?.[2]?.waypoint?.needsReview).toBe(false);
+    expect(after.segments[1]?.geometry?.[2]?.waypoint?.status).toBe('confirmed');
     expect(after.segments[0]).toBe(route.segments[0]);
   });
 
   it('returns the same route for an unknown id', () => {
     const route = routedRoute();
 
-    expect(markWaypointReviewed(route, waypointId('x'))).toBe(route);
+    expect(confirmWaypoint(route, waypointId('x'))).toBe(route);
   });
 });
