@@ -246,20 +246,8 @@ function ControlPointDetails({
       <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
       <Coordinates position={point.position} />
       {waypointActions}
-      {/* Filled with the scheme's secondary role and its content color, which Mantine's own
-          colors cannot give in both schemes (see the editor README, Theme). On hover, a
-          layer of the content color at 8% over the fill, as Material 3 state layers. */}
-      <Button
-        vars={() => ({
-          root: {
-            '--button-bg': 'var(--beer-secondary)',
-            '--button-hover':
-              'color-mix(in srgb, var(--beer-secondary), var(--beer-on-secondary) 8%)',
-            '--button-color': 'var(--beer-on-secondary)',
-          },
-        })}
-        onClick={onRemove}
-      >
+      {/* Filled with the secondary role: removing a point is a routine edit, not an error. */}
+      <Button color="secondary" onClick={onRemove}>
         {t('removeControlPoint')}
       </Button>
     </Stack>
