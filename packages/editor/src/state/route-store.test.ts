@@ -184,6 +184,39 @@ describe('markWaypointReviewed', () => {
   });
 });
 
+describe('addWaypointOnLine', () => {
+  it('inserts a waypoint made by the user on the line, and returns its point', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, []);
+
+    const placed = store.getState().addWaypointOnLine(0, at(-3.65, 40.45));
+
+    const line = store.getState().route.segments[0]?.geometry ?? [];
+    expect(line).toHaveLength(3);
+    expect(placed).toEqual({ segment: 0, index: 1, position: line[1]?.position });
+    expect(line[1]?.waypoint).toMatchObject({ status: 'confirmed', automatic: false });
+  });
+
+  it('puts it on the point already at that place', () => {
+    const store = storeWith(A, B);
+    const middle = at(-3.65, 40.45);
+    routeFirstSegment(store, [middle]);
+
+    const placed = store.getState().addWaypointOnLine(0, middle);
+
+    expect(placed).toEqual({ segment: 0, index: 1, position: middle });
+    expect(store.getState().route.segments[0]?.geometry).toHaveLength(3);
+  });
+
+  it('changes nothing and returns undefined on a segment that needs routing', () => {
+    const store = storeWith(A, B);
+    const before = store.getState().route;
+
+    expect(store.getState().addWaypointOnLine(0, at(-3.65, 40.45))).toBeUndefined();
+    expect(store.getState().route).toBe(before);
+  });
+});
+
 describe('acceptWaypoint', () => {
   it('confirms a proposed waypoint', () => {
     const store = storeWith(A, B);

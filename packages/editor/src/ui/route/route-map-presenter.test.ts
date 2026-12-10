@@ -83,8 +83,8 @@ describe('segmentLines', () => {
     const { controlPoints, segments } = partlyRoutedRoute();
 
     expect(segmentLines(controlPoints, segments)).toEqual([
-      { id: 'a>b', coordinates: [A.position, M1, M2, B.position] },
-      { id: 'b>c', coordinates: [B.position, C.position], dashed: true },
+      { id: 'a>b', segment: 0, coordinates: [A.position, M1, M2, B.position] },
+      { id: 'b>c', segment: 1, coordinates: [B.position, C.position], dashed: true },
     ]);
   });
 
