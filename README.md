@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads and mark waypoints on it, but not save it yet.
+Early development. You can draw a route that follows roads and mark waypoints on it, or accept those proposed at its turns, but not save it yet.
 
 ## Roadmap
 
@@ -23,7 +23,7 @@ First goal (MVP), delivered as small steps:
 - [x] **3.** Settings to enter the OpenRouteService key.
 - [x] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
 - [x] **5.** Mark points of the route as waypoints, kept when the route is calculated again.
-- [ ] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
+- [x] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
 - [ ] **6.** Route length and distance per segment.
 - [ ] **7.** Save and open the roadbook as JSON (format version 1).
 

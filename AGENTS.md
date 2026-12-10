@@ -32,21 +32,22 @@ The project is free software under the **GNU General Public License v3.0 or late
 
 Use these terms consistently in code, the JSON format, the UI and the documentation. Do not invent synonyms. Where possible, they are the terms that Roadbook Navigator uses (in its `roadbook` module), so that the editor, the format and the Android app speak the same language. This is a first version: refine it when the JSON format is defined from the Android model.
 
-| Term              | Meaning                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Roadbook**      | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.2](#42-domain-modelling)).                                          |
-| **Route**         | The path to follow: the control points, the segments between them and the resulting geometry.                                                                |
-| **Control point** | A point that shapes the route. It is not shown in the roadbook.                                                                                              |
-| **Segment**       | The part of the route between two consecutive control points. Its mode is `routed` (by the routing provider) or `manual` (a straight line or drawn by hand). |
-| **Geometry**      | The list of `[lon, lat, ele?]` coordinates that the route follows.                                                                                           |
-| **Item**          | Something placed along the route that does not change it, with a type (`waypoint`, `note`, `danger`, `fuel`, …).                                             |
-| **Waypoint**      | An item that is a numbered entry of the roadbook, with its tulip and notes. Same meaning as in Roadbook Navigator.                                           |
-| **Tulip**         | The diagram of a waypoint: the junction, the road in and out, the other roads and tracks, icons and texts.                                                   |
-| **Notes**         | The column next to the tulip, with icons and texts.                                                                                                          |
-| **Total**         | The distance along the route from the start to an item: what the odometer's total shows when the item is reached. Same meaning as in Roadbook Navigator.     |
-| **Route length**  | The distance along the whole route, from the start to the end. Not called _total_, to avoid confusing the two.                                               |
-| **Partial**       | The distance from the last waypoint that resets it (or from the start).                                                                                      |
-| **CAP (heading)** | The compass bearing of the road out of a waypoint.                                                                                                           |
+| Term                  | Meaning                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Roadbook**          | The whole document: route, items and metadata. The aggregate root of the domain (see [§4.2](#42-domain-modelling)).                                          |
+| **Route**             | The path to follow: the control points, the segments between them and the resulting geometry.                                                                |
+| **Control point**     | A point that shapes the route. It is not shown in the roadbook.                                                                                              |
+| **Segment**           | The part of the route between two consecutive control points. Its mode is `routed` (by the routing provider) or `manual` (a straight line or drawn by hand). |
+| **Geometry**          | The list of `[lon, lat, ele?]` coordinates that the route follows.                                                                                           |
+| **Item**              | Something placed along the route that does not change it, with a type (`waypoint`, `note`, `danger`, `fuel`, …).                                             |
+| **Waypoint**          | An item that is a numbered entry of the roadbook, with its tulip and notes. Same meaning as in Roadbook Navigator.                                           |
+| **Proposed waypoint** | A waypoint the route suggests, such as at a turn, that the user has not accepted yet. The user accepts it (it becomes confirmed) or dismisses it.            |
+| **Tulip**             | The diagram of a waypoint: the junction, the road in and out, the other roads and tracks, icons and texts.                                                   |
+| **Notes**             | The column next to the tulip, with icons and texts.                                                                                                          |
+| **Total**             | The distance along the route from the start to an item: what the odometer's total shows when the item is reached. Same meaning as in Roadbook Navigator.     |
+| **Route length**      | The distance along the whole route, from the start to the end. Not called _total_, to avoid confusing the two.                                               |
+| **Partial**           | The distance from the last waypoint that resets it (or from the start).                                                                                      |
+| **CAP (heading)**     | The compass bearing of the road out of a waypoint.                                                                                                           |
 
 ---
 
