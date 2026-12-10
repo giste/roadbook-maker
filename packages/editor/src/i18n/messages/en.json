@@ -42,6 +42,10 @@
       "title": "This waypoint moved",
       "message": "Check that it is still the right place for it.",
       "markReviewed": "Mark as reviewed"
+    },
+    "proposal": {
+      "accept": "Accept waypoint",
+      "dismiss": "Dismiss waypoint"
     }
   },
   "routeFailures": {

@@ -11,7 +11,14 @@ import type {
   Waypoint,
   WaypointId,
 } from '@roadbook-maker/core';
-import { IconCheck, IconFlag, IconFlagOff, IconTrash } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconFlag,
+  IconFlagCheck,
+  IconFlagOff,
+  IconFlagX,
+  IconTrash,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -35,6 +42,8 @@ export interface SidePanelProps {
   readonly onRemoveWaypoint: (id: WaypointId) => void;
   /** Called when the user has checked a waypoint that needs review. */
   readonly onMarkReviewed: (id: WaypointId) => void;
+  /** Called to accept a proposed waypoint. */
+  readonly onAcceptWaypoint: (id: WaypointId) => void;
 }
 
 /**
@@ -49,6 +58,7 @@ export function SidePanel({
   onSetWaypoint,
   onRemoveWaypoint,
   onMarkReviewed,
+  onAcceptWaypoint,
 }: SidePanelProps) {
   const t = useTranslations('sidePanel');
   const { controlPoints } = route;
@@ -67,14 +77,15 @@ export function SidePanel({
           }}
           onClose={onClearSelection}
           reviewNotice={<ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />}
-          waypointButton={
-            <WaypointButton
+          waypointActions={
+            <WaypointActions
               waypoint={point.waypoint}
               required={index === 0 || index === controlPoints.length - 1}
               onSet={() => {
                 onSetWaypoint({ kind: 'controlPoint', id: point.id });
               }}
               onRemove={onRemoveWaypoint}
+              onAccept={onAcceptWaypoint}
             />
           }
         />
@@ -95,12 +106,13 @@ export function SidePanel({
         <Coordinates position={routePoint.position} />
         <ReviewNotice waypoint={routePoint.waypoint} onMarkReviewed={onMarkReviewed} />
         <Group gap="xs">
-          <WaypointButton
+          <WaypointActions
             waypoint={routePoint.waypoint}
             onSet={() => {
               onSetWaypoint({ kind: 'calculated', segment, index });
             }}
             onRemove={onRemoveWaypoint}
+            onAccept={onAcceptWaypoint}
           />
         </Group>
       </Stack>
@@ -111,25 +123,53 @@ export function SidePanel({
   return <Text c="dimmed">{t('hint')}</Text>;
 }
 
-/** Props of {@link WaypointButton}. */
-interface WaypointButtonProps {
+/** Props of {@link WaypointActions}. */
+interface WaypointActionsProps {
   /** The waypoint on the point, if it is one. */
   readonly waypoint: Waypoint | undefined;
   /** Whether the point must stay a waypoint, as the first and last control points. */
   readonly required?: boolean;
   readonly onSet: () => void;
   readonly onRemove: (id: WaypointId) => void;
+  readonly onAccept: (id: WaypointId) => void;
 }
 
 /**
- * Marks the selected point as a waypoint, or, if it is one, turns it back into a plain
- * point: one icon button whose icon and label change. A required waypoint cannot be
- * removed, and its tooltip says why.
+ * The waypoint actions of the selected point. A plain point can become a waypoint, and a
+ * waypoint can become a plain point again: one icon button whose icon and label change. A
+ * required waypoint cannot be removed, and its tooltip says why. A proposed waypoint has two
+ * buttons instead: accept it, or dismiss it (which removes it).
  */
-function WaypointButton({ waypoint, required = false, onSet, onRemove }: WaypointButtonProps) {
+function WaypointActions({
+  waypoint,
+  required = false,
+  onSet,
+  onRemove,
+  onAccept,
+}: WaypointActionsProps) {
   const t = useTranslations('sidePanel');
   if (waypoint === undefined) {
     return <IconAction label={t('setWaypoint')} icon={IconFlag} onClick={onSet} />;
+  }
+  if (waypoint.status === 'proposed') {
+    return (
+      <>
+        <IconAction
+          label={t('proposal.accept')}
+          icon={IconFlagCheck}
+          onClick={() => {
+            onAccept(waypoint.id);
+          }}
+        />
+        <IconAction
+          label={t('proposal.dismiss')}
+          icon={IconFlagX}
+          onClick={() => {
+            onRemove(waypoint.id);
+          }}
+        />
+      </>
+    );
   }
   return (
     <IconAction
@@ -217,8 +257,8 @@ interface ControlPointDetailsProps {
   readonly onClose: () => void;
   /** The notice shown when its waypoint needs review. */
   readonly reviewNotice: ReactNode;
-  /** The button that makes it a waypoint or a plain point. */
-  readonly waypointButton: ReactNode;
+  /** The buttons that make it a waypoint or a plain point. */
+  readonly waypointActions: ReactNode;
 }
 
 /**
@@ -232,7 +272,7 @@ function ControlPointDetails({
   onRemove,
   onClose,
   reviewNotice,
-  waypointButton,
+  waypointActions,
 }: ControlPointDetailsProps) {
   const t = useTranslations('sidePanel');
 
@@ -242,7 +282,7 @@ function ControlPointDetails({
       <Coordinates position={point.position} />
       {reviewNotice}
       <Group gap="xs">
-        {waypointButton}
+        {waypointActions}
         {/* The secondary role: removing a point is a routine edit, not an error. */}
         <IconAction
           label={t('removeControlPoint')}

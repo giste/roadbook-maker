@@ -73,6 +73,7 @@ export function App() {
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
+  const acceptWaypoint = useRouteStore((state) => state.acceptWaypoint);
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const [selection, setSelection] = useState<Selection>(null);
@@ -207,6 +208,7 @@ export function App() {
               onSetWaypoint={setWaypoint}
               onRemoveWaypoint={removeWaypoint}
               onMarkReviewed={markWaypointReviewed}
+              onAcceptWaypoint={acceptWaypoint}
             />
           </Stack>
         </AppShell.Section>

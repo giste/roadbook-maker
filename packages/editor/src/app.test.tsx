@@ -555,6 +555,22 @@ describe('App', () => {
     }
   });
 
+  it('accepts a proposed waypoint from the side panel', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint([1]);
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Accept waypoint' }));
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true, variant: 'none' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws a calculated point that is a waypoint emphasized', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();

@@ -54,6 +54,7 @@ function renderPanel(
   const onSetWaypoint = vi.fn();
   const onRemoveWaypoint = vi.fn();
   const onMarkReviewed = vi.fn();
+  const onAcceptWaypoint = vi.fn();
   renderWithProviders(
     <SidePanel
       route={withRoute}
@@ -63,6 +64,7 @@ function renderPanel(
       onSetWaypoint={onSetWaypoint}
       onRemoveWaypoint={onRemoveWaypoint}
       onMarkReviewed={onMarkReviewed}
+      onAcceptWaypoint={onAcceptWaypoint}
     />,
     { locale },
   );
@@ -72,6 +74,7 @@ function renderPanel(
     onSetWaypoint,
     onRemoveWaypoint,
     onMarkReviewed,
+    onAcceptWaypoint,
   };
 }
 
@@ -246,6 +249,55 @@ describe('SidePanel', () => {
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('proposed waypoint', () => {
+    const PROPOSAL = createWaypoint(waypointId('p1'), { status: 'proposed' });
+
+    /** The panel with MIDDLE selected, where the route proposes a waypoint. */
+    function renderProposal(locale: 'en' | 'es' = 'en') {
+      const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+      return renderPanel(SELECTED_MIDDLE, {
+        withRoute: setWaypoint(route(), ref, PROPOSAL),
+        locale,
+      });
+    }
+
+    it('asks to accept it', () => {
+      const { onAcceptWaypoint } = renderProposal();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Accept waypoint' }));
+
+      expect(onAcceptWaypoint).toHaveBeenCalledWith(PROPOSAL.id);
+    });
+
+    it('asks to dismiss it, which removes it', () => {
+      const { onRemoveWaypoint } = renderProposal();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss waypoint' }));
+
+      expect(onRemoveWaypoint).toHaveBeenCalledWith(PROPOSAL.id);
+    });
+
+    it('shows accept and dismiss instead of remove', () => {
+      renderProposal();
+
+      expect(screen.queryByRole('button', { name: 'Remove waypoint' })).not.toBeInTheDocument();
+    });
+
+    it('speaks the app language', () => {
+      renderProposal('es');
+
+      expect(screen.getByRole('button', { name: 'Aceptar waypoint' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Descartar waypoint' })).toBeInTheDocument();
+    });
+
+    it('has no accept button for a confirmed waypoint', () => {
+      const withRoute = setWaypoint(route(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+      renderPanel(SELECTED_MIDDLE, { withRoute });
+
+      expect(screen.queryByRole('button', { name: 'Accept waypoint' })).not.toBeInTheDocument();
     });
   });
 });

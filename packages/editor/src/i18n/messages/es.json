@@ -42,6 +42,10 @@
       "title": "Este waypoint se ha movido",
       "message": "Comprueba que sigue estando en el sitio correcto.",
       "markReviewed": "Marcar como revisado"
+    },
+    "proposal": {
+      "accept": "Aceptar waypoint",
+      "dismiss": "Descartar waypoint"
     }
   },
   "routeFailures": {
