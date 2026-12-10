@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   apiKeyStorageKey,
+  browserApiKeyStorage,
   clearKey,
   type GetStorage,
   type KeyStorage,
@@ -158,5 +159,21 @@ describe('with the browser storages', () => {
 
     expect(clearKey('openRouteService').ok).toBe(true);
     expect(loadKey('openRouteService')).toBeNull();
+  });
+});
+
+describe('browserApiKeyStorage', () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('saves, loads and clears the key in the browser storages, through the port', () => {
+    expect(browserApiKeyStorage.save('openRouteService', 'port-key', false).ok).toBe(true);
+    expect(sessionStorage.getItem(ORS_ENTRY)).toBe('port-key');
+    expect(browserApiKeyStorage.load('openRouteService')).toBe('port-key');
+
+    expect(browserApiKeyStorage.clear('openRouteService').ok).toBe(true);
+    expect(browserApiKeyStorage.load('openRouteService')).toBeNull();
   });
 });
