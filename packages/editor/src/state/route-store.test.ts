@@ -87,7 +87,7 @@ describe('moveControlPoint', () => {
 
     const point = store.getState().route.controlPoints[1];
     expect(point?.position).toEqual(C);
-    expect(point?.waypoint?.needsReview).toBe(true);
+    expect(point?.waypoint?.status).toBe('needsReview');
   });
 });
 
@@ -110,7 +110,7 @@ describe('setWaypoint and removeWaypoint', () => {
 
     store.getState().setWaypoint(ref);
     const waypoint = store.getState().route.controlPoints[1]?.waypoint;
-    expect(waypoint).toEqual({ id: 'id-7', needsReview: false, automatic: false });
+    expect(waypoint).toEqual({ id: 'id-7', status: 'confirmed', automatic: false });
 
     store.getState().removeWaypoint(waypointId('id-7'));
     expect(store.getState().route.controlPoints[1]?.waypoint).toBeUndefined();
@@ -171,7 +171,7 @@ describe('markWaypointReviewed', () => {
 
     store.getState().markWaypointReviewed(waypoint.id);
 
-    expect(store.getState().route.controlPoints[1]?.waypoint?.needsReview).toBe(false);
+    expect(store.getState().route.controlPoints[1]?.waypoint?.status).toBe('confirmed');
   });
 });
 

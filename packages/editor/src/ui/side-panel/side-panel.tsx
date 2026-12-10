@@ -156,7 +156,7 @@ interface ReviewNoticeProps {
  */
 function ReviewNotice({ waypoint, onMarkReviewed }: ReviewNoticeProps) {
   const t = useTranslations('sidePanel.review');
-  if (waypoint?.needsReview !== true) return null;
+  if (waypoint?.status !== 'needsReview') return null;
   return (
     <ToneAlert tone="warning" title={t('title')}>
       <Stack gap="xs" align="flex-start">

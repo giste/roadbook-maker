@@ -348,7 +348,7 @@ describe('markWaypointReviewed', () => {
 
     const after = markWaypointReviewed(route, W1.id);
 
-    expect(after.controlPoints[1]?.waypoint).toEqual({ ...MOVED, needsReview: false });
+    expect(after.controlPoints[1]?.waypoint).toEqual({ ...MOVED, status: 'confirmed' });
   });
 
   it('marks the waypoint of a calculated point as reviewed', () => {
@@ -357,7 +357,7 @@ describe('markWaypointReviewed', () => {
 
     const after = markWaypointReviewed(route, W1.id);
 
-    expect(after.segments[1]?.geometry?.[2]?.waypoint?.needsReview).toBe(false);
+    expect(after.segments[1]?.geometry?.[2]?.waypoint?.status).toBe('confirmed');
     expect(after.segments[0]).toBe(route.segments[0]);
   });
 
