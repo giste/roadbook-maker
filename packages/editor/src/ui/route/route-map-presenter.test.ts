@@ -9,6 +9,7 @@ import {
   EMPTY_ROUTE,
   geoPoint,
   type GeoPoint,
+  markForReview,
   pendingSegments,
   type Route,
   setSegmentGeometry,
@@ -63,6 +64,15 @@ describe('controlPointMarkers', () => {
     expect(markers.map((marker) => marker.emphasized)).toEqual([false, true, false]);
   });
 
+  it('draws a waypoint that needs review as needing attention', () => {
+    const waypoint = markForReview(createWaypoint(waypointId('w')));
+    const route = setWaypoint(partlyRoutedRoute(), { kind: 'controlPoint', id: B.id }, waypoint);
+
+    const [, marker] = controlPointMarkers(route.controlPoints);
+
+    expect(marker).toMatchObject({ emphasized: true, variant: 'attention' });
+  });
+
   it('has no markers for an empty route', () => {
     expect(controlPointMarkers(EMPTY_ROUTE.controlPoints)).toEqual([]);
   });
@@ -103,5 +113,19 @@ describe('calculatedMapPoints', () => {
     const points = calculatedMapPoints(segments);
 
     expect(points.map((point) => point.emphasized)).toEqual([false, true]);
+  });
+
+  it.each([
+    { status: 'proposed', variant: 'tentative' },
+    { status: 'confirmed', variant: undefined },
+    { status: 'needsReview', variant: 'attention' },
+  ] as const)('draws a $status waypoint with the variant $variant', ({ status, variant }) => {
+    const waypoint = createWaypoint(waypointId('w'), { status });
+    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const { segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
+
+    const [point] = calculatedMapPoints(segments);
+
+    expect(point?.variant).toBe(variant);
   });
 });

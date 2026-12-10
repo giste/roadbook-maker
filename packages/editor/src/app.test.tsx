@@ -473,8 +473,10 @@ describe('App', () => {
    * Renders the App with a saved key, adds two points and routes their segment through one
    * calculated point (segment 0, index 1). The map is zoomed in, with that point under every
    * click. Uses fake timers: call it inside a try that restores the real ones.
+   *
+   * @param suggestedWaypoints - The router's suggestions for the line; none if absent.
    */
-  async function renderRoutedWithOnePoint() {
+  async function renderRoutedWithOnePoint(suggestedWaypoints: number[] = []) {
     vi.useFakeTimers();
     const { routingServices } = renderWithProviders(<App />, {
       apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
@@ -499,7 +501,7 @@ describe('App', () => {
       request?.answer(
         ok({
           coordinates: [request.from, at(-3.65, 40.45), request.to],
-          suggestedWaypoints: [],
+          suggestedWaypoints,
         }),
       );
       await Promise.resolve();
@@ -512,7 +514,7 @@ describe('App', () => {
     const pointProperties = () =>
       (
         map?.getSource('map-view-points')?.data as {
-          features: { properties: { selected: boolean; emphasized: boolean } }[];
+          features: { properties: { selected: boolean; emphasized: boolean; variant: string } }[];
         }
       ).features.map((feature) => feature.properties);
     return { map, routingServices, pointProperties };
@@ -538,6 +540,16 @@ describe('App', () => {
       });
 
       expect(selected()).toEqual([false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('draws a waypoint the router suggests as a tentative point', async () => {
+    try {
+      const { pointProperties } = await renderRoutedWithOnePoint([1]);
+
+      expect(pointProperties()).toMatchObject([{ emphasized: true, variant: 'tentative' }]);
     } finally {
       vi.useRealTimers();
     }
