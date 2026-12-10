@@ -31,7 +31,11 @@ export function ConfirmRemoveWaypointModal({
         <Button variant="default" onClick={onCancel}>
           {t('cancel')}
         </Button>
-        <Button onClick={onConfirm}>{t('confirm')}</Button>
+        {/* The main action of the dialog, in the error role: the user confirms losing work
+            (editor README, Buttons). */}
+        <Button color="error" onClick={onConfirm}>
+          {t('confirm')}
+        </Button>
       </Group>
     </Modal>
   );

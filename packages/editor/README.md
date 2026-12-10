@@ -174,7 +174,7 @@ The rule for every action in the app, so the same kind of action always looks th
 
 **Every icon button is an `IconAction`** (`src/ui/icon-action.tsx`): an `ActionIcon` whose `label` is both its accessible name (`aria-label`) and its `Tooltip`, so screen readers and mouse users both know what it does. The tooltip opens on hover and on keyboard focus (Mantine's opens only on hover by default). It is `light` unless another variant is given. With a `disabledReason`, it is disabled and its tooltip says why: it uses `data-disabled` and `aria-disabled` rather than `disabled`, as Mantine recommends for buttons with a tooltip, so it stays focusable and its tooltip still opens, and the tooltip is its accessible description.
 
-**Where the app uses each** (applied in the side panel; dialogs and Settings already follow it):
+**Where the app uses each:**
 
 | Where                          | Action                         | Looks like                                           |
 | ------------------------------ | ------------------------------ | ---------------------------------------------------- |
