@@ -8,7 +8,7 @@ The user interface and everything that needs the browser: the map, the tulip edi
 
 ## Structure
 
-So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, side panel and map), `src/ui/side-panel/` (the panel beside the map), `src/ui/selection.ts` (what is selected), `src/ui/map/` (base maps and the map component), `src/ui/route/` (routing the route's segments, showing their failures, and the presenter that turns the route into what the map draws), `src/routing/` (routing, see [Routing](#routing)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
+So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, side panel and map), `src/ui/side-panel/` (the panel beside the map), `src/ui/selection.ts` (what is selected), `src/state/route-store.ts` (the route and the actions that change it, see [Route store](#route-store)), `src/ports/id-generator.ts` (the port that makes new ids), `src/ui/map/` (base maps and the map component), `src/ui/route/` (routing the route's segments, showing their failures, and the presenter that turns the route into what the map draws), `src/routing/` (routing, see [Routing](#routing)), `src/infrastructure/storage/` and `src/ui/api-key-context.tsx` (API keys), `src/ui/settings/` (settings button, modal and forms), `src/ui/logger-context.tsx` and `src/infrastructure/logging/` (logging), `src/ui/theme/` (Mantine theme), `src/i18n/` (translations). The layers in AGENTS.md §4 are created when first needed:
 
 | Folder                | Contents                                                            |
 | --------------------- | ------------------------------------------------------------------- |
@@ -19,6 +19,16 @@ So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, 
 | `src/state/`          | Zustand stores                                                      |
 | `src/ui/`             | React components, map, tulip editor                                 |
 | `src/i18n/`           | Translations                                                        |
+
+## Route store
+
+`createRouteStore({ newId })` (`src/state/route-store.ts`) makes a plain Zustand store, with no React, that holds the route the user is editing and `droppedCount`, the waypoints routing removed since the user last closed the alert about them. Every change to the route goes through its actions (AGENTS.md §4), which call the domain functions of `@roadbook-maker/core`:
+
+- `addControlPoint(position)`, `moveControlPoint(id, position)`, `removeControlPoint(id)`: change the control points. Adding and removing call `ensureEndWaypoints`, so the first and last points always have a waypoint.
+- `setWaypoint(at)`, `removeWaypoint(id)`, `toggleWaypoint(at)`, `markWaypointReviewed(id)`: change the waypoints. Removing the waypoint of an end gives it a new automatic one, and `toggleWaypoint` leaves the ends as they are.
+- `applyRouting(ends, geometry)`: gives a segment its routed line (`setSegmentGeometry`) and adds the waypoints it dropped to `droppedCount`, counted on the current route. `clearDroppedCount()` sets it back to zero.
+
+New ids come from `newId`, an `IdGenerator` port (`src/ports/id-generator.ts`): the app gives `crypto.randomUUID`, and the tests give a counter, so they can predict the ids. The tests use the store directly, with `getState()`.
 
 ## Running
 
