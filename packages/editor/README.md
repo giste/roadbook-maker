@@ -150,6 +150,42 @@ The editor logs through `@giste/logger` (AGENTS.md §7.3). ESLint forbids `conso
 - **`ThemeProvider`** (`src/ui/theme/theme-provider.tsx`): a `MantineProvider` with the beer theme. The color scheme follows the system setting. `src/main.tsx` wraps the app in it, after importing Mantine's styles (`@mantine/core/styles.css`), and so does `renderWithProviders` in tests.
 - **Tests:** `mantine-theme.test.ts` draws every variant of every role in both schemes, resolves its `--beer-*` variables with the scheme's values, and checks that its text reaches WCAG AA contrast (4.5:1) on its background. jsdom has no `window.matchMedia`, which Mantine needs; `src/test-setup.ts` adds a stub, so tests always see the light scheme.
 
+## Buttons
+
+The rule for every action in the app, so the same kind of action always looks the same and the side panel stays calm as it fills up.
+
+**Same shape, different emphasis.** Every button has Mantine's default size and radius. What changes is its emphasis, through its `variant`, and its meaning, through a role `color` (see [Theme](#theme)). The eye goes first to the strongest button, so there is **at most one `filled` button per area** (a panel section, a form, a dialog).
+
+| Emphasis | Variant             | Use                                                                   |
+| -------- | ------------------- | --------------------------------------------------------------------- |
+| High     | `filled`            | The main action of an area: Save in a form, Remove in a confirmation. |
+| Medium   | `light` (tonal)     | Frequent actions that are not the main one: the point actions.        |
+| Low      | `subtle`, `default` | Cancel, close, and actions in the title bar.                          |
+
+`outline` is not used for now: `light` and `subtle` cover its place.
+
+**Roles.** `primary` for most actions. `error` only where the user confirms losing work, such as Remove in the confirmation dialog; routine edits, such as removing a point, are not errors. Inside an alert, an action takes the alert's role, so it matches its message.
+
+**Icon, text, or both.**
+
+- **Icon button** (`ActionIcon`, icons from `@tabler/icons-react`): frequent actions with a well-known icon, in places that repeat or get crowded: the actions of the selected point, and later the rows of the roadbook and the tulip editor's tools.
+- **Text button** (`Button`): the main action of a form or dialog, and actions with no obvious icon or that are rarely used.
+- **Icon and text** (`Button` with `leftSection`, `size="compact-sm"`): an action that must be clear in a small space, such as the action of an alert.
+
+**Every icon button** has an accessible name (`aria-label`) and a `Tooltip` with the same translated text, so screen readers and mouse users both know what it does. A disabled icon button explains why in its tooltip; the tooltip goes on a wrapper element, since a disabled button gets no pointer events.
+
+**Where the app uses each** (applied in the side panel; dialogs and Settings already follow it):
+
+| Where                          | Action                         | Looks like                                           |
+| ------------------------------ | ------------------------------ | ---------------------------------------------------- |
+| Title bar                      | Settings                       | Icon, `subtle`                                       |
+| Selected point                 | Clear the selection            | Icon (×), Mantine's `CloseButton`                    |
+| Selected point                 | Make waypoint, Remove waypoint | Icon, `light` primary; the icon and label change     |
+| Selected control point         | Remove point                   | Icon, `light` secondary                              |
+| Warning about a moved waypoint | Mark as reviewed               | Icon and text, `filled` secondary (the alert's role) |
+| Settings form                  | Save, Remove                   | Text, `filled` primary; text, `default`              |
+| Confirmation dialog            | Remove, Cancel                 | Text, `filled` error; text, `default`                |
+
 ## Translations
 
 The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library) with ICU messages, in English (reference) and Spanish (AGENTS.md §8).
