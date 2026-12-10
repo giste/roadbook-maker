@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import {
+  addControlPoint,
+  type ControlPoint,
+  controlPointId,
+  createWaypoint,
+  EMPTY_ROUTE,
+  geoPoint,
+  type GeoPoint,
+  pendingSegments,
+  type Route,
+  setSegmentGeometry,
+  setWaypoint,
+  waypointId,
+} from '@roadbook-maker/core';
+import { describe, expect, it } from 'vitest';
+
+import { calculatedMapPoints, controlPointMarkers, segmentLines } from './route-map-presenter';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const A: ControlPoint = { id: controlPointId('a'), position: at(-3.7, 40.4) };
+const B: ControlPoint = { id: controlPointId('b'), position: at(-3.6, 40.5) };
+const C: ControlPoint = { id: controlPointId('c'), position: at(-3.5, 40.6) };
+const M1 = at(-3.67, 40.43);
+const M2 = at(-3.63, 40.47);
+
+/**
+ * A route through A, B and C: the first segment routed through M1 and M2, the second still
+ * needing routing.
+ */
+function partlyRoutedRoute(): Route {
+  const route = addControlPoint(addControlPoint(addControlPoint(EMPTY_ROUTE, A), B), C);
+  const [first] = pendingSegments(route);
+  if (first === undefined) throw new Error('The route has no segment');
+  return setSegmentGeometry(route, first, [A.position, M1, M2, B.position]);
+}
+
+describe('controlPointMarkers', () => {
+  it('has a marker for each control point, numbered from 1', () => {
+    const { controlPoints } = partlyRoutedRoute();
+
+    expect(controlPointMarkers(controlPoints)).toEqual([
+      { ...A, label: '1', emphasized: false },
+      { ...B, label: '2', emphasized: false },
+      { ...C, label: '3', emphasized: false },
+    ]);
+  });
+
+  it('emphasizes the control points that are waypoints', () => {
+    const waypoint = createWaypoint(waypointId('w'));
+    const route = setWaypoint(partlyRoutedRoute(), { kind: 'controlPoint', id: B.id }, waypoint);
+
+    const markers = controlPointMarkers(route.controlPoints);
+
+    expect(markers.map((marker) => marker.emphasized)).toEqual([false, true, false]);
+  });
+
+  it('has no markers for an empty route', () => {
+    expect(controlPointMarkers(EMPTY_ROUTE.controlPoints)).toEqual([]);
+  });
+});
+
+describe('segmentLines', () => {
+  it('draws a routed segment along its line, and a pending one dashed and straight', () => {
+    const { controlPoints, segments } = partlyRoutedRoute();
+
+    expect(segmentLines(controlPoints, segments)).toEqual([
+      { id: 'a>b', coordinates: [A.position, M1, M2, B.position] },
+      { id: 'b>c', coordinates: [B.position, C.position], dashed: true },
+    ]);
+  });
+
+  it('has no lines for a route with one point', () => {
+    const { controlPoints, segments } = addControlPoint(EMPTY_ROUTE, A);
+
+    expect(segmentLines(controlPoints, segments)).toEqual([]);
+  });
+});
+
+describe('calculatedMapPoints', () => {
+  it('has the inner points of each routed line, with their segment and index', () => {
+    const { segments } = partlyRoutedRoute();
+
+    expect(calculatedMapPoints(segments)).toEqual([
+      { id: '0:1', segment: 0, index: 1, position: M1, emphasized: false },
+      { id: '0:2', segment: 0, index: 2, position: M2, emphasized: false },
+    ]);
+  });
+
+  it('emphasizes the calculated points that are waypoints', () => {
+    const waypoint = createWaypoint(waypointId('w'));
+    const ref = { kind: 'calculated', segment: 0, index: 2 } as const;
+    const { segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
+
+    const points = calculatedMapPoints(segments);
+
+    expect(points.map((point) => point.emphasized)).toEqual([false, true]);
+  });
+});

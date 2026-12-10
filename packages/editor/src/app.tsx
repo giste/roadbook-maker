@@ -34,10 +34,15 @@ import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
+import { MapView } from './ui/map/map-view';
 import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
+import {
+  calculatedMapPoints,
+  controlPointMarkers,
+  segmentLines,
+} from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
@@ -67,12 +72,6 @@ const SIDE_PANEL_WIDTH = 360;
  */
 function withEndWaypoints(route: Route): Route {
   return ensureEndWaypoints(route, () => waypointId(crypto.randomUUID()));
-}
-
-/** A calculated point drawn on the map, with where it is in the route. */
-interface CalculatedMapPoint extends MapPoint {
-  readonly segment: number;
-  readonly index: number;
 }
 
 /**
@@ -112,58 +111,14 @@ export function App() {
       if (dropped.length > 0) setDroppedCount((count) => count + dropped.length);
     },
   );
-  // Each control point is drawn as a marker with its number. useMemo keeps the same list
-  // until the points change, so the map does not draw its markers again on every render.
-  const markers = useMemo<readonly MapMarker[]>(
-    () =>
-      controlPoints.map((point, index) => ({
-        ...point,
-        label: String(index + 1),
-        // Control points that are waypoints stand out, as on the route.
-        emphasized: point.waypoint !== undefined,
-      })),
-    [controlPoints],
+  // What the map draws, from the route's presenter. useMemo keeps the same lists until
+  // their part of the route changes, so the map does not draw them again on every render.
+  const markers = useMemo(() => controlPointMarkers(controlPoints), [controlPoints]);
+  const lines = useMemo(
+    () => segmentLines(controlPoints, route.segments),
+    [controlPoints, route.segments],
   );
-  // Each segment is drawn as a line: its route along the roads once routed, or a dashed
-  // straight line between its two points while it needs routing.
-  const lines = useMemo<readonly MapLine[]>(
-    () =>
-      route.segments.flatMap((segment, index) => {
-        const from = controlPoints[index];
-        const to = controlPoints[index + 1];
-        // Both exist by the route's rule; the check narrows them for the compiler.
-        if (from === undefined || to === undefined) return [];
-        const id = `${from.id}>${to.id}`;
-        return segment.geometry === null
-          ? [{ id, coordinates: [from.position, to.position], dashed: true }]
-          : [{ id, coordinates: segment.geometry.map((point) => point.position) }];
-      }),
-    [route.segments, controlPoints],
-  );
-  // The calculated points of the routed segments, drawn so that any can become a waypoint.
-  // Not the first and last of each line: they meet the control points, drawn as markers.
-  // Calculated points have no ids: the map ids are their segment and index, which each
-  // point also keeps, to select it when it is clicked.
-  const calculatedPoints = useMemo<readonly CalculatedMapPoint[]>(
-    () =>
-      route.segments.flatMap((segment, segmentIndex) =>
-        (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
-          index === 0 || index === line.length - 1
-            ? []
-            : [
-                {
-                  id: routePointMapId(segmentIndex, index),
-                  segment: segmentIndex,
-                  index,
-                  position,
-                  // Waypoints stand out, and are shown at every zoom.
-                  emphasized: waypoint !== undefined,
-                },
-              ],
-        ),
-      ),
-    [route.segments],
-  );
+  const calculatedPoints = useMemo(() => calculatedMapPoints(route.segments), [route.segments]);
   // The selected calculated point is drawn as selected only while it is still in the route.
   const selectedPointId =
     selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined

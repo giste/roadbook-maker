@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+/**
+ * The route's presenter for the map: pure functions that turn the route into what the map
+ * draws (AGENTS.md §4). They know nothing about React or MapLibre, so they are tested on
+ * their own.
+ */
+
+import type { ControlPoint, Segment } from '@roadbook-maker/core';
+
+import type { MapLine, MapMarker, MapPoint } from '../map/map-view';
+import { routePointMapId } from '../selection';
+
+/** A calculated point drawn on the map, with where it is in the route. */
+export interface CalculatedMapPoint extends MapPoint {
+  readonly segment: number;
+  readonly index: number;
+}
+
+/**
+ * Each control point as a marker, labelled with its number from 1. Control points that are
+ * waypoints stand out, as on the route.
+ */
+export function controlPointMarkers(controlPoints: readonly ControlPoint[]): MapMarker[] {
+  return controlPoints.map((point, index) => ({
+    ...point,
+    label: String(index + 1),
+    emphasized: point.waypoint !== undefined,
+  }));
+}
+
+/**
+ * Each segment as a line: its route along the roads once routed, or a dashed straight line
+ * between its two control points while it needs routing. The id of a line is the ids of its
+ * two control points.
+ */
+export function segmentLines(
+  controlPoints: readonly ControlPoint[],
+  segments: readonly Segment[],
+): MapLine[] {
+  return segments.flatMap((segment, index) => {
+    const from = controlPoints[index];
+    const to = controlPoints[index + 1];
+    // Both exist by the route's rule; the check narrows them for the compiler.
+    if (from === undefined || to === undefined) return [];
+    const id = `${from.id}>${to.id}`;
+    return segment.geometry === null
+      ? [{ id, coordinates: [from.position, to.position], dashed: true }]
+      : [{ id, coordinates: segment.geometry.map((point) => point.position) }];
+  });
+}
+
+/**
+ * The calculated points of the routed segments, so that any can become a waypoint. Not the
+ * first and last of each line: they meet the control points, drawn as markers. Waypoints
+ * stand out. Calculated points have no ids: the map id is their segment and index, which each
+ * point also keeps, to find it again when it is clicked.
+ */
+export function calculatedMapPoints(segments: readonly Segment[]): CalculatedMapPoint[] {
+  return segments.flatMap((segment, segmentIndex) =>
+    (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
+      index === 0 || index === line.length - 1
+        ? []
+        : [
+            {
+              id: routePointMapId(segmentIndex, index),
+              segment: segmentIndex,
+              index,
+              position,
+              emphasized: waypoint !== undefined,
+            },
+          ],
+    ),
+  );
+}
