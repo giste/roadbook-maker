@@ -18,10 +18,12 @@ export {
   droppedWaypoints,
   ensureEndWaypoints,
   isEndControlPoint,
+  POINT_SNAP_METRES,
   removeWaypoint,
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
+  setWaypointOnLine,
   waypointAt,
 } from './domain/route-waypoints';
 export {
