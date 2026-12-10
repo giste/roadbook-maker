@@ -553,7 +553,7 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'routed',
-            properties: { dashed: false },
+            properties: { id: 'routed', dashed: false },
             geometry: {
               type: 'LineString',
               coordinates: [
@@ -566,7 +566,7 @@ describe('MapView', () => {
           {
             type: 'Feature',
             id: 'pending',
-            properties: { dashed: true },
+            properties: { id: 'pending', dashed: true },
             geometry: {
               type: 'LineString',
               coordinates: [
@@ -638,6 +638,68 @@ describe('MapView', () => {
       loadMap(newMap);
 
       expect(linesData(newMap)).toMatchObject({ features: [{ id: 'routed' }] });
+    });
+
+    describe('double-clicks', () => {
+      /**
+       * Renders the map with the lines and a fake callback, loads it, and draws the routed
+       * line under any click.
+       */
+      function renderDoubleClickable() {
+        const onLineDoubleClick = vi.fn();
+        const onPointDoubleClick = vi.fn();
+        renderWithProviders(
+          <MapView
+            baseMap={DEFAULT_BASE_MAP}
+            initialBounds={BOUNDS}
+            lines={[ROUTED, PENDING]}
+            onLineDoubleClick={onLineDoubleClick}
+            onPointDoubleClick={onPointDoubleClick}
+          />,
+        );
+        loadMap();
+        const map = FakeMapLibreMap.instances[0];
+        if (map !== undefined) {
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-lines' }, properties: { id: 'routed', dashed: false } },
+          ];
+        }
+        return { map, onLineDoubleClick, onPointDoubleClick };
+      }
+
+      it('reports a double-click on a line with its position, and stops the map from zooming', () => {
+        const { map, onLineDoubleClick } = renderDoubleClickable();
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.8, lat: 40.2 }), preventDefault });
+
+        expect(onLineDoubleClick).toHaveBeenCalledWith('routed', at(-3.8, 40.2));
+        expect(preventDefault).toHaveBeenCalled();
+      });
+
+      it('reports a double-click on a point over a line as one on the point only', () => {
+        const { map, onLineDoubleClick, onPointDoubleClick } = renderDoubleClickable();
+        map?.renderedFeatures.push({
+          layer: { id: 'map-view-points' },
+          properties: { id: 'p1', emphasized: true },
+        });
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.8, lat: 40.2 }), preventDefault() {} });
+
+        expect(onPointDoubleClick).toHaveBeenCalledWith('p1');
+        expect(onLineDoubleClick).not.toHaveBeenCalled();
+      });
+
+      it('lets the map zoom on a double-click away from the lines', () => {
+        const { map, onLineDoubleClick } = renderDoubleClickable();
+        if (map !== undefined) map.renderedFeatures = [];
+        const preventDefault = vi.fn();
+
+        map?.fire('dblclick', { ...clickEvent({ lng: -3.7, lat: 40.4 }), preventDefault });
+
+        expect(onLineDoubleClick).not.toHaveBeenCalled();
+        expect(preventDefault).not.toHaveBeenCalled();
+      });
     });
   });
 

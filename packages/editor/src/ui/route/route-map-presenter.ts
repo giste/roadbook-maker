@@ -12,6 +12,11 @@ import type { ControlPoint, Segment, Waypoint, WaypointStatus } from '@roadbook-
 import type { MapLine, MapMarker, MapPoint, MapVariant } from '../map/map-view';
 import { routePointMapId } from '../selection';
 
+/** A segment's line on the map, with the segment's index, to find it when it is clicked. */
+export interface SegmentMapLine extends MapLine {
+  readonly segment: number;
+}
+
 /** A calculated point drawn on the map, with where it is in the route. */
 export interface CalculatedMapPoint extends MapPoint {
   readonly segment: number;
@@ -51,12 +56,12 @@ export function controlPointMarkers(controlPoints: readonly ControlPoint[]): Map
 /**
  * Each segment as a line: its route along the roads once routed, or a dashed straight line
  * between its two control points while it needs routing. The id of a line is the ids of its
- * two control points.
+ * two control points; each line also keeps its segment's index.
  */
 export function segmentLines(
   controlPoints: readonly ControlPoint[],
   segments: readonly Segment[],
-): MapLine[] {
+): SegmentMapLine[] {
   return segments.flatMap((segment, index) => {
     const from = controlPoints[index];
     const to = controlPoints[index + 1];
@@ -64,8 +69,8 @@ export function segmentLines(
     if (from === undefined || to === undefined) return [];
     const id = `${from.id}>${to.id}`;
     return segment.geometry === null
-      ? [{ id, coordinates: [from.position, to.position], dashed: true }]
-      : [{ id, coordinates: segment.geometry.map((point) => point.position) }];
+      ? [{ id, segment: index, coordinates: [from.position, to.position], dashed: true }]
+      : [{ id, segment: index, coordinates: segment.geometry.map((point) => point.position) }];
   });
 }
 

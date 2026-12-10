@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import { type Route, type Segment, segmentWaypoints } from './route';
+import { distanceInMetres } from './geo-distance';
+import { nearestOnLine } from './geo-line';
+import type { GeoPoint } from './geo-point';
+import { POINT_SNAP_METRES, type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
@@ -82,6 +85,56 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
     ...route,
     segments: route.segments.map((s) =>
       s === segment ? withPoint(segment, at.index, { ...point, waypoint }) : s,
+    ),
+  };
+}
+
+/**
+ * Marks a place anywhere on a routed segment's line as a waypoint, such as a petrol station
+ * on a straight road with no calculated point there. `position` is projected onto the line:
+ * the point within {@link POINT_SNAP_METRES} of that place gets the waypoint, as with
+ * {@link setWaypoint}; if there is none, a new calculated point is inserted there. The line
+ * keeps its shape, since the new point is on it.
+ *
+ * @param segment - The index of the segment.
+ * @param position - Where the user pointed, such as a double-click near the line.
+ * @param waypoint - The new waypoint, for example from `createWaypoint`.
+ * @returns A new route, or `route` itself if there is no such routed segment, the place is
+ *   at an end of the line (whose waypoint belongs to the control point), or its point is
+ *   already a waypoint. Only the touched segment is a new object.
+ */
+export function setWaypointOnLine(
+  route: Route,
+  segment: number,
+  position: GeoPoint,
+  waypoint: Waypoint,
+): Route {
+  const geometry = route.segments[segment]?.geometry;
+  if (geometry == null) return route;
+  const nearest = nearestOnLine(
+    geometry.map((point) => point.position),
+    position,
+  );
+  if (nearest === undefined) return route;
+
+  // The place is on the stretch from point `index` to the next one: if one of them is that
+  // close, the waypoint goes on it.
+  const { index } = nearest;
+  const snapped = [index, index + 1].find((i) => {
+    const point = geometry[i];
+    return (
+      point !== undefined && distanceInMetres(point.position, nearest.position) <= POINT_SNAP_METRES
+    );
+  });
+  if (snapped !== undefined) {
+    return setWaypoint(route, { kind: 'calculated', segment, index: snapped }, waypoint);
+  }
+
+  const inserted: RoutePoint = { position: nearest.position, waypoint };
+  return {
+    ...route,
+    segments: route.segments.map((s, i) =>
+      i === segment ? { geometry: geometry.toSpliced(index + 1, 0, inserted) } : s,
     ),
   };
 }

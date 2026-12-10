@@ -21,6 +21,7 @@ import {
   removeWaypoint,
   routeWaypoints,
   setWaypoint,
+  setWaypointOnLine,
   waypointAt,
 } from './route-waypoints';
 import { createWaypoint, markForReview, waypointId } from './waypoint';
@@ -161,6 +162,65 @@ describe('setWaypoint', () => {
 
     expect(setWaypoint(route, { kind: 'controlPoint', id: A.id }, W2)).toBe(route);
     expect(setWaypoint(withInner, ref, W2)).toBe(withInner);
+  });
+});
+
+describe('setWaypointOnLine', () => {
+  // Segment 0 runs east along latitude 40.4 from A through (-3.69, 40.4) and (-3.68, 40.4),
+  // then on to B. 0.00001 degrees of latitude is about 1.1 m.
+
+  /** The positions of segment 0's line in `route`. */
+  function lineOf(route: Route) {
+    return route.segments[0]?.geometry?.map((point) => point.position);
+  }
+
+  it('inserts a point with the waypoint between two points, on the line', () => {
+    // About 11 m north of the line, halfway between A and the first inner point.
+    const route = setWaypointOnLine(routedRoute(), 0, at(-3.695, 40.4001), W1);
+
+    const inserted = route.segments[0]?.geometry?.[1];
+    expect(lineOf(route)).toHaveLength(5);
+    expect(inserted?.waypoint).toBe(W1);
+    expect(inserted?.position.lon).toBeCloseTo(-3.695, 6);
+    expect(inserted?.position.lat).toBeCloseTo(40.4, 6);
+  });
+
+  it('puts the waypoint on a point within the snap distance, inserting none', () => {
+    const route = setWaypointOnLine(routedRoute(), 0, at(-3.69, 40.40005), W1);
+
+    expect(lineOf(route)).toHaveLength(4);
+    expect(route.segments[0]?.geometry?.[1]?.waypoint).toBe(W1);
+  });
+
+  it('changes only the touched segment', () => {
+    const before = routedRoute();
+
+    const after = setWaypointOnLine(before, 0, at(-3.695, 40.4001), W1);
+
+    expect(after.segments[1]).toBe(before.segments[1]);
+    expect(after.controlPoints).toBe(before.controlPoints);
+  });
+
+  it('does nothing at an end of the line: its waypoint belongs to the control point', () => {
+    const route = routedRoute();
+
+    expect(setWaypointOnLine(route, 0, at(-3.7, 40.4), W1)).toBe(route);
+    // West of A, beyond the start of the line.
+    expect(setWaypointOnLine(route, 0, at(-3.71, 40.4), W1)).toBe(route);
+  });
+
+  it('does nothing where the point is already a waypoint', () => {
+    const route = setWaypoint(routedRoute(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+
+    expect(setWaypointOnLine(route, 0, at(-3.69, 40.4), W2)).toBe(route);
+  });
+
+  it('does nothing for a segment that needs routing or does not exist', () => {
+    const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+    const routed = routedRoute();
+
+    expect(setWaypointOnLine(pending, 0, at(-3.65, 40.45), W1)).toBe(pending);
+    expect(setWaypointOnLine(routed, 5, at(-3.65, 40.45), W1)).toBe(routed);
   });
 });
 

@@ -55,7 +55,8 @@ const SIDE_PANEL_WIDTH = 360;
  * clears the selection; dragging a marker moves its point. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
- * again, and selects it. Escape clears the selection too. The side panel shows the
+ * again, and selects it. Double-clicking a routed line elsewhere makes that place a
+ * waypoint, on a new point if needed, and selects it. Escape clears the selection too. The side panel shows the
  * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
  */
 export function App() {
@@ -70,6 +71,7 @@ export function App() {
   const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
   const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
+  const addWaypointOnLine = useRouteStore((state) => state.addWaypointOnLine);
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
@@ -156,6 +158,15 @@ export function App() {
     setSelection({ kind: 'routePoint', segment, index, position });
   }
 
+  // A double-click on a line, away from its points, makes that place a waypoint and selects
+  // its point, so the side panel shows it.
+  function handleLineDoubleClick(id: string, position: GeoPoint) {
+    const line = lines.find((candidate) => candidate.id === id);
+    if (line === undefined) return;
+    const placed = addWaypointOnLine(line.segment, position);
+    if (placed !== undefined) setSelection({ kind: 'routePoint', ...placed });
+  }
+
   /**
    * Removes a control point, after asking if it is a waypoint the user made, which goes
    * with it. An automatic waypoint (at an end) goes without asking: the route made it.
@@ -230,6 +241,7 @@ export function App() {
           onPointClick={handlePointClick}
           onMarkerDoubleClick={handleMarkerDoubleClick}
           onPointDoubleClick={handlePointDoubleClick}
+          onLineDoubleClick={handleLineDoubleClick}
         />
       </AppShell.Main>
       <ConfirmRemoveWaypointModal

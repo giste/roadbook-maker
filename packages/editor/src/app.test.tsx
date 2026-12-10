@@ -626,6 +626,30 @@ describe('App', () => {
     }
   });
 
+  it('adds a waypoint where a line is double-clicked, and selects it', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      // The routed line, under the next double-click instead of the point.
+      const [line] = (map?.getSource('map-view-lines')?.data as { features: { id: string }[] })
+        .features;
+      if (map !== undefined) {
+        map.renderedFeatures = [{ layer: { id: 'map-view-lines' }, properties: { id: line?.id } }];
+      }
+
+      act(() => {
+        map?.fire('dblclick', { ...clickEvent(-3.68, 40.42), preventDefault: vi.fn() });
+      });
+
+      // A new point between the first control point and the calculated one.
+      expect(pointProperties()).toMatchObject([
+        { emphasized: true, selected: true },
+        { emphasized: false, selected: false },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says how many waypoints routing removed, until the user closes it', async () => {
     try {
       const { map, routingServices } = await renderRoutedWithOnePoint();

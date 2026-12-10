@@ -22,6 +22,7 @@ export {
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
+  setWaypointOnLine,
   waypointAt,
 } from './domain/route-waypoints';
 export {
@@ -29,6 +30,7 @@ export {
   EMPTY_ROUTE,
   moveControlPoint,
   pendingSegments,
+  POINT_SNAP_METRES,
   removeControlPoint,
   type Route,
   type PendingSegment,
