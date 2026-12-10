@@ -4,6 +4,7 @@
 import { FakeLogger } from '@giste/logger/testing';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
+import type { StoreApi } from 'zustand';
 
 import { I18nProvider } from '../i18n/i18n-provider';
 import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locales';
@@ -11,6 +12,8 @@ import { ApiKeyProvider } from '../ui/api-key-context';
 import { KeyCheckerProvider } from '../ui/key-checker-context';
 import { LoggerProvider } from '../ui/logger-context';
 import { RoutingServiceProvider } from '../ui/routing-service-context';
+import { createRouteStore, type RouteState } from '../state/route-store';
+import { RouteStoreProvider } from '../state/route-store-context';
 import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
 import { FakeKeyChecker } from './fake-key-checker';
@@ -26,6 +29,8 @@ export interface RenderWithProvidersOptions {
   readonly keyChecker?: FakeKeyChecker;
   /** The routing services. A {@link FakeRoutingServices} if absent. */
   readonly routingServices?: FakeRoutingServices;
+  /** The route store. A new, empty one, with UUIDs, if absent. */
+  readonly routeStore?: StoreApi<RouteState>;
 }
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
@@ -38,12 +43,14 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly keyChecker: FakeKeyChecker;
   /** The routing services, to check and answer route requests. */
   readonly routingServices: FakeRoutingServices;
+  /** The route store, to check or set the route. */
+  readonly routeStore: StoreApi<RouteState>;
 }
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
  * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage},
- * a {@link FakeKeyChecker} and {@link FakeRoutingServices}. The providers are a Testing Library `wrapper`, so `rerender`
+ * a {@link FakeKeyChecker}, {@link FakeRoutingServices} and a new route store. The providers are a Testing Library `wrapper`, so `rerender`
  * keeps them.
  *
  * @param ui - The component to render.
@@ -58,6 +65,7 @@ export function renderWithProviders(
     apiKeyStorage = new FakeApiKeyStorage(),
     keyChecker = new FakeKeyChecker(),
     routingServices = new FakeRoutingServices(),
+    routeStore = createRouteStore({ newId: () => crypto.randomUUID() }),
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
@@ -70,7 +78,7 @@ export function renderWithProviders(
             <ApiKeyProvider storage={apiKeyStorage}>
               <KeyCheckerProvider checker={keyChecker}>
                 <RoutingServiceProvider createService={routingServices.create}>
-                  {children}
+                  <RouteStoreProvider store={routeStore}>{children}</RouteStoreProvider>
                 </RoutingServiceProvider>
               </KeyCheckerProvider>
             </ApiKeyProvider>
@@ -81,5 +89,5 @@ export function renderWithProviders(
   }
 
   const result = render(ui, { wrapper: Providers });
-  return { ...result, logger, apiKeyStorage, keyChecker, routingServices };
+  return { ...result, logger, apiKeyStorage, keyChecker, routingServices, routeStore };
 }

@@ -23,6 +23,8 @@ import { type KeyChecker, KeyCheckerProvider } from './ui/key-checker-context';
 import { LoggerProvider } from './ui/logger-context';
 import { RoutingServiceProvider } from './ui/routing-service-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
+import { createRouteStore } from './state/route-store';
+import { RouteStoreProvider } from './state/route-store-context';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -43,6 +45,9 @@ const keyChecker: KeyChecker = {
   check: (providerId, apiKey) => checkApiKey(createRoutingService(providerId, apiKey)),
 };
 
+// The route the user is editing. New control points and waypoints get UUIDs.
+const routeStore = createRouteStore({ newId: () => crypto.randomUUID() });
+
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
@@ -52,7 +57,9 @@ createRoot(rootElement).render(
           <ApiKeyProvider storage={apiKeyStorage}>
             <KeyCheckerProvider checker={keyChecker}>
               <RoutingServiceProvider createService={createRoutingService}>
-                <App />
+                <RouteStoreProvider store={routeStore}>
+                  <App />
+                </RouteStoreProvider>
               </RoutingServiceProvider>
             </KeyCheckerProvider>
           </ApiKeyProvider>
