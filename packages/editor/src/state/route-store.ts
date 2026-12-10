@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import {
+  addControlPoint,
+  controlPointId,
+  type ControlPointId,
+  createWaypoint,
+  droppedWaypoints,
+  EMPTY_ROUTE,
+  ensureEndWaypoints,
+  type GeoPoint,
+  isEndControlPoint,
+  markWaypointReviewed,
+  moveControlPoint,
+  removeControlPoint,
+  removeWaypoint,
+  type Route,
+  type RoutePointRef,
+  type SegmentEnds,
+  setSegmentGeometry,
+  setWaypoint,
+  waypointAt,
+  waypointId,
+  type WaypointId,
+} from '@roadbook-maker/core';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { IdGenerator } from '../ports/id-generator';
+
+/** What the route store holds, and the actions that change it. */
+export interface RouteState {
+  /** The route: its control points, in order, and the segments between them. */
+  readonly route: Route;
+  /** How many waypoints routing removed since the user last closed the alert about them. */
+  readonly droppedCount: number;
+
+  /** Adds a control point at the end of the route, with a new id. */
+  readonly addControlPoint: (position: GeoPoint) => void;
+  /** Moves a control point. If it is a waypoint, its waypoint moves with it, to review. */
+  readonly moveControlPoint: (id: ControlPointId, position: GeoPoint) => void;
+  /** Removes a control point, and its waypoint with it. */
+  readonly removeControlPoint: (id: ControlPointId) => void;
+  /** Makes a point a waypoint, with a new id. */
+  readonly setWaypoint: (at: RoutePointRef) => void;
+  /** Turns a waypoint back into a plain point. */
+  readonly removeWaypoint: (id: WaypointId) => void;
+  /**
+   * Makes a point a waypoint, or a plain point again if it is one. The first and last
+   * control points are always waypoints, so theirs stays.
+   */
+  readonly toggleWaypoint: (at: RoutePointRef) => void;
+  /** Marks a waypoint as reviewed, once the user checked it after its point moved. */
+  readonly markWaypointReviewed: (id: WaypointId) => void;
+  /**
+   * Gives a segment the line the router found, and counts the waypoints the new line drops.
+   * A line for a segment that changed meanwhile is ignored.
+   */
+  readonly applyRouting: (ends: SegmentEnds, geometry: readonly GeoPoint[]) => void;
+  /** Sets the count of dropped waypoints back to zero, when the user closes the alert. */
+  readonly clearDroppedCount: () => void;
+}
+
+/** What the route store needs from outside. */
+export interface RouteStoreDependencies {
+  /** Makes the ids of new control points and waypoints. */
+  readonly newId: IdGenerator;
+}
+
+/**
+ * Creates the route store: the route the user is editing, and the actions that change it
+ * (AGENTS.md §4). Every change goes through these actions, which call the domain functions
+ * of `@roadbook-maker/core` and keep the rule that the first and last control points are
+ * always waypoints.
+ *
+ * It is a plain Zustand store, with no React: the app gives it to its components with a
+ * hook, and the tests use it directly.
+ */
+export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<RouteState> {
+  /** `route` with automatic waypoints on its ends. Called after every change to its points. */
+  function withEndWaypoints(route: Route): Route {
+    return ensureEndWaypoints(route, () => waypointId(newId()));
+  }
+
+  return createStore<RouteState>()((set, get) => {
+    /** Replaces the route with `change(route)`. */
+    function updateRoute(change: (route: Route) => Route) {
+      set((state) => ({ route: change(state.route) }));
+    }
+
+    return {
+      route: EMPTY_ROUTE,
+      droppedCount: 0,
+
+      addControlPoint: (position) => {
+        const point = { id: controlPointId(newId()), position };
+        updateRoute((route) => withEndWaypoints(addControlPoint(route, point)));
+      },
+
+      moveControlPoint: (id, position) => {
+        updateRoute((route) => moveControlPoint(route, id, position));
+      },
+
+      removeControlPoint: (id) => {
+        updateRoute((route) => withEndWaypoints(removeControlPoint(route, id)));
+      },
+
+      setWaypoint: (at) => {
+        const waypoint = createWaypoint(waypointId(newId()));
+        updateRoute((route) => setWaypoint(route, at, waypoint));
+      },
+
+      removeWaypoint: (id) => {
+        // The ends keep theirs: if one lost it, it gets an automatic one again.
+        updateRoute((route) => withEndWaypoints(removeWaypoint(route, id)));
+      },
+
+      toggleWaypoint: (at) => {
+        const { route, setWaypoint, removeWaypoint } = get();
+        if (at.kind === 'controlPoint' && isEndControlPoint(route, at.id)) return;
+        const waypoint = waypointAt(route, at);
+        if (waypoint === undefined) setWaypoint(at);
+        else removeWaypoint(waypoint.id);
+      },
+
+      markWaypointReviewed: (id) => {
+        updateRoute((route) => markWaypointReviewed(route, id));
+      },
+
+      applyRouting: (ends, geometry) => {
+        set((state) => {
+          const route = setSegmentGeometry(state.route, ends, geometry);
+          const dropped = droppedWaypoints(state.route, route).length;
+          return { route, droppedCount: state.droppedCount + dropped };
+        });
+      },
+
+      clearDroppedCount: () => {
+        set({ droppedCount: 0 });
+      },
+    };
+  });
+}

@@ -4,25 +4,8 @@
 import type { Result } from '@roadbook-maker/core';
 import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react';
 
-import type { KeyStorageError } from '../infrastructure/storage/api-key-storage';
+import type { ApiKeyStorage, KeyStorageError } from '../ports/api-key-storage';
 import { ROUTING_PROVIDER_IDS, type RoutingProviderId } from '../routing/routing-providers';
-
-/**
- * Where API keys are kept between visits, one per provider. The app uses the browser
- * storage (`src/infrastructure/storage/api-key-storage.ts`); tests use fakes.
- */
-export interface ApiKeyStorage {
-  /** Reads a provider's saved key, or `null` if there is none or it cannot be read. */
-  load(providerId: RoutingProviderId): string | null;
-  /** Saves a provider's key on this device (`remember`) or only for this session. */
-  save(
-    providerId: RoutingProviderId,
-    key: string,
-    remember: boolean,
-  ): Result<void, KeyStorageError>;
-  /** Removes a provider's saved key. */
-  clear(providerId: RoutingProviderId): Result<void, KeyStorageError>;
-}
 
 /** What {@link useApiKey} returns: one provider's key, and functions to change it. */
 export interface ApiKeyContextValue {

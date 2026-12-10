@@ -5,38 +5,22 @@ import './app.css';
 
 import { AppShell, Group, ScrollArea, Stack, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import {
-  addControlPoint,
-  type ControlPoint,
-  createWaypoint,
-  EMPTY_ROUTE,
-  ensureEndWaypoints,
-  controlPointId,
-  droppedWaypoints,
-  type ControlPointId,
-  type GeoPoint,
-  moveControlPoint,
-  removeControlPoint,
-  markWaypointReviewed,
-  removeWaypoint,
-  type Route,
-  type RoutePointRef,
-  type Waypoint,
-  type WaypointId,
-  type SegmentEnds,
-  setSegmentGeometry,
-  setWaypoint,
-  waypointId,
-} from '@roadbook-maker/core';
+import { controlPointId, type ControlPointId, type GeoPoint } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
 import { APP_NAME } from './app-info';
+import { useRouteStore } from './state/route-store-context';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { type MapLine, type MapMarker, type MapPoint, MapView } from './ui/map/map-view';
+import { MapView } from './ui/map/map-view';
 import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
+import {
+  calculatedMapPoints,
+  controlPointMarkers,
+  segmentLines,
+} from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
@@ -61,34 +45,6 @@ const HEADER_HEIGHT = 56;
 const SIDE_PANEL_WIDTH = 360;
 
 /**
- * `route` with its first and last control points as waypoints (see `ensureEndWaypoints`),
- * with new ids from `crypto.randomUUID()`. Called after every change to the control points.
- */
-function withEndWaypoints(route: Route): Route {
-  return ensureEndWaypoints(route, () => waypointId(crypto.randomUUID()));
-}
-
-/** Whether the control point `id` is the first or the last of `route`. */
-function isEnd(route: Route, id: ControlPointId): boolean {
-  const { controlPoints } = route;
-  return controlPoints[0]?.id === id || controlPoints.at(-1)?.id === id;
-}
-
-/** The waypoint on the point `at` of `route`, if it is one. */
-function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
-  if (at.kind === 'controlPoint') {
-    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
-  }
-  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
-}
-
-/** A calculated point drawn on the map, with where it is in the route. */
-interface CalculatedMapPoint extends MapPoint {
-  readonly segment: number;
-  readonly index: number;
-}
-
-/**
  * The root component of the editor: a title bar, with the settings button, a side panel on
  * the left, and the map, which fills the rest of the window.
  *
@@ -103,80 +59,36 @@ interface CalculatedMapPoint extends MapPoint {
  * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
  */
 export function App() {
-  // The route: its control points, in order, and the segments between them. App keeps it,
-  // and gives its points to the map and the side panel. Routing a segment keeps the same
-  // `controlPoints` array, so the markers are not drawn again for it.
-  const [route, setRoute] = useState<Route>(EMPTY_ROUTE);
+  // The route and its actions come from the route store (src/state/route-store.ts). App
+  // keeps only the UI state: the selection and the point waiting for confirmation.
+  // Routing a segment keeps the same `controlPoints` array, so the markers are not drawn
+  // again for it.
+  const route = useRouteStore((state) => state.route);
   const { controlPoints } = route;
+  const droppedCount = useRouteStore((state) => state.droppedCount);
+  const addControlPoint = useRouteStore((state) => state.addControlPoint);
+  const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
+  const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
+  const setWaypoint = useRouteStore((state) => state.setWaypoint);
+  const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
+  const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
+  const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
+  const applyRouting = useRouteStore((state) => state.applyRouting);
+  const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const [selection, setSelection] = useState<Selection>(null);
   // The control point waiting for the user to confirm its removal, if any.
   const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
-  // How many waypoints routing removed since the user last closed the alert about them.
-  const [droppedCount, setDroppedCount] = useState(0);
-  const routingFailures = useSegmentRouting(
-    route,
-    (ends: SegmentEnds, geometry: readonly GeoPoint[]) => {
-      // The waypoints the new line drops, counted on the route of the last render, which
-      // the hook's callback always sees. The update itself uses the current route.
-      const dropped = droppedWaypoints(route, setSegmentGeometry(route, ends, geometry));
-      setRoute((current) => setSegmentGeometry(current, ends, geometry));
-      if (dropped.length > 0) setDroppedCount((count) => count + dropped.length);
-    },
+  const routingFailures = useSegmentRouting(route, applyRouting);
+  // What the map draws, from the route's presenter. useMemo keeps the same lists until
+  // their part of the route changes, so the map does not draw them again on every render.
+  const markers = useMemo(() => controlPointMarkers(controlPoints), [controlPoints]);
+  const lines = useMemo(
+    () => segmentLines(controlPoints, route.segments),
+    [controlPoints, route.segments],
   );
-  // Each control point is drawn as a marker with its number. useMemo keeps the same list
-  // until the points change, so the map does not draw its markers again on every render.
-  const markers = useMemo<readonly MapMarker[]>(
-    () =>
-      controlPoints.map((point, index) => ({
-        ...point,
-        label: String(index + 1),
-        // Control points that are waypoints stand out, as on the route.
-        emphasized: point.waypoint !== undefined,
-      })),
-    [controlPoints],
-  );
-  // Each segment is drawn as a line: its route along the roads once routed, or a dashed
-  // straight line between its two points while it needs routing.
-  const lines = useMemo<readonly MapLine[]>(
-    () =>
-      route.segments.flatMap((segment, index) => {
-        const from = controlPoints[index];
-        const to = controlPoints[index + 1];
-        // Both exist by the route's rule; the check narrows them for the compiler.
-        if (from === undefined || to === undefined) return [];
-        const id = `${from.id}>${to.id}`;
-        return segment.geometry === null
-          ? [{ id, coordinates: [from.position, to.position], dashed: true }]
-          : [{ id, coordinates: segment.geometry.map((point) => point.position) }];
-      }),
-    [route.segments, controlPoints],
-  );
-  // The calculated points of the routed segments, drawn so that any can become a waypoint.
-  // Not the first and last of each line: they meet the control points, drawn as markers.
-  // Calculated points have no ids: the map ids are their segment and index, which each
-  // point also keeps, to select it when it is clicked.
-  const calculatedPoints = useMemo<readonly CalculatedMapPoint[]>(
-    () =>
-      route.segments.flatMap((segment, segmentIndex) =>
-        (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
-          index === 0 || index === line.length - 1
-            ? []
-            : [
-                {
-                  id: routePointMapId(segmentIndex, index),
-                  segment: segmentIndex,
-                  index,
-                  position,
-                  // Waypoints stand out, and are shown at every zoom.
-                  emphasized: waypoint !== undefined,
-                },
-              ],
-        ),
-      ),
-    [route.segments],
-  );
+  const calculatedPoints = useMemo(() => calculatedMapPoints(route.segments), [route.segments]);
   // The selected calculated point is drawn as selected only while it is still in the route.
   const selectedPointId =
     selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined
@@ -201,9 +113,7 @@ export function App() {
   ]);
 
   function handleMapClick(position: GeoPoint) {
-    const point: ControlPoint = { id: controlPointId(crypto.randomUUID()), position };
-    // The updater form gets the current route, so quick clicks never lose a point.
-    setRoute((current) => withEndWaypoints(addControlPoint(current, point)));
+    addControlPoint(position);
     setSelection(null);
   }
 
@@ -226,31 +136,6 @@ export function App() {
         ? null
         : { kind: 'routePoint', segment, index, position },
     );
-  }
-
-  function handleSetWaypoint(at: RoutePointRef) {
-    const waypoint = createWaypoint(waypointId(crypto.randomUUID()));
-    setRoute((current) => setWaypoint(current, at, waypoint));
-  }
-
-  function handleRemoveWaypoint(id: WaypointId) {
-    // The ends keep theirs: if one lost it, it gets an automatic one again.
-    setRoute((current) => withEndWaypoints(removeWaypoint(current, id)));
-  }
-
-  function handleMarkReviewed(id: WaypointId) {
-    setRoute((current) => markWaypointReviewed(current, id));
-  }
-
-  /**
-   * Makes the point a waypoint, or a plain point again if it is one. The first and last
-   * control points are always waypoints, so theirs stays.
-   */
-  function toggleWaypoint(at: RoutePointRef) {
-    if (at.kind === 'controlPoint' && isEnd(route, at.id)) return;
-    const waypoint = waypointAt(route, at);
-    if (waypoint === undefined) handleSetWaypoint(at);
-    else handleRemoveWaypoint(waypoint.id);
   }
 
   // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
@@ -281,13 +166,13 @@ export function App() {
   }
 
   function removeNow(id: ControlPointId) {
-    setRoute((current) => withEndWaypoints(removeControlPoint(current, id)));
+    removeControlPoint(id);
     setSelection(null);
   }
 
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
-    setRoute((current) => moveControlPoint(current, controlPointId(id), position));
+    moveControlPoint(controlPointId(id), position);
   }
 
   return (
@@ -310,12 +195,7 @@ export function App() {
         {/* The section takes the panel's height and scrolls its content on its own. */}
         <AppShell.Section grow component={ScrollArea}>
           <Stack>
-            <DroppedWaypointsAlert
-              count={droppedCount}
-              onClose={() => {
-                setDroppedCount(0);
-              }}
-            />
+            <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
             <SidePanel
               route={route}
@@ -324,9 +204,9 @@ export function App() {
               onClearSelection={() => {
                 setSelection(null);
               }}
-              onSetWaypoint={handleSetWaypoint}
-              onRemoveWaypoint={handleRemoveWaypoint}
-              onMarkReviewed={handleMarkReviewed}
+              onSetWaypoint={setWaypoint}
+              onRemoveWaypoint={removeWaypoint}
+              onMarkReviewed={markWaypointReviewed}
             />
           </Stack>
         </AppShell.Section>

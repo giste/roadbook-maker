@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import {
+  EMPTY_ROUTE,
+  geoPoint,
+  type GeoPoint,
+  pendingSegments,
+  waypointId,
+} from '@roadbook-maker/core';
+import { describe, expect, it } from 'vitest';
+
+import { createRouteStore } from './route-store';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const A = at(-3.7, 40.4);
+const B = at(-3.6, 40.5);
+const C = at(-3.5, 40.6);
+
+/** A route store whose ids are `id-1`, `id-2`, and so on, in the order they are made. */
+function newStore() {
+  let count = 0;
+  return createRouteStore({ newId: () => `id-${String(++count)}` });
+}
+
+/** A route store with a control point at each of `positions`, in order. */
+function storeWith(...positions: GeoPoint[]) {
+  const store = newStore();
+  for (const position of positions) store.getState().addControlPoint(position);
+  return store;
+}
+
+/** The id of the control point at `index` of the store's route. */
+function pointId(store: ReturnType<typeof newStore>, index: number) {
+  const point = store.getState().route.controlPoints[index];
+  if (point === undefined) throw new Error(`No control point at ${String(index)}`);
+  return point.id;
+}
+
+/** Routes the store's first pending segment along `line`, from its start to its end. */
+function routeFirstSegment(store: ReturnType<typeof newStore>, line: GeoPoint[]) {
+  const [ends] = pendingSegments(store.getState().route);
+  if (ends === undefined) throw new Error('No segment needs routing');
+  store.getState().applyRouting(ends, [ends.from.position, ...line, ends.to.position]);
+}
+
+describe('createRouteStore', () => {
+  it('starts with an empty route and no dropped waypoints', () => {
+    const { route, droppedCount } = newStore().getState();
+
+    expect(route).toBe(EMPTY_ROUTE);
+    expect(droppedCount).toBe(0);
+  });
+});
+
+describe('addControlPoint', () => {
+  it('adds the point at the end, with a new id', () => {
+    const store = storeWith(A, B);
+
+    const { controlPoints } = store.getState().route;
+
+    expect(controlPoints.map((point) => point.position)).toEqual([A, B]);
+    // Each point takes an id, then its automatic waypoint takes the next one.
+    expect(controlPoints.map((point) => point.id)).toEqual(['id-1', 'id-3']);
+  });
+
+  it('moves the automatic waypoint to the new last point', () => {
+    const store = storeWith(A, B, C);
+
+    const waypoints = store.getState().route.controlPoints.map((point) => point.waypoint);
+
+    expect(waypoints.map((waypoint) => waypoint?.automatic)).toEqual([true, undefined, true]);
+  });
+});
+
+describe('moveControlPoint', () => {
+  it('moves the point, and marks its waypoint for review', () => {
+    const store = storeWith(A, B);
+
+    store.getState().moveControlPoint(pointId(store, 1), C);
+
+    const point = store.getState().route.controlPoints[1];
+    expect(point?.position).toEqual(C);
+    expect(point?.waypoint?.needsReview).toBe(true);
+  });
+});
+
+describe('removeControlPoint', () => {
+  it('removes the point, and gives the new last point an automatic waypoint', () => {
+    const store = storeWith(A, B, C);
+
+    store.getState().removeControlPoint(pointId(store, 2));
+
+    const { controlPoints } = store.getState().route;
+    expect(controlPoints.map((point) => point.position)).toEqual([A, B]);
+    expect(controlPoints[1]?.waypoint?.automatic).toBe(true);
+  });
+});
+
+describe('setWaypoint and removeWaypoint', () => {
+  it('makes a point a waypoint made by the user, with a new id, and a plain point again', () => {
+    const store = storeWith(A, B, C);
+    const ref = { kind: 'controlPoint', id: pointId(store, 1) } as const;
+
+    store.getState().setWaypoint(ref);
+    const waypoint = store.getState().route.controlPoints[1]?.waypoint;
+    expect(waypoint).toEqual({ id: 'id-7', needsReview: false, automatic: false });
+
+    store.getState().removeWaypoint(waypointId('id-7'));
+    expect(store.getState().route.controlPoints[1]?.waypoint).toBeUndefined();
+  });
+
+  it('gives an end a new automatic waypoint when its waypoint is removed', () => {
+    const store = storeWith(A, B);
+    const before = store.getState().route.controlPoints[0]?.waypoint;
+    if (before === undefined) throw new Error('The first point has no waypoint');
+
+    store.getState().removeWaypoint(before.id);
+
+    const after = store.getState().route.controlPoints[0]?.waypoint;
+    expect(after?.automatic).toBe(true);
+    expect(after?.id).not.toBe(before.id);
+  });
+});
+
+describe('toggleWaypoint', () => {
+  it('makes a point in between a waypoint, then a plain point again', () => {
+    const store = storeWith(A, B, C);
+    const ref = { kind: 'controlPoint', id: pointId(store, 1) } as const;
+
+    store.getState().toggleWaypoint(ref);
+    expect(store.getState().route.controlPoints[1]?.waypoint?.automatic).toBe(false);
+
+    store.getState().toggleWaypoint(ref);
+    expect(store.getState().route.controlPoints[1]?.waypoint).toBeUndefined();
+  });
+
+  it('toggles a calculated point', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, [at(-3.65, 40.45)]);
+    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+
+    store.getState().toggleWaypoint(ref);
+
+    expect(store.getState().route.segments[0]?.geometry?.[1]?.waypoint).toBeDefined();
+  });
+
+  it('leaves the waypoints of the ends as they are', () => {
+    const store = storeWith(A, B);
+    const before = store.getState().route;
+
+    store.getState().toggleWaypoint({ kind: 'controlPoint', id: pointId(store, 0) });
+    store.getState().toggleWaypoint({ kind: 'controlPoint', id: pointId(store, 1) });
+
+    expect(store.getState().route).toBe(before);
+  });
+});
+
+describe('markWaypointReviewed', () => {
+  it('clears the review of a waypoint whose point moved', () => {
+    const store = storeWith(A, B);
+    store.getState().moveControlPoint(pointId(store, 1), C);
+    const waypoint = store.getState().route.controlPoints[1]?.waypoint;
+    if (waypoint === undefined) throw new Error('The last point has no waypoint');
+
+    store.getState().markWaypointReviewed(waypoint.id);
+
+    expect(store.getState().route.controlPoints[1]?.waypoint?.needsReview).toBe(false);
+  });
+});
+
+describe('applyRouting', () => {
+  it('gives the segment its line, dropping no waypoints', () => {
+    const store = storeWith(A, B);
+    const middle = at(-3.65, 40.45);
+
+    routeFirstSegment(store, [middle]);
+
+    const { route, droppedCount } = store.getState();
+    expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, middle, B]);
+    expect(droppedCount).toBe(0);
+  });
+
+  it('counts the waypoints the new line drops, until the count is cleared', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, [at(-3.65, 40.45)]);
+    store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
+    // Moving B makes the segment need routing again; it keeps its waypoint until then.
+    store.getState().moveControlPoint(pointId(store, 1), C);
+
+    // The new line goes far from the waypoint, which is dropped.
+    routeFirstSegment(store, [at(-3.4, 40.2)]);
+    expect(store.getState().droppedCount).toBe(1);
+
+    store.getState().clearDroppedCount();
+    expect(store.getState().droppedCount).toBe(0);
+  });
+
+  it('ignores a line for a segment that changed meanwhile', () => {
+    const store = storeWith(A, B);
+    const [ends] = pendingSegments(store.getState().route);
+    if (ends === undefined) throw new Error('No segment needs routing');
+    store.getState().moveControlPoint(pointId(store, 1), C);
+    const before = store.getState().route;
+
+    store.getState().applyRouting(ends, [A, B]);
+
+    expect(store.getState().route).toBe(before);
+  });
+});

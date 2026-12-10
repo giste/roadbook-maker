@@ -15,7 +15,7 @@ import { App } from './app';
 import { I18nProvider } from './i18n/i18n-provider';
 import { chooseLocale } from './i18n/locales';
 import { createAppLogger } from './infrastructure/logging/app-logger';
-import { clearKey, loadKey, saveKey } from './infrastructure/storage/api-key-storage';
+import { browserApiKeyStorage } from './infrastructure/storage/api-key-storage';
 import { checkApiKey } from './routing/check-api-key';
 import { createRoutingService } from './routing/create-routing-service';
 import { ApiKeyProvider } from './ui/api-key-context';
@@ -23,6 +23,8 @@ import { type KeyChecker, KeyCheckerProvider } from './ui/key-checker-context';
 import { LoggerProvider } from './ui/logger-context';
 import { RoutingServiceProvider } from './ui/routing-service-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
+import { createRouteStore } from './state/route-store';
+import { RouteStoreProvider } from './state/route-store-context';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -35,13 +37,13 @@ const locale = chooseLocale(navigator.languages);
 // Tells the browser and screen readers the page's language (index.html says "en").
 document.documentElement.lang = locale;
 
-// API keys are kept in the browser storage.
-const apiKeyStorage = { load: loadKey, save: saveKey, clear: clearKey };
-
 // API keys are checked with the real provider before they are saved.
 const keyChecker: KeyChecker = {
   check: (providerId, apiKey) => checkApiKey(createRoutingService(providerId, apiKey)),
 };
+
+// The route the user is editing. New control points and waypoints get UUIDs.
+const routeStore = createRouteStore({ newId: () => crypto.randomUUID() });
 
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
@@ -49,10 +51,12 @@ createRoot(rootElement).render(
     <LoggerProvider logger={createAppLogger()}>
       <I18nProvider locale={locale}>
         <ThemeProvider>
-          <ApiKeyProvider storage={apiKeyStorage}>
+          <ApiKeyProvider storage={browserApiKeyStorage}>
             <KeyCheckerProvider checker={keyChecker}>
               <RoutingServiceProvider createService={createRoutingService}>
-                <App />
+                <RouteStoreProvider store={routeStore}>
+                  <App />
+                </RouteStoreProvider>
               </RoutingServiceProvider>
             </KeyCheckerProvider>
           </ApiKeyProvider>
