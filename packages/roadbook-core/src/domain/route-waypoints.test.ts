@@ -338,6 +338,19 @@ describe('droppedWaypoints', () => {
 
     expect(droppedWaypoints(before, after)).toEqual([W3, W1]);
   });
+
+  it('leaves out proposed waypoints that are gone', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    const before = setWaypoint(
+      routedRoute(),
+      { kind: 'calculated', segment: 0, index: 1 },
+      proposal,
+    );
+
+    const after = removeWaypoint(before, proposal.id);
+
+    expect(droppedWaypoints(before, after)).toEqual([]);
+  });
 });
 
 describe('markWaypointReviewed', () => {

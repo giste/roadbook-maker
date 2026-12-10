@@ -28,7 +28,8 @@ export interface PendingSegment {
   readonly geometry: null;
   /**
    * The waypoints of the line (or lines) it replaces, at their old positions, in route
-   * order. They wait here until the new line arrives.
+   * order. They wait here until the new line arrives. Proposed waypoints are not kept: the
+   * new line brings its own.
    */
   readonly keptWaypoints: readonly PlacedWaypoint[];
 }
@@ -57,10 +58,11 @@ export interface SegmentEnds {
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
 /**
- * A new segment that needs routing, keeping `keptWaypoints`. A new object each time, so
- * each segment is its own.
+ * A new segment that needs routing, keeping the waypoints of `waypoints` that are not
+ * proposed. A new object each time, so each segment is its own.
  */
-function pendingSegment(keptWaypoints: readonly PlacedWaypoint[] = []): PendingSegment {
+function pendingSegment(waypoints: readonly PlacedWaypoint[] = []): PendingSegment {
+  const keptWaypoints = waypoints.filter(({ waypoint }) => waypoint.status !== 'proposed');
   return { geometry: null, keptWaypoints };
 }
 

@@ -301,6 +301,25 @@ describe('the waypoints of segments that need routing', () => {
     expect(routeWaypoints(after)).toEqual([placed(W2, B, C)]);
   });
 
+  it('moving a point does not keep proposed waypoints: the new line brings its own', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    const route = withInnerWaypoint(routedRoute(A, B, C), 1, proposal);
+
+    const after = moveControlPoint(route, C.id, at(0, 0));
+
+    expect(after.segments[1]).toEqual({ geometry: null, keptWaypoints: [] });
+  });
+
+  it('removing a point in between does not keep proposed waypoints', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    // W2 between B and C is replaced by a proposal.
+    const route = withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), 0, W1), 1, proposal);
+
+    const after = removeControlPoint(route, B.id);
+
+    expect(after.segments).toEqual([{ geometry: null, keptWaypoints: [placed(W1, A, B)] }]);
+  });
+
   it('the kept waypoints are still listed, at their old positions', () => {
     const route = moveControlPoint(routeWithWaypoints(), C.id, at(0, 0));
 
