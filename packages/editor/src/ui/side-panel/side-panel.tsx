@@ -11,10 +11,12 @@ import type {
   Waypoint,
   WaypointId,
 } from '@roadbook-maker/core';
+import { IconCheck, IconFlag, IconFlagOff, IconTrash } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { type Selection, selectedRoutePoint } from '../selection';
+import { IconAction } from '../icon-action';
 import { ToneAlert } from '../tone-alert';
 
 /** Props of {@link SidePanel}. */
@@ -64,18 +66,16 @@ export function SidePanel({
             onRemoveControlPoint(point.id);
           }}
           onClose={onClearSelection}
-          waypointActions={
-            <>
-              <ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />
-              <WaypointButton
-                waypoint={point.waypoint}
-                required={index === 0 || index === controlPoints.length - 1}
-                onSet={() => {
-                  onSetWaypoint({ kind: 'controlPoint', id: point.id });
-                }}
-                onRemove={onRemoveWaypoint}
-              />
-            </>
+          reviewNotice={<ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />}
+          waypointButton={
+            <WaypointButton
+              waypoint={point.waypoint}
+              required={index === 0 || index === controlPoints.length - 1}
+              onSet={() => {
+                onSetWaypoint({ kind: 'controlPoint', id: point.id });
+              }}
+              onRemove={onRemoveWaypoint}
+            />
           }
         />
       );
@@ -94,13 +94,15 @@ export function SidePanel({
         />
         <Coordinates position={routePoint.position} />
         <ReviewNotice waypoint={routePoint.waypoint} onMarkReviewed={onMarkReviewed} />
-        <WaypointButton
-          waypoint={routePoint.waypoint}
-          onSet={() => {
-            onSetWaypoint({ kind: 'calculated', segment, index });
-          }}
-          onRemove={onRemoveWaypoint}
-        />
+        <Group gap="xs">
+          <WaypointButton
+            waypoint={routePoint.waypoint}
+            onSet={() => {
+              onSetWaypoint({ kind: 'calculated', segment, index });
+            }}
+            onRemove={onRemoveWaypoint}
+          />
+        </Group>
       </Stack>
     );
   }
@@ -121,35 +123,23 @@ interface WaypointButtonProps {
 
 /**
  * Marks the selected point as a waypoint, or, if it is one, turns it back into a plain
- * point. Filled to make one, outlined to remove one, so the two read differently.
+ * point: one icon button whose icon and label change. A required waypoint cannot be
+ * removed, and its tooltip says why.
  */
 function WaypointButton({ waypoint, required = false, onSet, onRemove }: WaypointButtonProps) {
   const t = useTranslations('sidePanel');
   if (waypoint === undefined) {
-    return <Button onClick={onSet}>{t('setWaypoint')}</Button>;
-  }
-  if (required) {
-    // Disabled, with the reason next to it: a disabled button cannot show a tooltip.
-    return (
-      <Stack gap={4}>
-        <Button variant="outline" disabled>
-          {t('removeWaypoint')}
-        </Button>
-        <Text size="sm" c="dimmed">
-          {t('endsAreWaypoints')}
-        </Text>
-      </Stack>
-    );
+    return <IconAction label={t('setWaypoint')} icon={IconFlag} onClick={onSet} />;
   }
   return (
-    <Button
-      variant="outline"
+    <IconAction
+      label={t('removeWaypoint')}
+      icon={IconFlagOff}
+      disabledReason={required ? t('endsAreWaypoints') : undefined}
       onClick={() => {
         onRemove(waypoint.id);
       }}
-    >
-      {t('removeWaypoint')}
-    </Button>
+    />
   );
 }
 
@@ -171,9 +161,11 @@ function ReviewNotice({ waypoint, onMarkReviewed }: ReviewNoticeProps) {
     <ToneAlert tone="warning" title={t('title')}>
       <Stack gap="xs" align="flex-start">
         <Text size="sm">{t('message')}</Text>
+        {/* The action of the alert, in its role (editor README, Buttons). */}
         <Button
-          size="xs"
-          variant="outline"
+          size="compact-sm"
+          color="secondary"
+          leftSection={<IconCheck size={16} />}
           onClick={() => {
             onMarkReviewed(waypoint.id);
           }}
@@ -223,13 +215,15 @@ interface ControlPointDetailsProps {
   readonly total: number;
   readonly onRemove: () => void;
   readonly onClose: () => void;
-  /** What can be done with its waypoint: the review notice and the waypoint button. */
-  readonly waypointActions: ReactNode;
+  /** The notice shown when its waypoint needs review. */
+  readonly reviewNotice: ReactNode;
+  /** The button that makes it a waypoint or a plain point. */
+  readonly waypointButton: ReactNode;
 }
 
 /**
- * Which control point is selected, where it is, what can be done with its waypoint, and a
- * button to remove it.
+ * Which control point is selected, where it is, and its actions: a row of icon buttons to
+ * make it a waypoint or a plain point, and to remove it.
  */
 function ControlPointDetails({
   point,
@@ -237,7 +231,8 @@ function ControlPointDetails({
   total,
   onRemove,
   onClose,
-  waypointActions,
+  reviewNotice,
+  waypointButton,
 }: ControlPointDetailsProps) {
   const t = useTranslations('sidePanel');
 
@@ -245,23 +240,17 @@ function ControlPointDetails({
     <Stack>
       <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
       <Coordinates position={point.position} />
-      {waypointActions}
-      {/* Filled with the scheme's secondary role and its content color, which Mantine's own
-          colors cannot give in both schemes (see the editor README, Theme). On hover, a
-          layer of the content color at 8% over the fill, as Material 3 state layers. */}
-      <Button
-        vars={() => ({
-          root: {
-            '--button-bg': 'var(--beer-secondary)',
-            '--button-hover':
-              'color-mix(in srgb, var(--beer-secondary), var(--beer-on-secondary) 8%)',
-            '--button-color': 'var(--beer-on-secondary)',
-          },
-        })}
-        onClick={onRemove}
-      >
-        {t('removeControlPoint')}
-      </Button>
+      {reviewNotice}
+      <Group gap="xs">
+        {waypointButton}
+        {/* The secondary role: removing a point is a routine edit, not an error. */}
+        <IconAction
+          label={t('removeControlPoint')}
+          icon={IconTrash}
+          color="secondary"
+          onClick={onRemove}
+        />
+      </Group>
     </Stack>
   );
 }

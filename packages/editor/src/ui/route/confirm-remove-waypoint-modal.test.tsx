@@ -35,6 +35,17 @@ describe('ConfirmRemoveWaypointModal', () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it('shows Remove filled in the error role, the main action of the dialog', () => {
+    renderModal();
+
+    const remove = screen.getByRole('button', { name: 'Remove' });
+
+    // The colors that beerVariantColorResolver gives to a filled button of the error role.
+    // jsdom's computed styles have no custom properties, so they are read from the element.
+    expect(remove.style.getPropertyValue('--button-bg')).toBe('var(--beer-error)');
+    expect(remove.style.getPropertyValue('--button-color')).toBe('var(--beer-on-error)');
+  });
+
   it('cancels', () => {
     const { onConfirm, onCancel } = renderModal();
 

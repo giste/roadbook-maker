@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { ActionIcon, Modal, Stack } from '@mantine/core';
+import { Modal, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconSettings } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
 import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
+import { IconAction } from '../icon-action';
 import { ProviderCredentialsForm } from './provider-credentials-form';
 
 /**
@@ -20,10 +21,7 @@ export function SettingsButton() {
 
   return (
     <>
-      <ActionIcon variant="subtle" size="lg" aria-label={t('open')} onClick={open}>
-        {/* Mantine's recommended way to size an icon to its ActionIcon. */}
-        <IconSettings style={{ width: '70%', height: '70%' }} />
-      </ActionIcon>
+      <IconAction label={t('open')} icon={IconSettings} variant="subtle" size="lg" onClick={open} />
       <Modal
         opened={opened}
         onClose={close}

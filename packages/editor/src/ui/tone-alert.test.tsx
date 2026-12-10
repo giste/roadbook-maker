@@ -31,7 +31,7 @@ describe('ToneAlert', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Heads up');
   });
 
-  it('uses the theme colors of each tone', () => {
-    expect(TONE_COLOR).toEqual({ success: 'sage', warning: 'straw', error: 'kriek' });
+  it('uses the theme role of each tone', () => {
+    expect(TONE_COLOR).toEqual({ success: 'tertiary', warning: 'secondary', error: 'error' });
   });
 });
