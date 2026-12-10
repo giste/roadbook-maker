@@ -105,6 +105,12 @@ export interface MapViewProps {
    * does not zoom.
    */
   readonly onPointDoubleClick?: (id: string) => void;
+  /**
+   * Called with a line's id and the double-clicked position when the user double-clicks
+   * the line away from its points and markers. The map does not zoom. The position is
+   * where the user clicked, near the line, not exactly on it.
+   */
+  readonly onLineDoubleClick?: (id: string, position: GeoPoint) => void;
 }
 
 /**
@@ -134,6 +140,9 @@ const POINTS_FULL_SIZE_FROM_ZOOM = 15;
  * near one counts.
  */
 const POINT_HIT_PIXELS = 6;
+
+/** How far from a line, in pixels, a double-click still hits it. */
+const LINE_HIT_PIXELS = 4;
 
 /**
  * A MapLibre expression for a value that changes with the zoom: `hidden` up to
@@ -194,14 +203,17 @@ function byVariant(
   return ['match', ['get', 'variant'], 'tentative', tentative, 'attention', attention, none];
 }
 
-/** The lines as a GeoJSON feature collection, with `[lon, lat]` positions. */
+/**
+ * The lines as a GeoJSON feature collection, with `[lon, lat]` positions. MapLibre keeps
+ * only numeric feature ids, so the id is also a property, which a click can read.
+ */
 function linesData(lines: readonly MapLine[]) {
   return {
     type: 'FeatureCollection' as const,
     features: lines.map((line) => ({
       type: 'Feature' as const,
       id: line.id,
-      properties: { dashed: line.dashed ?? false },
+      properties: { id: line.id, dashed: line.dashed ?? false },
       geometry: {
         type: 'LineString' as const,
         coordinates: line.coordinates.map(({ lon, lat }) => [lon, lat]),
@@ -333,6 +345,22 @@ function pointAt(map: MapLibreMap, event: MapMouseEvent): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+/** The id of the line drawn near a click, or `undefined` if there is none. */
+function lineAt(map: MapLibreMap, event: MapMouseEvent): string | undefined {
+  if (map.getLayer(LINES_LAYER) === undefined) return undefined;
+  const { x, y } = event.point;
+  // A small square around the click, so a click near a line hits it.
+  const hits = map.queryRenderedFeatures(
+    [
+      [x - LINE_HIT_PIXELS, y - LINE_HIT_PIXELS],
+      [x + LINE_HIT_PIXELS, y + LINE_HIT_PIXELS],
+    ],
+    { layers: [LINES_LAYER, DASHED_LINES_LAYER] },
+  );
+  const id: unknown = hits[0]?.properties.id;
+  return typeof id === 'string' ? id : undefined;
+}
+
 /** The class MapLibre gives every marker element. */
 const MARKER_CLASS = 'maplibregl-marker';
 
@@ -381,7 +409,8 @@ function createMarkerElement(
  * on a marker does not call it. `markers` are drawn once the map has loaded, as circles with their label, the
  * selected one highlighted. Clicking a marker calls `onMarkerClick`; clicking a point,
  * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
- * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and does not zoom.
+ * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and double-clicking
+ * a line elsewhere calls `onLineDoubleClick`; none of them zooms.
  * Dropping a dragged marker calls `onMarkerDragEnd`; the parent then gives the marker its
  * new position.
  *
@@ -402,6 +431,7 @@ export function MapView({
   onPointClick,
   onMarkerDoubleClick,
   onPointDoubleClick,
+  onLineDoubleClick,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -458,6 +488,10 @@ export function MapView({
   const handlePointDoubleClick = useEffectEvent((id: string) => {
     onPointDoubleClick?.(id);
   });
+  const handleLineDoubleClick = useEffectEvent((id: string, lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onLineDoubleClick?.(id, position);
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -505,17 +539,24 @@ export function MapView({
     map.on('dblclick', (event) => {
       // The two clicks of a double-click are not map clicks.
       dropPendingClicks();
-      // On a marker or a point, a double-click is for them: preventDefault() stops MapLibre
-      // from zooming in. The marker's own listener reports it.
+      // On a marker, a point or a line, a double-click is for them: preventDefault() stops
+      // MapLibre from zooming in. The marker's own listener reports it. Points are drawn
+      // over the lines, so they come first.
       const target = event.originalEvent.target;
       if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) {
         event.preventDefault();
         return;
       }
       const pointId = pointAt(map, event);
-      if (pointId === undefined) return;
+      if (pointId !== undefined) {
+        event.preventDefault();
+        handlePointDoubleClick(pointId);
+        return;
+      }
+      const lineId = lineAt(map, event);
+      if (lineId === undefined) return;
       event.preventDefault();
-      handlePointDoubleClick(pointId);
+      handleLineDoubleClick(lineId, event.lngLat);
     });
 
     return () => {
