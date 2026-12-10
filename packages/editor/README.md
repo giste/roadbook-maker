@@ -13,7 +13,7 @@ So far: `src/main.tsx` (entry point), `src/app.tsx` (root component: title bar, 
 | Folder                | Contents                                                            |
 | --------------------- | ------------------------------------------------------------------- |
 | `src/application/`    | Use cases with real logic                                           |
-| `src/ports/`          | Interfaces to the outside world (`RoadbookStorage`, …)              |
+| `src/ports/`          | Interfaces to the outside world (`ApiKeyStorage`, `IdGenerator`, …) |
 | `src/infrastructure/` | Adapters that implement the ports                                   |
 | `src/routing/`        | Routing port, provider descriptions and adapters (a future package) |
 | `src/state/`          | Zustand stores                                                      |
@@ -124,7 +124,7 @@ How routes are snapped to roads (MVP step 4). Routing by segment, drawing the li
 How users enter their own keys (BYOK, MVP step 3). Moved here from AGENTS.md.
 
 - **Settings:** the settings button in the title bar (`src/ui/settings/settings-button.tsx`) opens a modal with a `ProviderCredentialsForm` per routing provider. The form shows what the provider's `auth` asks for: for an API key, a password input, a link to get a key, "Remember on this device" (checked by default), and Save and Remove buttons.
-- **Storage** (`src/infrastructure/storage/api-key-storage.ts`): only in the browser, one entry per provider, `roadbook-maker.apiKey.<providerId>`, in localStorage ("remember on this device") or sessionStorage (this session only), never both. Storage failures never throw: reading falls back to no key, and saving or removing returns `storageUnavailable`.
+- **Storage:** the `ApiKeyStorage` port and its `KeyStorageError` (`src/ports/api-key-storage.ts`), implemented by `src/infrastructure/storage/api-key-storage.ts`: only in the browser, one entry per provider, `roadbook-maker.apiKey.<providerId>`, in localStorage ("remember on this device") or sessionStorage (this session only), never both. Storage failures never throw: reading falls back to no key, and saving or removing returns `storageUnavailable`.
 - **In the app** (`src/ui/api-key-context.tsx`): `ApiKeyProvider` loads every provider's key once; `useApiKey(providerId)` gives `{ key, save, clear }`. If the browser blocks storage, the key still works until the tab is closed, and the form tells the user.
 - **Checked before saving:** Save first checks the key with the provider (`checkApiKey`, one test route). While it waits, Save shows a spinner and is disabled. Only a key the provider rejects (`invalidKey`) is blocked: it is not saved and the form shows an error. A key whose quota is used up (`quotaExceeded`), or that could not be checked (`unchecked`), is saved with a warning, since it may well be valid.
 - **The checker is injected** (`src/ui/key-checker-context.tsx`): the form gets a `KeyChecker` from `useKeyChecker()`, given by `KeyCheckerProvider`. `src/main.tsx` builds the real one from `createRoutingService` and `checkApiKey`; tests give a fake, so the form never calls the network in tests.
@@ -162,6 +162,8 @@ The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library)
 - **Not translated:** the app's name (`APP_NAME` in `src/app-info.ts`) and other product names.
 
 ## Design decisions
+
+- **Layers are checked by ESLint.** `eslint.config.js` forbids each folder of `src/` the imports that would point outwards (AGENTS.md §4): `ui` never imports `infrastructure`; `state` never imports `ui` or `infrastructure`; `application` and `ports` never import `ui`, `state` or `infrastructure`; `infrastructure` never imports `ui`, `state` or `application`. None of them imports the routing adapters (`src/routing/openrouteservice/`, `create-routing-service`), which only `src/main.tsx` does. Types shared across layers, such as an adapter's error, live in its port.
 
 - **`src/main.tsx` throws if `#root` is missing.** It is a programming error (`index.html` always has it), so it is not modelled as a `Result`, and no non-null assertion (`!`) is needed.
 

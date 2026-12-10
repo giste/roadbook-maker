@@ -6,6 +6,35 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
+/** The routing adapters: only the composition root, `src/main.tsx`, imports them. */
+const ROUTING_ADAPTERS = ['**/routing/openrouteservice/**', '**/routing/create-routing-service'];
+
+/**
+ * Forbids a folder of the editor to import the given folders or files of the editor, so its
+ * dependencies point inwards (AGENTS.md §4, dependency rules).
+ *
+ * @param folder - The folder, inside `packages/editor/src`, whose files are checked.
+ * @param forbidden - Import patterns (gitignore style) that the folder must not use.
+ */
+function editorLayer(folder, forbidden) {
+  return {
+    files: [`packages/editor/src/${folder}/**/*.{ts,tsx}`],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: forbidden,
+              message: `${folder} must not import this: dependencies point inwards (AGENTS.md §4).`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
 export default defineConfig(
   // Generated files are never linted.
   globalIgnores(['**/dist/', '**/coverage/']),
@@ -49,7 +78,7 @@ export default defineConfig(
     },
   },
 
-  // Reusable packages never depend on an app package (AGENTS.md §4.6).
+  // Reusable packages never depend on an app package (AGENTS.md §4.3).
   {
     files: ['packages/logger/**/*.ts', 'packages/theme/**/*.ts'],
     rules: {
@@ -98,4 +127,24 @@ export default defineConfig(
       ],
     },
   },
+
+  // Inside the editor, dependencies point inwards (AGENTS.md §4): ui → state → application
+  // and ports → roadbook-core. infrastructure implements the ports. Only src/main.tsx
+  // imports the concrete adapters.
+  editorLayer('ui', ['**/infrastructure/**', ...ROUTING_ADAPTERS]),
+  editorLayer('state', ['**/ui/**', '**/infrastructure/**', ...ROUTING_ADAPTERS]),
+  editorLayer('application', [
+    '**/ui/**',
+    '**/state/**',
+    '**/infrastructure/**',
+    ...ROUTING_ADAPTERS,
+  ]),
+  editorLayer('ports', [
+    '**/ui/**',
+    '**/state/**',
+    '**/application/**',
+    '**/infrastructure/**',
+    ...ROUTING_ADAPTERS,
+  ]),
+  editorLayer('infrastructure', ['**/ui/**', '**/state/**', '**/application/**']),
 );

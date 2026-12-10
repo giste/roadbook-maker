@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { FakeApiKeyStorage } from '../test/fake-api-key-storage';
-import { ApiKeyProvider, type ApiKeyStorage, useApiKey } from './api-key-context';
+import type { ApiKeyStorage } from '../ports/api-key-storage';
+import { ApiKeyProvider, useApiKey } from './api-key-context';
 
 /** A storage that the browser blocks: nothing can be saved or removed. */
 function blockedStorage(): FakeApiKeyStorage {

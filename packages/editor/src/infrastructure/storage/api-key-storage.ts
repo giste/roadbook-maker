@@ -3,6 +3,7 @@
 
 import { err, ok, type Result } from '@roadbook-maker/core';
 
+import type { KeyStorageError } from '../../ports/api-key-storage';
 import type { RoutingProviderId } from '../../routing/routing-providers';
 
 /**
@@ -29,9 +30,6 @@ export type KeyStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
  * `localStorage` or `sessionStorage` can throw, for example when the browser blocks storage.
  */
 export type GetStorage = (kind: StorageKind) => KeyStorage;
-
-/** Why the key could not be saved or removed. */
-export type KeyStorageError = { readonly kind: 'storageUnavailable' };
 
 /** Gives the browser's `localStorage` or `sessionStorage`. */
 const browserStorage: GetStorage = (kind) => (kind === 'local' ? localStorage : sessionStorage);

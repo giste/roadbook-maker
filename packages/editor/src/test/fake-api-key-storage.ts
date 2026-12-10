@@ -3,9 +3,8 @@
 
 import { err, ok, type Result } from '@roadbook-maker/core';
 
-import type { KeyStorageError } from '../infrastructure/storage/api-key-storage';
 import type { RoutingProviderId } from '../routing/routing-providers';
-import type { ApiKeyStorage } from '../ui/api-key-context';
+import type { ApiKeyStorage, KeyStorageError } from '../ports/api-key-storage';
 
 /**
  * An {@link ApiKeyStorage} kept in memory, for tests. It records where each key was saved,
