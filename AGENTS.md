@@ -99,7 +99,7 @@ Every package in this table is still subject to rule 1: ask before you install i
 
 ## 4. Packages and dependency rules
 
-A pragmatic clean architecture in a pnpm monorepo:
+A pragmatic clean architecture in a pnpm monorepo. _Clean_: the code is split into layers, and every dependency points inwards, towards the domain. _Pragmatic_: the layers and the dependency rule are strict, but a layer is only used where it does real work (see [Pragmatic limits](#pragmatic-limits)).
 
 ```
 packages/
@@ -109,16 +109,50 @@ packages/
     src/format/      Serialize and parse, validation, version migrations
     src/export/      GPX (future)
   editor/            The web app (Vite + React)
-    src/application/    Use cases with real logic: recompute route and totals, move point, import with migration
-    src/ports/          Interfaces: RoadbookStorage, ElevationService
-    src/infrastructure/ Adapters: IndexedDbStorage, FileStorage
+    src/main.tsx        Composition root: creates the adapters and hands them to the app
+    src/application/    Use cases with real logic: recompute route and totals, route segments, import with migration
+    src/ports/          Interfaces for side effects: RoadbookStorage, ElevationService, IdGenerator
+    src/infrastructure/ Adapters: IndexedDbStorage, FileStorage, the logger
     src/routing/        RoutingService port, provider descriptions and adapters (a future reusable package)
-    src/state/          Zustand stores
-    src/ui/             React components, MapLibre map, tulip editor (Konva)
+    src/state/          Zustand stores: the state of the app and the actions that change it
+    src/ui/             React components and hooks, presenters, MapLibre map, tulip editor (Konva)
     src/i18n/           Translations
   logger/            @giste/logger: reusable logger (see §4.3)
   theme/             @giste/theme: reusable beer palette (see §4.3 and §7.1)
 ```
+
+### Layers
+
+From the inside out. Each layer may use the layers inside it, never the ones outside it.
+
+| Layer          | Where                                                  | What it holds                                                                                                                                   |
+| -------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | `roadbook-core/src/domain`                             | The roadbook and its rules, as pure functions on immutable data (see [§4.2](#42-domain-modelling)). It knows nothing about the app.             |
+| Application    | `editor/src/application`, `src/ports`                  | Use cases: what the user can do that needs real logic. Ports: the interfaces the use cases need for side effects (storage, routing, ids, time). |
+| State          | `editor/src/state`                                     | Zustand stores. Their actions are the only way to change the app's state, and they call domain functions or use cases to do it.                 |
+| UI             | `editor/src/ui`                                        | React components and hooks, presenters, the map and the tulip editor. They show the state and turn user events into store actions.              |
+| Infrastructure | `editor/src/infrastructure`, adapters in `src/routing` | Adapters that implement the ports with real services: browser storage, files, `fetch`, `crypto.randomUUID()`, the console.                      |
+| Composition    | `editor/src/main.tsx`                                  | Creates the adapters and gives them to the app (through React contexts or store setup). The only place that imports the concrete adapters.      |
+
+**The JSON format is not a layer.** `roadbook-format` is the external contract with the Android app (schema, fixtures, icon catalogue): data at the outer edge, like a database schema or an external API. `roadbook-core/src/format` is its adapter: it maps between the domain and the JSON (parse, validate, migrate, serialize). The domain never knows about the JSON.
+
+What goes where:
+
+- **Every change to the roadbook goes through a store action**, which calls a domain function or a use case. Components never build a new roadbook themselves, and never decide a domain rule (for example, that the ends of the route are always waypoints).
+- **A use case** holds logic that is more than one domain call: coordinating several ports or domain functions, or taking a decision that the UI must react to. It is a plain function, `(state, input, dependencies) → result`, tested with fake ports.
+- **Side effects stay behind ports**: storage, network, ids, the clock. The domain and the use cases get them as arguments, so they stay pure and easy to test.
+- **Presenters** are pure functions in `ui` that turn the state into what a component draws (for example, the route into map markers and lines). Components keep only the rendering and the event handling.
+- **UI state stays in `ui`**: the selection, open dialogs, hover. It does not go into the roadbook store. When it grows, it moves into a hook or a UI store.
+- **Questions about the domain belong to the domain**: a function like "is this control point an end of the route?" goes in `roadbook-core`, not in a component.
+
+### Pragmatic limits
+
+- **Do not add a use case for a trivial action.** If an action only calls one domain function, the store calls it directly. A use case holds real logic: calculations, coordination of several ports, or decisions.
+- **Do not add a port without a side effect or a real need to swap the implementation.** Pure libraries (Turf, Ajv) are used directly.
+- **Do not abstract MapLibre or Konva.** They are UI, and they live in `ui`.
+- **No layer for its own sake.** Create a folder (`application`, `ports`, `state`) the first time something belongs in it.
+
+### Dependency rules
 
 ```
 editor  ──▶  roadbook-core  ──▶  roadbook-format
@@ -126,16 +160,15 @@ editor  ──▶  roadbook-core  ──▶  roadbook-format
    └─────▶  logger*, theme*            * reusable package (see §4.3)
 ```
 
-Rules:
-
 - `roadbook-format` depends on nothing. `roadbook-core` depends only on `roadbook-format`. `editor` may depend on all the others.
 - **Reusable packages depend only on other reusable packages**, never on an app package. `roadbook-core` does not use them: it does not log, and it has no UI.
 - **`roadbook-core` never depends on React, MapLibre or browser APIs** (`window`, `document`, `fetch`, IndexedDB, …). Enforce this with its `tsconfig` (no `DOM` lib) and ESLint import rules, not only by review.
-- Inside `editor`, dependencies point inwards. `ui` and `state` use `application` and `ports`. `infrastructure` implements `ports`. `application` never imports from `ui`, `state` or `infrastructure`.
+- **Inside `editor`, dependencies point inwards**, following the layers above: `ui` → `state` → `application` and `ports` → `roadbook-core`. `infrastructure` implements `ports`. `application` never imports from `ui`, `state` or `infrastructure`, and `state` never imports from `ui`.
+- **Only the composition root (`main.tsx`) imports concrete adapters.** The rest of the app uses the ports, and may import their types (errors, ids) from the port, never from the adapter.
+- **Enforce these rules with ESLint import restrictions** between the editor's folders, as for `roadbook-core`, not only by review.
 - **Each package exposes its public API only through `src/index.ts`.** Other packages never import internal files (no deep imports like `roadbook-core/src/domain/...`).
-- **Do not abstract MapLibre or Konva.** They are UI, and they live in `ui`.
-- **Do not add use cases for trivial actions.** Simple changes go directly in the Zustand store. A use case holds real logic: calculations, coordination of several ports, or decisions.
 - **The domain model and the JSON format are separate.** The JSON is a versioned contract with the Android app. `roadbook-core/src/format` maps between the two.
+- **Only `roadbook-core/src/format` imports `roadbook-format`**, never `src/domain`. Enforce this with an ESLint import restriction once `roadbook-format` exists.
 - Do not add new packages without the user's approval.
 - **Package-specific details** (responsibility, public API, how each feature works, design decisions and testing notes) live in each package's `README.md`, not in this file. Read it before working in a package, and update it in the same change.
 
