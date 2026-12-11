@@ -58,7 +58,8 @@ export function WaypointList({ waypoints, selection, onSelect }: WaypointListPro
       <Title order={2} size="h4">
         {t('title')}
       </Title>
-      <Table highlightOnHover>
+      {/* The column titles stay visible while the list scrolls. */}
+      <Table highlightOnHover stickyHeader>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>#</Table.Th>

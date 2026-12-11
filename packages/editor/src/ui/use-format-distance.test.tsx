@@ -27,11 +27,12 @@ describe('useFormatDistance', () => {
 
     expect(format(1234)).toBe('1.23 km');
     expect(format(0)).toBe('0.00 km');
-    expect(format(45)).toBe('0.05 km');
+    expect(format(50)).toBe('0.05 km');
   });
 
-  it('rounds to the nearest hundredth of a kilometre', () => {
-    expect(formatterIn('en')(1235.1)).toBe('1.24 km');
+  it('rounds down to the hundredth of a kilometre, like an odometer', () => {
+    expect(formatterIn('en')(1239.9)).toBe('1.23 km');
+    expect(formatterIn('en')(9.9)).toBe('0.00 km');
   });
 
   it('formats in the app language', () => {

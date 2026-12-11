@@ -5,7 +5,13 @@ import './app.css';
 
 import { AppShell, Group, ScrollArea, Stack, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import { controlPointId, type ControlPointId, type GeoPoint } from '@roadbook-maker/core';
+import {
+  controlPointId,
+  type ControlPointId,
+  type GeoPoint,
+  type WaypointDistance,
+  waypointDistances,
+} from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
@@ -24,6 +30,7 @@ import {
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
+import { WaypointList } from './ui/side-panel/waypoint-list';
 import { SettingsButton } from './ui/settings/settings-button';
 
 /**
@@ -56,7 +63,8 @@ const SIDE_PANEL_WIDTH = 360;
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
  * again, and selects it. Double-clicking a routed line elsewhere makes that place a
- * waypoint, on a new point if needed, and selects it. Escape clears the selection too. The side panel shows the
+ * waypoint, on a new point if needed, and selects it. Picking a waypoint in the side panel's
+ * list selects its point too. Escape clears the selection too. The side panel shows the
  * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
  */
 export function App() {
@@ -92,6 +100,7 @@ export function App() {
     [controlPoints, route.segments],
   );
   const calculatedPoints = useMemo(() => calculatedMapPoints(route.segments), [route.segments]);
+  const waypoints = useMemo(() => waypointDistances(route), [route]);
   // The selected calculated point is drawn as selected only while it is still in the route.
   const selectedPointId =
     selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined
@@ -167,6 +176,15 @@ export function App() {
     if (placed !== undefined) setSelection({ kind: 'routePoint', ...placed });
   }
 
+  // Picking a waypoint in the list selects its point, as a click on the map does.
+  function handleWaypointSelect({ at, position }: WaypointDistance) {
+    setSelection(
+      at.kind === 'controlPoint'
+        ? { kind: 'controlPoint', id: at.id }
+        : { kind: 'routePoint', segment: at.segment, index: at.index, position },
+    );
+  }
+
   /**
    * Removes a control point, after asking if it is a waypoint the user made, which goes
    * with it. An automatic waypoint (at an end) goes without asking: the route made it.
@@ -204,8 +222,10 @@ export function App() {
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="md">
-        {/* The section takes the panel's height and scrolls its content on its own. */}
-        <AppShell.Section grow component={ScrollArea}>
+        {/* The selection on top, as tall as its content up to half the panel, scrolling
+            on its own past that. The waypoint list takes the rest and scrolls on its own,
+            so a long list never pushes the selection out of view. */}
+        <AppShell.Section component={ScrollArea.Autosize} mah="50%">
           <Stack>
             <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
@@ -222,6 +242,13 @@ export function App() {
               onAcceptWaypoint={acceptWaypoint}
             />
           </Stack>
+        </AppShell.Section>
+        <AppShell.Section grow component={ScrollArea} mt="md">
+          <WaypointList
+            waypoints={waypoints}
+            selection={selection}
+            onSelect={handleWaypointSelect}
+          />
         </AppShell.Section>
       </AppShell.Navbar>
       {/* The main area is the whole window height, and AppShell pads it below the

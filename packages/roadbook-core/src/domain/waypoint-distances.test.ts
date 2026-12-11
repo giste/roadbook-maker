@@ -47,6 +47,11 @@ function route({ routed }: { routed: boolean[] }): Route {
   return result;
 }
 
+/** `metres` rounded down to whole tens of metres, as `waypointDistances` gives them. */
+function odometer(metres: number): number {
+  return Math.floor(metres / 10) * 10;
+}
+
 /** The distance along a line through `points`. */
 function along(...points: GeoPoint[]): number {
   return points.slice(1).reduce((sum, point, i) => {
@@ -77,8 +82,8 @@ describe('waypointDistances', () => {
     const length = along(A.position, M1, B.position, M2, C.position);
 
     expect(distances.map((d) => d.waypoint)).toEqual([START, FINISH]);
-    expect(distances[1]?.total).toBeCloseTo(length, 6);
-    expect(distances[1]?.fromPrevious).toBeCloseTo(length, 6);
+    expect(distances[1]?.total).toBe(odometer(length));
+    expect(distances[1]?.fromPrevious).toBe(odometer(length));
   });
 
   it('includes the waypoints of calculated points, in route order', () => {
@@ -93,9 +98,25 @@ describe('waypointDistances', () => {
     expect(distances.map((d) => d.waypoint)).toEqual([START, MIDDLE, FINISH]);
     expect(distances[1]?.at).toEqual({ kind: 'calculated', segment: 1, index: 1 });
     const toMiddle = along(A.position, M1, B.position, M2);
-    expect(distances[1]?.total).toBeCloseTo(toMiddle, 6);
-    expect(distances[1]?.fromPrevious).toBeCloseTo(toMiddle, 6);
-    expect(distances[2]?.fromPrevious).toBeCloseTo(along(M2, C.position), 6);
+    expect(distances[1]?.total).toBe(odometer(toMiddle));
+    expect(distances[1]?.fromPrevious).toBe(odometer(toMiddle));
+    const toFinish = along(A.position, M1, B.position, M2, C.position);
+    expect(distances[2]?.total).toBe(odometer(toFinish));
+  });
+
+  it('rounds down like an odometer, so the distances from the previous add up to the total', () => {
+    const routed = setWaypoint(
+      route({ routed: [true, true] }),
+      { kind: 'calculated', segment: 1, index: 1 },
+      MIDDLE,
+    );
+
+    const [, middle, finish] = waypointDistances(routed);
+    if (middle?.total === undefined || finish?.total === undefined) throw new Error('No totals');
+
+    // The difference of the totals shown, not the stretch M2-C rounded down on its own.
+    expect(finish.fromPrevious).toBe(finish.total - middle.total);
+    expect((middle.fromPrevious ?? NaN) + (finish.fromPrevious ?? NaN)).toBe(finish.total);
   });
 
   it('still knows the distance between two waypoints after a segment that needs routing', () => {
@@ -110,9 +131,10 @@ describe('waypointDistances', () => {
     expect(distances.map((d) => d.waypoint)).toEqual([START, MIDDLE, OTHER, FINISH]);
     // B's stretch crosses the pending segment; the totals after it are unknown.
     expect(distances[1]).toMatchObject({ fromPrevious: undefined, total: undefined });
-    expect(distances[2]?.fromPrevious).toBeCloseTo(along(B.position, M2), 6);
+    // With no totals, each stretch is rounded down on its own.
+    expect(distances[2]?.fromPrevious).toBe(odometer(along(B.position, M2)));
     expect(distances[2]?.total).toBeUndefined();
-    expect(distances[3]?.fromPrevious).toBeCloseTo(along(M2, C.position), 6);
+    expect(distances[3]?.fromPrevious).toBe(odometer(along(M2, C.position)));
   });
 
   it('does not know the distances after a segment that needs routing', () => {
