@@ -869,6 +869,24 @@ describe('MapView', () => {
         return { map, onLineDoubleClick, onPointDoubleClick };
       }
 
+      it('shows the copy cursor over a line, to add a waypoint', () => {
+        const { map } = renderDoubleClickable();
+
+        map?.fire('mousemove', clickEvent({ lng: -3.8, lat: 40.2 }));
+
+        expect(map?.canvas.style.cursor).toBe('copy');
+      });
+
+      it("leaves the map's own cursor away from the lines", () => {
+        const { map } = renderDoubleClickable();
+        map?.fire('mousemove', clickEvent({ lng: -3.8, lat: 40.2 }));
+        if (map !== undefined) map.renderedFeatures = [];
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('');
+      });
+
       it('reports a double-click on a line with its position, and stops the map from zooming', () => {
         const { map, onLineDoubleClick } = renderDoubleClickable();
         const preventDefault = vi.fn();
@@ -1128,6 +1146,27 @@ describe('MapView', () => {
         }
         return { map, onMapClick, onPointClick, onPointDoubleClick };
       }
+
+      it('shows the hand cursor over a point that can be clicked', () => {
+        const { map } = renderClickable(14);
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('pointer');
+      });
+
+      it('shows no hand over a plain point when zoomed out, where it is hidden', () => {
+        const { map } = renderClickable(10);
+        if (map !== undefined) {
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p1', emphasized: false } },
+          ];
+        }
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('');
+      });
 
       it('reports a double-click on a point, and stops the map from zooming', () => {
         const { map, onPointDoubleClick } = renderClickable(15);

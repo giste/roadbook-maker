@@ -48,6 +48,8 @@ export class FakeMapLibreMap {
   /** The layers added, in order (the last is drawn on top). */
   readonly layers: AddLayerObject[] = [];
   removed = false;
+  /** The element {@link FakeMapLibreMap.getCanvas} returns, whose cursor tests check. */
+  readonly canvas = document.createElement('canvas');
   /** The zoom {@link FakeMapLibreMap.getZoom} returns. Tests set it. */
   zoom = 0;
   /**
@@ -108,6 +110,10 @@ export class FakeMapLibreMap {
   /** Test helper: fires `style.load`, as when the style given to `setStyle` has loaded. */
   loadStyle(): void {
     this.fire('style.load', {});
+  }
+
+  getCanvas(): HTMLCanvasElement {
+    return this.canvas;
   }
 
   getZoom(): number {

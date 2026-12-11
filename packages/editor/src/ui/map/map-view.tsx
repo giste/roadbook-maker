@@ -166,6 +166,15 @@ const POINT_HIT_PIXELS = 6;
 const LINE_HIT_PIXELS = 4;
 
 /**
+ * The cursor over a point that can be clicked: a hand, as over a link. Points are found as
+ * clicks find them, with the same tolerance, so the cursor changes exactly where a click hits.
+ */
+const CURSOR_OVER_POINT = 'pointer';
+
+/** The cursor over a line that can be double-clicked: an arrow with a +, to add a waypoint. */
+const CURSOR_OVER_LINE = 'copy';
+
+/**
  * A MapLibre expression for a value that changes with the zoom: `hidden` up to
  * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
  * proportion in between. MapLibre evaluates it while drawing.
@@ -545,6 +554,15 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onLineDoubleClick?.(id, position);
   });
+  // The cursor for the mouse at `event`: over a point or a line only when they react to it.
+  // An empty string leaves the map's own cursor, from map-view.css.
+  const cursorAt = useEffectEvent((map: MapLibreMap, event: MapMouseEvent) => {
+    if (onPointClick !== undefined && pointAt(map, event) !== undefined) return CURSOR_OVER_POINT;
+    if (onLineDoubleClick !== undefined && lineAt(map, event) !== undefined) {
+      return CURSOR_OVER_LINE;
+    }
+    return '';
+  });
   // The style to create the map with. An effect event, so a new style is not a reason to
   // create the map again: the effect below switches it instead.
   const currentStyle = useEffectEvent(() => ({ styleUrl, styleKey }));
@@ -601,6 +619,10 @@ export function MapView({
         handleClick(lngLat);
       }, MAP_CLICK_DELAY_MS);
       pendingClicks.add(timer);
+    });
+    // A cheap query around the mouse, as for clicks, on every move over the map.
+    map.on('mousemove', (event) => {
+      map.getCanvas().style.cursor = cursorAt(map, event);
     });
     map.on('dblclick', (event) => {
       // The two clicks of a double-click are not map clicks.
