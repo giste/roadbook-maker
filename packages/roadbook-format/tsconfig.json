@@ -1,0 +1,8 @@
+{
+  // Pure data: no browser APIs and no automatic @types, as in roadbook-core.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["src"]
+}
