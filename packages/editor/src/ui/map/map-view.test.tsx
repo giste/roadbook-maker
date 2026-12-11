@@ -1037,19 +1037,9 @@ describe('MapView', () => {
             ['linear'],
             ['zoom'],
             12,
-            [
-              'case',
-              ['get', 'emphasized'],
-              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
-              0,
-            ],
+            ['case', ['get', 'emphasized'], 2, 0],
             15,
-            [
-              'case',
-              ['get', 'emphasized'],
-              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
-              1.5,
-            ],
+            ['case', ['get', 'emphasized'], 2, 1.5],
           ],
         },
       });

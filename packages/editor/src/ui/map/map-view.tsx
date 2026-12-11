@@ -347,7 +347,7 @@ function addOverlayLayers(
   // Light dots with a border in the line's color, so they read as points on the line, shown
   // when zoomed in. Emphasized points are filled with the line's color, like the markers,
   // and shown at every zoom; the sort key draws them over the plain ones. Tentative ones
-  // are hollow, with a thicker border; attention ones are filled with the warning color.
+  // are hollow; attention ones are filled with the warning color.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
@@ -363,10 +363,7 @@ function addOverlayLayers(
         byVariant(colors.casing, colors.line, colors.casing),
         colors.line,
       ),
-      'circle-stroke-width': byZoom(
-        ifEmphasized(byVariant(2, 3, 2), 0),
-        ifEmphasized(byVariant(2, 3, 2), 1.5),
-      ),
+      'circle-stroke-width': byZoom(ifEmphasized(2, 0), ifEmphasized(2, 1.5)),
     },
   });
 }
