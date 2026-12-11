@@ -51,5 +51,6 @@ export {
   type WaypointStatus,
 } from './domain/waypoint';
 export { type WaypointDistance, waypointDistances } from './domain/waypoint-distances';
+export { parseRoadbookJson, type RoadbookFileError } from './format/parse-roadbook';
 export { serializeRoute } from './format/serialize-roadbook';
 export { err, ok, type Err, type Ok, type Result } from './result';
