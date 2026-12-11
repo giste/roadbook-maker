@@ -71,6 +71,12 @@ export interface MapViewProps {
   readonly baseMap: BaseMap;
   /** The area shown when the map opens, as `[[west, south], [east, north]]` in degrees. */
   readonly initialBounds: LngLatBoundsLike;
+  /**
+   * An area to show, as `initialBounds`: the map moves to it once loaded, and again each time
+   * a new value is given (a new object, even with the same corners), without being created
+   * again. It does not zoom in past {@link FOCUS_MAX_ZOOM}.
+   */
+  readonly focusBounds?: LngLatBoundsLike;
   /** The markers drawn on the map, if any. */
   readonly markers?: readonly MapMarker[];
   /** The lines drawn on the map, under the markers, if any. */
@@ -119,6 +125,15 @@ export interface MapViewProps {
  * are dropped, so a double-click only zooms.
  */
 export const MAP_CLICK_DELAY_MS = 300;
+
+/** The space left around an area the map shows, in pixels. */
+const BOUNDS_PADDING = 20;
+
+/**
+ * The zoom that `focusBounds` never goes past, so that a small area, or a single point, is
+ * shown with the roads around it.
+ */
+export const FOCUS_MAX_ZOOM = 15;
 
 /** The GeoJSON source of the lines, and its layers. */
 const LINES_SOURCE = 'map-view-lines';
@@ -420,6 +435,7 @@ function createMarkerElement(
 export function MapView({
   baseMap,
   initialBounds,
+  focusBounds,
   markers,
   lines,
   points,
@@ -502,7 +518,7 @@ export function MapView({
       style: baseMap.styleUrl,
       bounds: initialBounds,
       // Leave some space around the initial area.
-      fitBoundsOptions: { padding: 20 },
+      fitBoundsOptions: { padding: BOUNDS_PADDING },
       locale,
     });
     // Zoom buttons and a compass that resets the rotation.
@@ -568,6 +584,13 @@ export function MapView({
     // changes.
     // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
   }, [baseMap.styleUrl, initialBounds, locale, logger]);
+
+  // Moves the map to focusBounds once it has loaded, and each time it changes. A map
+  // created again moves there too.
+  useEffect(() => {
+    if (loadedMap === null || focusBounds === undefined) return;
+    loadedMap.fitBounds(focusBounds, { padding: BOUNDS_PADDING, maxZoom: FOCUS_MAX_ZOOM });
+  }, [loadedMap, focusBounds]);
 
   // Draws the lines and the points: adds their sources and layers the first time, and gives
   // the sources the new data afterwards. A map created again has none, so they are added

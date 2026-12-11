@@ -14,6 +14,7 @@ import {
   type MapLine,
   type MapMarker,
   type MapPoint,
+  FOCUS_MAX_ZOOM,
   MAP_CLICK_DELAY_MS,
   MapView,
 } from './map-view';
@@ -88,6 +89,57 @@ describe('MapView', () => {
     expect(options?.container).toBe(screen.getByTestId('map-view'));
     expect(options?.style).toBe(DEFAULT_BASE_MAP.styleUrl);
     expect(options?.bounds).toBe(BOUNDS);
+  });
+
+  it('moves to focusBounds once the map has loaded, without passing the focus zoom', () => {
+    const focus: LngLatBoundsLike = [
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ];
+    renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusBounds={focus} />,
+    );
+    const map = FakeMapLibreMap.instances[0];
+    expect(map?.fittedBounds).toEqual([]);
+
+    loadMap();
+
+    expect(map?.fittedBounds).toEqual([
+      { bounds: focus, options: { padding: 20, maxZoom: FOCUS_MAX_ZOOM } },
+    ]);
+  });
+
+  it('moves again to each new focusBounds, keeping the same map', () => {
+    const focus: LngLatBoundsLike = [
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ];
+    const { rerender } = renderWithProviders(
+      <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusBounds={focus} />,
+    );
+    loadMap();
+
+    // The same bounds: the map stays where the user moved it.
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusBounds={focus} />);
+    // A new object, even with the same corners: the map moves again.
+    const again: LngLatBoundsLike = [
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ];
+    rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusBounds={again} />);
+
+    const map = FakeMapLibreMap.instances[0];
+    expect(FakeMapLibreMap.instances).toHaveLength(1);
+    expect(map?.fittedBounds.map(({ bounds }) => bounds)).toEqual([focus, again]);
+    expect(map?.fittedBounds[1]?.bounds).toBe(again);
+  });
+
+  it('does not move without focusBounds', () => {
+    renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+
+    loadMap();
+
+    expect(FakeMapLibreMap.instances[0]?.fittedBounds).toEqual([]);
   });
 
   it('adds the navigation control at the top right', () => {

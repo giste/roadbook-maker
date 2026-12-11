@@ -13,7 +13,9 @@
 import type {
   AddLayerObject,
   ControlPosition,
+  FitBoundsOptions,
   IControl,
+  LngLatBoundsLike,
   LngLatLike,
   MapOptions,
   MarkerOptions,
@@ -53,6 +55,8 @@ export class FakeMapLibreMap {
    * set them, as if MapLibre had drawn them under the queried area.
    */
   renderedFeatures: { layer: { id: string }; properties: Record<string, unknown> }[] = [];
+  /** Every {@link FakeMapLibreMap.fitBounds} call, oldest first. */
+  readonly fittedBounds: { bounds: LngLatBoundsLike; options: FitBoundsOptions | undefined }[] = [];
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
   constructor(readonly options: MapOptions) {
@@ -89,6 +93,11 @@ export class FakeMapLibreMap {
 
   getZoom(): number {
     return this.zoom;
+  }
+
+  fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): this {
+    this.fittedBounds.push({ bounds, options });
+    return this;
   }
 
   /** The {@link FakeMapLibreMap.renderedFeatures} of the given layers; the area is ignored. */
