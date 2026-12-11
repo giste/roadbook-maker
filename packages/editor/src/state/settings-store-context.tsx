@@ -33,9 +33,20 @@ export function SettingsStoreProvider({ store, children }: SettingsStoreProvider
  * @throws Error if there is no `SettingsStoreProvider` above: a programming error.
  */
 export function useSettingsStore<T>(selector: (state: SettingsState) => T): T {
+  return useStore(useSettingsStoreApi(), selector);
+}
+
+/**
+ * Gives the settings store itself, for code that must subscribe to it outside React, such
+ * as Mantine's color scheme manager. Components read the settings with
+ * {@link useSettingsStore} instead.
+ *
+ * @throws Error if there is no `SettingsStoreProvider` above: a programming error.
+ */
+export function useSettingsStoreApi(): StoreApi<SettingsState> {
   const store = use(SettingsStoreContext);
   if (store === null) {
-    throw new Error('useSettingsStore() must be used inside a SettingsStoreProvider');
+    throw new Error('The settings store must be used inside a SettingsStoreProvider');
   }
-  return useStore(store, selector);
+  return store;
 }
