@@ -15,12 +15,13 @@ describe('SettingsButton', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('opens the settings, with the credentials of each routing provider', async () => {
+  it('opens the settings, with the theme and the credentials of each provider', async () => {
     renderWithProviders(<SettingsButton />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
 
     expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'App theme' })).toBeInTheDocument();
     expect(screen.getByLabelText('OpenRouteService API key')).toBeInTheDocument();
   });
 

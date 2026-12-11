@@ -10,6 +10,13 @@
     "title": "Ajustes",
     "open": "Abrir los ajustes",
     "close": "Cerrar los ajustes",
+    "colorScheme": {
+      "label": "Tema de la aplicación",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "auto": "Como el sistema",
+      "saveFailed": "Este tema no se recordará la próxima vez: el navegador no deja a la aplicación guardar sus ajustes."
+    },
     "credentials": {
       "apiKeyLabel": "Clave de API de {provider}",
       "apiKeyDescription": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",

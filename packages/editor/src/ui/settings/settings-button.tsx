@@ -8,11 +8,12 @@ import { useTranslations } from 'use-intl';
 
 import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
 import { IconAction } from '../icon-action';
+import { ColorSchemeControl } from './color-scheme-control';
 import { ProviderCredentialsForm } from './provider-credentials-form';
 
 /**
- * A button that opens the settings in a modal: for now, what each routing provider needs
- * from the user, such as an API key.
+ * A button that opens the settings in a modal: the colour scheme, and what each routing
+ * provider needs from the user, such as an API key.
  */
 export function SettingsButton() {
   const t = useTranslations('settings');
@@ -29,6 +30,7 @@ export function SettingsButton() {
         closeButtonProps={{ 'aria-label': t('close') }}
       >
         <Stack>
+          <ColorSchemeControl />
           {Object.values(ROUTING_PROVIDERS).map((provider) => (
             <ProviderCredentialsForm key={provider.id} provider={provider} />
           ))}
