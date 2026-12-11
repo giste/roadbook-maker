@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Giste -->
+<!--
+  The app's icon: Roadbook Navigator's launcher icon (ic_launcher_foreground.xml) on its
+  background, with the N turned into an M. It keeps the launcher icon's 108-unit space, but the
+  view box crops it to the drawing (x 30–82.7, y 25.5–78) with a small margin, so the icon
+  fills a browser tab and is centered in it.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="23.4 18.8 66 66">
+  <rect x="23.4" y="18.8" width="66" height="66" rx="10" fill="#EAE2D4" />
+  <g fill="none">
+    <!-- The R: an orange stem and a red bowl, each with a thin serif. -->
+    <path d="M38,58L45.5,28" stroke="#D97A1C" stroke-width="8" />
+    <path d="M39.5,26.5L51.5,29.5" stroke="#D97A1C" stroke-width="2" />
+    <path
+      d="M41,54C41,54 48.5,54 53,54C58.5,54 62,50 62,45C62,40 58.5,36 53,36C47.5,36 35,36 35,36"
+      stroke="#9C3A16"
+      stroke-width="8"
+    />
+    <path d="M35,30V42" stroke="#9C3A16" stroke-width="2" />
+    <!-- The M: one round stroke, a tall arch and a low one, rising into the arrow. -->
+    <path
+      d="M34,74L39,54H49L54,74L60,62H64L70,74L77.2,64.4"
+      stroke="#3E1A0C"
+      stroke-width="8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- The arrowhead, pointing along the M's last stroke, whose end it hides. -->
+    <path d="M82.6,57.2L82.7,68.6L71.7,60.2Z" fill="#3E1A0C" />
+  </g>
+</svg>
