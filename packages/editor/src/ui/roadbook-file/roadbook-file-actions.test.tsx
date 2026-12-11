@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { err, geoPoint, serializeRoute } from '@roadbook-maker/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -65,10 +65,9 @@ describe('RoadbookFileActions', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Draw a route before saving it');
   });
 
-  it('opens a roadbook file: its route replaces the one being edited', async () => {
+  it('opens a roadbook file at once when no route is drawn', async () => {
     const saved = storeWith([-3.7, 40.4], [-3.6, 40.5]).getState().route;
-    const routeStore = storeWith([1, 2]);
-    const { onOpened, onOpenFailed, logger } = renderActions({ routeStore });
+    const { routeStore, onOpened, onOpenFailed, logger } = renderActions();
 
     pickFile(serializeRoute(saved));
 
@@ -77,6 +76,7 @@ describe('RoadbookFileActions', () => {
     });
     expect(routeStore.getState().route).toEqual(saved);
     expect(onOpenFailed).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(logger.entries).toContainEqual({
       level: 'info',
       message: 'Roadbook file opened',
@@ -84,16 +84,42 @@ describe('RoadbookFileActions', () => {
     });
   });
 
-  it('keeps the route and reports why when the file is not a roadbook', async () => {
+  it('asks before replacing a drawn route, and opens the file once confirmed', async () => {
+    const saved = storeWith([-3.7, 40.4], [-3.6, 40.5]).getState().route;
+    const routeStore = storeWith([1, 2]);
+    const { onOpened } = renderActions({ routeStore });
+
+    pickFile(serializeRoute(saved));
+    const dialog = await screen.findByRole('dialog', { name: 'Open another roadbook?' });
+    expect(onOpened).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open' }));
+
+    expect(routeStore.getState().route).toEqual(saved);
+    expect(onOpened).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the drawn route when the user cancels', async () => {
+    const routeStore = storeWith([1, 2]);
+    const before = routeStore.getState().route;
+    const { onOpened, onOpenFailed } = renderActions({ routeStore });
+
+    pickFile(serializeRoute(storeWith([-3.7, 40.4]).getState().route));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(routeStore.getState().route).toBe(before);
+    expect(onOpened).not.toHaveBeenCalled();
+    expect(onOpenFailed).not.toHaveBeenCalled();
+  });
+
+  it('keeps the route and reports why when the file is not a roadbook, once confirmed', async () => {
     const routeStore = storeWith([1, 2]);
     const before = routeStore.getState().route;
     const { onOpened, onOpenFailed, logger } = renderActions({ routeStore });
 
     pickFile('not a roadbook');
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
 
-    await waitFor(() => {
-      expect(onOpenFailed).toHaveBeenCalledWith({ kind: 'invalidJson' });
-    });
+    expect(onOpenFailed).toHaveBeenCalledWith({ kind: 'invalidJson' });
     expect(routeStore.getState().route).toBe(before);
     expect(onOpened).not.toHaveBeenCalled();
     expect(logger.entries).toContainEqual({
@@ -103,16 +129,17 @@ describe('RoadbookFileActions', () => {
     });
   });
 
-  it('reports a file that cannot be read', async () => {
+  it('reports a file that cannot be read, without asking', async () => {
     const roadbookFiles = new FakeRoadbookFiles();
     roadbookFiles.readResult = err({ kind: 'unreadable' });
-    const { onOpenFailed } = renderActions({ roadbookFiles });
+    const { onOpenFailed } = renderActions({ roadbookFiles, routeStore: storeWith([1, 2]) });
 
     pickFile('{}');
 
     await waitFor(() => {
       expect(onOpenFailed).toHaveBeenCalledWith({ kind: 'unreadable' });
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('only offers JSON files', () => {

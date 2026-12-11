@@ -88,6 +88,12 @@
       "notRoadbook": "Este archivo no es un roadbook, o está dañado.",
       "inconsistentRoute": "Este roadbook está dañado: las partes de su ruta no encajan.",
       "unsupportedVersion": "Este roadbook se guardó con una versión más nueva de la app (versión de formato {version}). Actualiza la app para abrirlo."
+    },
+    "confirmReplace": {
+      "title": "¿Abrir otro roadbook?",
+      "message": "La ruta que estás dibujando se sustituirá. Guárdala antes si quieres conservarla.",
+      "cancel": "Cancelar",
+      "confirm": "Abrir"
     }
   }
 }

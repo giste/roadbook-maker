@@ -88,6 +88,12 @@
       "notRoadbook": "This file is not a roadbook, or it is damaged.",
       "inconsistentRoute": "This roadbook is damaged: the parts of its route do not fit together.",
       "unsupportedVersion": "This roadbook was saved by a newer version of the app (format version {version}). Update the app to open it."
+    },
+    "confirmReplace": {
+      "title": "Open another roadbook?",
+      "message": "The route you are drawing will be replaced. Save it first if you want to keep it.",
+      "cancel": "Cancel",
+      "confirm": "Open"
     }
   }
 }

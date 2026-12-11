@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { err, geoPoint, type GeoPoint, ok, serializeRoute } from '@roadbook-maker/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -459,10 +459,10 @@ describe('App', () => {
     if (input === null) throw new Error('No file input');
 
     fireEvent.change(input, { target: { files: [new File([text], 'roadbook.json')] } });
+    // A route is drawn, so the app asks first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }));
 
-    await waitFor(() => {
-      expect(routeStore.getState().route).toEqual(saved);
-    });
+    expect(routeStore.getState().route).toEqual(saved);
     expect(selectedFlags()).toEqual([false, false]);
   });
 

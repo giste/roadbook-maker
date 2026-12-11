@@ -191,7 +191,7 @@ The rule for every action in the app, so the same kind of action always looks th
 | Selected control point         | Remove point                   | Icon, `light` secondary                              |
 | Warning about a moved waypoint | Mark as reviewed               | Icon and text, `filled` secondary (the alert's role) |
 | Settings form                  | Save, Remove                   | Text, `filled` primary; text, `default`              |
-| Confirmation dialog            | Remove, Cancel                 | Text, `filled` error; text, `default`                |
+| Confirmation dialogs           | Remove or Open, Cancel         | Text, `filled` error; text, `default`                |
 
 ## Translations
 
