@@ -28,6 +28,10 @@ First goal (MVP), delivered as small steps:
 - [x] **6.** Waypoint list with distances: from the previous waypoint, and total.
 - [x] **7.** Save the roadbook as a JSON file (format version 1, checked by its JSON Schema) and open it again, by download and upload.
 
+After the MVP:
+
+- [ ] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
+
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 
 ## Development
