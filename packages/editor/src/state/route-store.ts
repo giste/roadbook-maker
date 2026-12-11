@@ -13,8 +13,12 @@ import {
   type GeoPoint,
   isEndControlPoint,
   moveControlPoint,
+  ok,
+  parseRoadbookJson,
   removeControlPoint,
   removeWaypoint,
+  type Result,
+  type RoadbookFileError,
   type Route,
   type RoutePointRef,
   type SegmentEnds,
@@ -79,6 +83,16 @@ export interface RouteState {
   readonly applyRouting: (ends: SegmentEnds, path: RoutedPath) => void;
   /** Sets the count of dropped waypoints back to zero, when the user closes the alert. */
   readonly clearDroppedCount: () => void;
+  /**
+   * Opens a roadbook file: its route replaces the one being edited, and the count of dropped
+   * waypoints starts again from zero. If the file's ends have no waypoints, they get
+   * automatic ones, as always.
+   *
+   * @param text - The file's contents.
+   * @returns The route now being edited, or why the file could not be read, in which case
+   *   nothing changes.
+   */
+  readonly openRoadbook: (text: string) => Result<Route, RoadbookFileError>;
 }
 
 /** What the route store needs from outside. */
@@ -173,6 +187,13 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
 
       clearDroppedCount: () => {
         set({ droppedCount: 0 });
+      },
+
+      openRoadbook: (text) => {
+        const result = parseRoadbookJson(text);
+        if (!result.ok) return result;
+        set({ route: withEndWaypoints(result.value), droppedCount: 0 });
+        return ok(get().route);
       },
     };
   });
