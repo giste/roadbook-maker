@@ -29,9 +29,12 @@ import {
   type CSSVariablesResolver,
   defaultVariantColorsResolver,
   rem,
+  SegmentedControl,
   type VariantColorsResolver,
   virtualColor,
 } from '@mantine/core';
+
+import segmentedControlClasses from './segmented-control.module.css';
 
 /** The palette's roles that are Mantine colors, and that {@link beerVariantColorResolver} draws. */
 export const ROLE_COLORS = ['primary', 'secondary', 'tertiary', 'error'] as const;
@@ -130,6 +133,20 @@ export const beerTheme = createTheme({
   // Mantine's own black and white, used for example as the text of filled buttons.
   white: LIGHT_COLOR_SCHEME.surface,
   black: LIGHT_COLOR_SCHEME.onSurface,
+  components: {
+    // As Roadbook Navigator's segmented buttons: the selected option filled with primary, its
+    // content in onPrimary, and no shadow. The rest is in segmented-control.module.css.
+    SegmentedControl: SegmentedControl.extend({
+      classNames: segmentedControlClasses,
+      vars: () => ({
+        root: {
+          '--sc-color': 'var(--beer-primary)',
+          '--sc-label-color': 'var(--beer-on-primary)',
+          '--sc-shadow': 'none',
+        },
+      }),
+    }),
+  },
 });
 
 /**

@@ -10,21 +10,35 @@
     "title": "Settings",
     "open": "Open settings",
     "close": "Close settings",
-    "credentials": {
-      "apiKeyLabel": "{provider} API key",
-      "apiKeyDescription": "Needed to draw routes that follow roads. It is stored only in this browser.",
-      "getKey": "Get a key",
-      "remember": "Remember on this device",
-      "save": "Save",
-      "remove": "Remove",
-      "saved": "Key saved.",
-      "savedQuotaExceeded": "Key saved. The provider says its request limit has been reached for now, so routes may fail until it resets.",
-      "savedUnchecked": "Key saved, but it could not be checked because the provider could not be reached. If routes fail, check the key.",
-      "removed": "Key removed.",
-      "saveFailed": "This browser does not let the app store the key. It will work until you close this tab.",
-      "removeFailed": "The key could not be removed from this browser's storage.",
-      "invalidKey": "The provider rejected this key, so it was not saved. Check that you copied all of it.",
-      "noneNeeded": "{provider} needs no setup."
+    "appearance": {
+      "title": "Appearance",
+      "appTheme": {
+        "label": "App theme",
+        "description": "Light, dark, or the same as your system.",
+        "light": "Light",
+        "dark": "Dark",
+        "auto": "Same as the system",
+        "saveFailed": "This theme will not be remembered next time: the browser does not let the app save its settings."
+      }
+    },
+    "routing": {
+      "title": "Routing",
+      "credentials": {
+        "apiKeyLabel": "{provider} API key",
+        "apiKeyDescription": "Needed to draw routes that follow roads. It is stored only in this browser.",
+        "getKey": "Get a key",
+        "remember": "Remember on this device",
+        "save": "Save",
+        "remove": "Remove",
+        "saved": "Key saved.",
+        "savedQuotaExceeded": "Key saved. The provider says its request limit has been reached for now, so routes may fail until it resets.",
+        "savedUnchecked": "Key saved, but it could not be checked because the provider could not be reached. If routes fail, check the key.",
+        "removed": "Key removed.",
+        "saveFailed": "This browser does not let the app store the key. It will work until you close this tab.",
+        "removeFailed": "The key could not be removed from this browser's storage.",
+        "invalidKey": "The provider rejected this key, so it was not saved. Check that you copied all of it.",
+        "noneNeeded": "{provider} needs no setup."
+      }
     }
   },
   "sidePanel": {

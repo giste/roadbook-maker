@@ -17,6 +17,7 @@ import { chooseLocale } from './i18n/locales';
 import { browserRoadbookFiles } from './infrastructure/files/browser-roadbook-files';
 import { createAppLogger } from './infrastructure/logging/app-logger';
 import { browserApiKeyStorage } from './infrastructure/storage/api-key-storage';
+import { browserSettingsStorage } from './infrastructure/storage/settings-storage';
 import { checkApiKey } from './routing/check-api-key';
 import { createRoutingService } from './routing/create-routing-service';
 import { ApiKeyProvider } from './ui/api-key-context';
@@ -27,6 +28,8 @@ import { RoutingServiceProvider } from './ui/routing-service-context';
 import { ThemeProvider } from './ui/theme/theme-provider';
 import { createRouteStore } from './state/route-store';
 import { RouteStoreProvider } from './state/route-store-context';
+import { createSettingsStore } from './state/settings-store';
+import { SettingsStoreProvider } from './state/settings-store-context';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {
@@ -47,24 +50,29 @@ const keyChecker: KeyChecker = {
 // The route the user is editing. New control points and waypoints get UUIDs.
 const routeStore = createRouteStore({ newId: () => crypto.randomUUID() });
 
+// The user's settings, read from localStorage now and saved there on every change.
+const settingsStore = createSettingsStore(browserSettingsStorage);
+
 createRoot(rootElement).render(
   // StrictMode runs extra checks during development to reveal common bugs.
   <StrictMode>
     <LoggerProvider logger={createAppLogger()}>
       <I18nProvider locale={locale}>
-        <ThemeProvider>
-          <ApiKeyProvider storage={browserApiKeyStorage}>
-            <KeyCheckerProvider checker={keyChecker}>
-              <RoutingServiceProvider createService={createRoutingService}>
-                <RouteStoreProvider store={routeStore}>
-                  <RoadbookFilesProvider files={browserRoadbookFiles}>
-                    <App />
-                  </RoadbookFilesProvider>
-                </RouteStoreProvider>
-              </RoutingServiceProvider>
-            </KeyCheckerProvider>
-          </ApiKeyProvider>
-        </ThemeProvider>
+        <SettingsStoreProvider store={settingsStore}>
+          <ThemeProvider>
+            <ApiKeyProvider storage={browserApiKeyStorage}>
+              <KeyCheckerProvider checker={keyChecker}>
+                <RoutingServiceProvider createService={createRoutingService}>
+                  <RouteStoreProvider store={routeStore}>
+                    <RoadbookFilesProvider files={browserRoadbookFiles}>
+                      <App />
+                    </RoadbookFilesProvider>
+                  </RouteStoreProvider>
+                </RoutingServiceProvider>
+              </KeyCheckerProvider>
+            </ApiKeyProvider>
+          </ThemeProvider>
+        </SettingsStoreProvider>
       </I18nProvider>
     </LoggerProvider>
   </StrictMode>,

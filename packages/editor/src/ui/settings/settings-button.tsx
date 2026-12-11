@@ -8,11 +8,13 @@ import { useTranslations } from 'use-intl';
 
 import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
 import { IconAction } from '../icon-action';
+import { ColorSchemeControl } from './color-scheme-control';
+import { SettingsSection } from './settings-section';
 import { ProviderCredentialsForm } from './provider-credentials-form';
 
 /**
- * A button that opens the settings in a modal: for now, what each routing provider needs
- * from the user, such as an API key.
+ * A button that opens the settings in a modal, in sections: Appearance (the app theme) and
+ * Routing (what each routing provider needs from the user, such as an API key).
  */
 export function SettingsButton() {
   const t = useTranslations('settings');
@@ -26,12 +28,25 @@ export function SettingsButton() {
         opened={opened}
         onClose={close}
         title={t('title')}
+        // The title in primary, as the section titles, but bold and bigger (h3 size; they are h5).
+        styles={{
+          title: {
+            color: 'var(--beer-primary)',
+            fontWeight: 700,
+            fontSize: 'var(--mantine-h3-font-size)',
+          },
+        }}
         closeButtonProps={{ 'aria-label': t('close') }}
       >
-        <Stack>
-          {Object.values(ROUTING_PROVIDERS).map((provider) => (
-            <ProviderCredentialsForm key={provider.id} provider={provider} />
-          ))}
+        <Stack gap="xl">
+          <SettingsSection title={t('appearance.title')}>
+            <ColorSchemeControl />
+          </SettingsSection>
+          <SettingsSection title={t('routing.title')}>
+            {Object.values(ROUTING_PROVIDERS).map((provider) => (
+              <ProviderCredentialsForm key={provider.id} provider={provider} />
+            ))}
+          </SettingsSection>
         </Stack>
       </Modal>
     </>
