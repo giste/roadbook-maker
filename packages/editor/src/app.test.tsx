@@ -483,10 +483,11 @@ describe('App', () => {
     fireEvent.change(input, { target: { files: [new File([text], 'roadbook.json')] } });
 
     await vi.waitFor(() => {
+      // The route's box, with 10 % of its size around it.
       expect(map?.fittedBounds.map(({ bounds }) => bounds)).toEqual([
         [
-          [-3.7, 40.4],
-          [-3.6, 40.5],
+          [expect.closeTo(-3.71, 10), expect.closeTo(40.39, 10)],
+          [expect.closeTo(-3.59, 10), expect.closeTo(40.51, 10)],
         ],
       ]);
     });

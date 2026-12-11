@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculatedMapPoints,
   controlPointMarkers,
+  ROUTE_MARGIN,
   routeMapBounds,
   segmentLines,
 } from './route-map-presenter';
@@ -136,22 +137,43 @@ describe('calculatedMapPoints', () => {
 });
 
 describe('routeMapBounds', () => {
+  /** A route through control points at each `[lon, lat]`, whose segments need routing. */
+  function routeThrough(...positions: [number, number][]): Route {
+    return {
+      controlPoints: positions.map(([lon, lat], i) => ({
+        id: controlPointId(String(i)),
+        position: at(lon, lat),
+      })),
+      segments: positions.slice(1).map(() => ({ geometry: null, keptWaypoints: [] })),
+    };
+  }
+
   it('has no area for an empty route', () => {
     expect(routeMapBounds(EMPTY_ROUTE)).toBeUndefined();
   });
 
-  it("gives the route's box as [[west, south], [east, north]]", () => {
-    const route: Route = {
-      controlPoints: [
-        { id: controlPointId('a'), position: at(-3.6, 40.4) },
-        { id: controlPointId('b'), position: at(-3.7, 40.5) },
-      ],
-      segments: [{ geometry: null, keptWaypoints: [] }],
-    };
+  it('adds ROUTE_MARGIN of the width and height on each side', () => {
+    // 1° wide and 0.5° high: 0.1° and 0.05° of margin.
+    const bounds = routeMapBounds(routeThrough([-3, 40.5], [-4, 40]));
 
-    expect(routeMapBounds(route)).toEqual([
+    expect(ROUTE_MARGIN).toBe(0.1);
+    expect(bounds).toEqual([
+      [expect.closeTo(-4.1, 10), expect.closeTo(39.95, 10)],
+      [expect.closeTo(-2.9, 10), expect.closeTo(40.55, 10)],
+    ]);
+  });
+
+  it('gives a route of one point no margin', () => {
+    expect(routeMapBounds(routeThrough([-3.7, 40.4]))).toEqual([
       [-3.7, 40.4],
-      [-3.6, 40.5],
+      [-3.7, 40.4],
+    ]);
+  });
+
+  it('keeps the area within the valid longitudes and latitudes', () => {
+    expect(routeMapBounds(routeThrough([-179, -89], [179, 89]))).toEqual([
+      [-180, -90],
+      [180, 90],
     ]);
   });
 });

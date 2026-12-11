@@ -107,18 +107,29 @@ export function calculatedMapPoints(segments: readonly Segment[]): CalculatedMap
 }
 
 /**
- * The area of the map that shows the whole route, for `MapView`'s `focusBounds`.
+ * The margin around the route when the map shows it, on each side, as a share of the route's
+ * width (for west and east) and height (for south and north): 0.1 is 10 %. A share, not a
+ * fixed distance, so a long route and a short one look alike, with the same room around them.
+ */
+export const ROUTE_MARGIN = 0.1;
+
+/**
+ * The area of the map that shows the whole route, with {@link ROUTE_MARGIN} around it, for
+ * `MapView`'s `focusBounds`. A route of one point has no width or height, so it gets no
+ * margin: the map's maximum zoom for it leaves the roads around it in view.
  *
  * @param route - The route.
- * @returns A new `[[west, south], [east, north]]` on each call, or `undefined` for a route
- *   with no points.
+ * @returns A new `[[west, south], [east, north]]` on each call, within the valid longitudes
+ *   and latitudes, or `undefined` for a route with no points.
  */
 export function routeMapBounds(route: Route): LngLatBoundsLike | undefined {
   const bounds = routeBounds(route);
   if (bounds === undefined) return undefined;
   const { west, south, east, north } = bounds;
+  const lonMargin = (east - west) * ROUTE_MARGIN;
+  const latMargin = (north - south) * ROUTE_MARGIN;
   return [
-    [west, south],
-    [east, north],
+    [Math.max(west - lonMargin, -180), Math.max(south - latMargin, -90)],
+    [Math.min(east + lonMargin, 180), Math.min(north + latMargin, 90)],
   ];
 }
