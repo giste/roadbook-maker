@@ -9,11 +9,12 @@ import { useTranslations } from 'use-intl';
 import { ROUTING_PROVIDERS } from '../../routing/routing-providers';
 import { IconAction } from '../icon-action';
 import { ColorSchemeControl } from './color-scheme-control';
+import { MapThemeControl } from './map-theme-control';
 import { SettingsSection } from './settings-section';
 import { ProviderCredentialsForm } from './provider-credentials-form';
 
 /**
- * A button that opens the settings in a modal, in sections: Appearance (the app theme) and
+ * A button that opens the settings in a modal, in sections: Appearance (the app and map themes) and
  * Routing (what each routing provider needs from the user, such as an API key).
  */
 export function SettingsButton() {
@@ -41,6 +42,7 @@ export function SettingsButton() {
         <Stack gap="xl">
           <SettingsSection title={t('appearance.title')}>
             <ColorSchemeControl />
+            <MapThemeControl />
           </SettingsSection>
           <SettingsSection title={t('routing.title')}>
             {Object.values(ROUTING_PROVIDERS).map((provider) => (
