@@ -3,7 +3,7 @@
 
 import './app.css';
 
-import { AppShell, Group, ScrollArea, Stack, Title } from '@mantine/core';
+import { AppShell, Group, Image, ScrollArea, Stack, Title } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import {
   controlPointId,
@@ -40,6 +40,7 @@ import { routePointMapId, type Selection, selectedRoutePoint } from './ui/select
 import { SidePanel } from './ui/side-panel/side-panel';
 import { WaypointList } from './ui/side-panel/waypoint-list';
 import { SettingsButton } from './ui/settings/settings-button';
+import wordmarkUrl from './ui/wordmark.svg';
 
 /**
  * The area shown when the editor opens: mainland Spain and the Balearic Islands,
@@ -55,6 +56,9 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  * converts it to rem (56 is 3.5rem), so the bar grows with the user's font size.
  */
 const HEADER_HEIGHT = 56;
+
+/** The height of the wordmark in the title bar, in pixels as above: the bar's, less a margin. */
+const WORDMARK_HEIGHT = 44;
 
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
@@ -238,10 +242,11 @@ export function App() {
       navbar={{ width: SIDE_PANEL_WIDTH, breakpoint: 0 }}
     >
       <AppShell.Header>
-        {/* The app name on the left, the file and settings buttons on the right. */}
+        {/* The wordmark on the left, the file and settings buttons on the right. */}
         <Group h="100%" px="md" justify="space-between">
-          <Title order={1} size="h3">
-            {APP_NAME}
+          {/* The wordmark is the app name: its alt text gives the heading its name. */}
+          <Title order={1}>
+            <Image src={wordmarkUrl} alt={APP_NAME} h={WORDMARK_HEIGHT} w="auto" />
           </Title>
           <Group gap="xs">
             <RoadbookFileActions onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
