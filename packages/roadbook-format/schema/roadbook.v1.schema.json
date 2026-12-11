@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/giste/roadbook-maker/schema/roadbook.v1.schema.json",
+  "title": "Roadbook, format version 1",
+  "description": "A roadbook written by Roadbook Maker. Distances are in metres, positions are [longitude, latitude] in degrees (WGS 84), with an optional elevation in metres.",
+  "type": "object",
+  "required": ["version", "route", "waypoints"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "The format version. Every file has it.",
+      "const": 1
+    },
+    "route": { "$ref": "#/$defs/route" },
+    "waypoints": {
+      "description": "Every waypoint in route order, proposed ones included, with its distances precomputed by the editor, for apps that only read the roadbook. The editor recomputes them from the route when it opens a file.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/waypointEntry" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "A stable id: a UUID in lower case.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "position": {
+      "description": "[longitude, latitude] in degrees, with an optional elevation in metres.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": -180, "maximum": 180 },
+        { "type": "number", "minimum": -90, "maximum": 90 },
+        { "type": "number" }
+      ],
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "distance": {
+      "description": "A distance in metres, or null when it is unknown because a segment before it is not routed yet.",
+      "type": ["number", "null"],
+      "minimum": 0
+    },
+    "waypoint": {
+      "description": "A waypoint, as the editor keeps it. Its position is the point it sits on.",
+      "type": "object",
+      "required": ["id", "status", "automatic"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "status": {
+          "description": "proposed: suggested by the route, not accepted yet. confirmed: accepted. needsReview: its point moved, so the user should check it.",
+          "enum": ["proposed", "confirmed", "needsReview"]
+        },
+        "automatic": {
+          "description": "True when the editor added it, at an end of the route.",
+          "type": "boolean"
+        }
+      }
+    },
+    "route": {
+      "description": "The control points and the segments between them. There is one segment fewer than control points.",
+      "type": "object",
+      "required": ["controlPoints", "segments"],
+      "additionalProperties": false,
+      "properties": {
+        "controlPoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/controlPoint" }
+        },
+        "segments": {
+          "type": "array",
+          "items": {
+            "oneOf": [{ "$ref": "#/$defs/routedSegment" }, { "$ref": "#/$defs/pendingSegment" }]
+          }
+        }
+      }
+    },
+    "controlPoint": {
+      "type": "object",
+      "required": ["id", "position"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "position": { "$ref": "#/$defs/position" },
+        "waypoint": { "$ref": "#/$defs/waypoint" }
+      }
+    },
+    "routedSegment": {
+      "description": "A segment that follows roads, routed by the routing provider.",
+      "type": "object",
+      "required": ["mode", "geometry", "waypoints"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "routed" },
+        "geometry": {
+          "description": "The line, from the segment's first control point to its last one.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/position" },
+          "minItems": 2
+        },
+        "waypoints": {
+          "description": "The waypoints on the line's inner points (not its ends, which meet the control points).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["index", "waypoint"],
+            "additionalProperties": false,
+            "properties": {
+              "index": {
+                "description": "The index of the point in geometry.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "waypoint": { "$ref": "#/$defs/waypoint" }
+            }
+          }
+        }
+      }
+    },
+    "pendingSegment": {
+      "description": "A segment that needs routing: a control point moved, or it was never routed. It keeps the waypoints it had, to place them on the new line.",
+      "type": "object",
+      "required": ["mode", "geometry", "keptWaypoints"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "const": "routed" },
+        "geometry": { "type": "null" },
+        "keptWaypoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["position", "waypoint"],
+            "additionalProperties": false,
+            "properties": {
+              "position": { "$ref": "#/$defs/position" },
+              "waypoint": { "$ref": "#/$defs/waypoint" }
+            }
+          }
+        }
+      }
+    },
+    "waypointEntry": {
+      "type": "object",
+      "required": ["number", "id", "position", "total", "fromPrevious"],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "1, 2, 3… in route order.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": { "$ref": "#/$defs/id" },
+        "position": { "$ref": "#/$defs/position" },
+        "total": {
+          "$ref": "#/$defs/distance",
+          "description": "The distance from the start, rounded down to tens of metres, as the odometer shows it."
+        },
+        "fromPrevious": {
+          "$ref": "#/$defs/distance",
+          "description": "The distance from the previous waypoint (0 for the first one), rounded down to tens of metres."
+        }
+      }
+    }
+  }
+}
