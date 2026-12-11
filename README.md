@@ -30,7 +30,7 @@ First goal (MVP), delivered as small steps:
 
 After the MVP:
 
-- [ ] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
+- [x] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 
