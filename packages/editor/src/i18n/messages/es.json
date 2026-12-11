@@ -76,5 +76,18 @@
     "calculating": "Calculando…",
     "select": "Seleccionar waypoint {number}",
     "needsReview": "Hay que revisarlo"
+  },
+  "roadbookFile": {
+    "open": "Abrir roadbook",
+    "save": "Guardar roadbook",
+    "saveEmpty": "Dibuja una ruta antes de guardarla",
+    "openFailed": {
+      "title": "No se ha podido abrir el roadbook",
+      "close": "Cerrar",
+      "unreadable": "No se ha podido leer el archivo. Comprueba que sigue ahí y vuelve a intentarlo.",
+      "notRoadbook": "Este archivo no es un roadbook, o está dañado.",
+      "inconsistentRoute": "Este roadbook está dañado: las partes de su ruta no encajan.",
+      "unsupportedVersion": "Este roadbook se guardó con una versión más nueva de la app (versión de formato {version}). Actualiza la app para abrirlo."
+    }
   }
 }

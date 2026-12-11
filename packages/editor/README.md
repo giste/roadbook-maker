@@ -185,7 +185,7 @@ The rule for every action in the app, so the same kind of action always looks th
 
 | Where                          | Action                         | Looks like                                           |
 | ------------------------------ | ------------------------------ | ---------------------------------------------------- |
-| Title bar                      | Settings                       | Icon, `subtle`                                       |
+| Title bar                      | Open, Save, Settings           | Icon, `subtle`                                       |
 | Selected point                 | Clear the selection            | Icon (×), Mantine's `CloseButton`                    |
 | Selected point                 | Make waypoint, Remove waypoint | Icon, `light` primary; the icon and label change     |
 | Selected control point         | Remove point                   | Icon, `light` secondary                              |

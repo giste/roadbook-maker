@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, fireEvent, screen, within } from '@testing-library/react';
-import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { err, geoPoint, type GeoPoint, ok, serializeRoute } from '@roadbook-maker/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -432,6 +432,38 @@ describe('App', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says in the side panel why a file could not be opened, until it is closed', async () => {
+    renderWithProviders(<App />);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error('No file input');
+
+    fireEvent.change(input, { target: { files: [new File(['{}'], 'roadbook.json')] } });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The roadbook could not be opened');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens a roadbook file in place of the route, clearing the selection', async () => {
+    const { routeStore } = renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    const text = serializeRoute(routeStore.getState().route);
+    const saved = routeStore.getState().route;
+    act(() => {
+      routeStore.getState().addControlPoint(at(-3.5, 40.6));
+    });
+    clickMarker(1);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error('No file input');
+
+    fireEvent.change(input, { target: { files: [new File([text], 'roadbook.json')] } });
+
+    await waitFor(() => {
+      expect(routeStore.getState().route).toEqual(saved);
+    });
+    expect(selectedFlags()).toEqual([false, false]);
   });
 
   it('says in the side panel why a segment could not be routed', async () => {
