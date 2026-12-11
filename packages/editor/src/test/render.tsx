@@ -11,12 +11,14 @@ import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locales';
 import { ApiKeyProvider } from '../ui/api-key-context';
 import { KeyCheckerProvider } from '../ui/key-checker-context';
 import { LoggerProvider } from '../ui/logger-context';
+import { RoadbookFilesProvider } from '../ui/roadbook-files-context';
 import { RoutingServiceProvider } from '../ui/routing-service-context';
 import { createRouteStore, type RouteState } from '../state/route-store';
 import { RouteStoreProvider } from '../state/route-store-context';
 import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
 import { FakeKeyChecker } from './fake-key-checker';
+import { FakeRoadbookFiles } from './fake-roadbook-files';
 import { FakeRoutingServices } from './fake-routing-services';
 
 /** Options of {@link renderWithProviders}. */
@@ -31,6 +33,8 @@ export interface RenderWithProvidersOptions {
   readonly routingServices?: FakeRoutingServices;
   /** The route store. A new, empty one, with UUIDs, if absent. */
   readonly routeStore?: StoreApi<RouteState>;
+  /** Where roadbook files are saved and read. A {@link FakeRoadbookFiles} if absent. */
+  readonly roadbookFiles?: FakeRoadbookFiles;
 }
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
@@ -45,13 +49,16 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly routingServices: FakeRoutingServices;
   /** The route store, to check or set the route. */
   readonly routeStore: StoreApi<RouteState>;
+  /** The roadbook files, to check what was saved or make reading fail. */
+  readonly roadbookFiles: FakeRoadbookFiles;
 }
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
  * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage},
- * a {@link FakeKeyChecker}, {@link FakeRoutingServices} and a new route store. The providers are a Testing Library `wrapper`, so `rerender`
- * keeps them.
+ * a {@link FakeKeyChecker}, {@link FakeRoutingServices}, a new route store and
+ * {@link FakeRoadbookFiles}. The providers are a Testing Library `wrapper`, so `rerender` keeps
+ * them.
  *
  * @param ui - The component to render.
  * @param options - See {@link RenderWithProvidersOptions}.
@@ -66,6 +73,7 @@ export function renderWithProviders(
     keyChecker = new FakeKeyChecker(),
     routingServices = new FakeRoutingServices(),
     routeStore = createRouteStore({ newId: () => crypto.randomUUID() }),
+    roadbookFiles = new FakeRoadbookFiles(),
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
@@ -78,7 +86,9 @@ export function renderWithProviders(
             <ApiKeyProvider storage={apiKeyStorage}>
               <KeyCheckerProvider checker={keyChecker}>
                 <RoutingServiceProvider createService={routingServices.create}>
-                  <RouteStoreProvider store={routeStore}>{children}</RouteStoreProvider>
+                  <RouteStoreProvider store={routeStore}>
+                    <RoadbookFilesProvider files={roadbookFiles}>{children}</RoadbookFilesProvider>
+                  </RouteStoreProvider>
                 </RoutingServiceProvider>
               </KeyCheckerProvider>
             </ApiKeyProvider>
@@ -89,5 +99,13 @@ export function renderWithProviders(
   }
 
   const result = render(ui, { wrapper: Providers });
-  return { ...result, logger, apiKeyStorage, keyChecker, routingServices, routeStore };
+  return {
+    ...result,
+    logger,
+    apiKeyStorage,
+    keyChecker,
+    routingServices,
+    routeStore,
+    roadbookFiles,
+  };
 }
