@@ -8,7 +8,9 @@ import type { RoadbookFileV1 } from './roadbook-file-v1';
 
 // One Ajv instance, and the schema compiled once, when the module is first imported: compiling
 // is slow, and validating with the compiled function is fast.
-const ajv = new Ajv2020();
+// strictTuples is off because a position is a tuple whose last item (the elevation) is
+// optional, which the schema means; Ajv's strict mode would warn about it on the console.
+const ajv = new Ajv2020({ strictTuples: false });
 const validateV1 = ajv.compile<RoadbookFileV1>(roadbookSchemaV1);
 
 /**
