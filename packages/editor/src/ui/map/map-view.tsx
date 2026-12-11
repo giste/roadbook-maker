@@ -22,7 +22,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
-import type { BaseMap } from './base-maps';
+import { type BaseMap, type MapColorScheme, styleUrlFor } from './base-maps';
 
 /**
  * How an emphasized marker or point is drawn, besides being emphasized:
@@ -69,6 +69,12 @@ export interface MapPoint {
 export interface MapViewProps {
   /** The base map drawn under everything else. */
   readonly baseMap: BaseMap;
+  /**
+   * Whether the map is drawn light or dark: light if absent. The base map's dark style is
+   * used in the dark scheme, if it has one. Changing it, or the base map, switches the style
+   * of the same map, which keeps its view.
+   */
+  readonly colorScheme?: MapColorScheme;
   /** The area shown when the map opens, as `[[west, south], [east, north]]` in degrees. */
   readonly initialBounds: LngLatBoundsLike;
   /**
@@ -434,6 +440,7 @@ function createMarkerElement(
  */
 export function MapView({
   baseMap,
+  colorScheme = 'light',
   initialBounds,
   focusBounds,
   markers,
@@ -452,6 +459,15 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
   const [loadedMap, setLoadedMap] = useState<MapLibreMap | null>(null);
+  // How many styles the map has loaded. A new style has none of the lines and points, so
+  // the effect that draws them runs again each time one loads.
+  const [styleLoads, setStyleLoads] = useState(0);
+  // The style the map was last given, so it is not given the same one again.
+  const appliedStyleRef = useRef<string | null>(null);
+  // True from setStyle() until the new style loads: nothing can be added to it meanwhile.
+  // Not MapLibre's isStyleLoaded(), which also waits for the tiles.
+  const styleLoadingRef = useRef(false);
+  const styleUrl = styleUrlFor(baseMap, colorScheme);
   const logger = useLogger();
   const t = useTranslations('map');
   // MapLibre's texts, by MapLibre's keys. useMemo keeps the same object between renders,
@@ -508,14 +524,20 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onLineDoubleClick?.(id, position);
   });
+  // The style to create the map with. An effect event, so a new style is not a reason to
+  // create the map again: the effect below switches it instead.
+  const currentStyleUrl = useEffectEvent(() => styleUrl);
 
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
 
+    const style = currentStyleUrl();
+    appliedStyleRef.current = style;
+    styleLoadingRef.current = false;
     const map = new MapLibreMap({
       container,
-      style: baseMap.styleUrl,
+      style,
       bounds: initialBounds,
       // Leave some space around the initial area.
       fitBoundsOptions: { padding: BOUNDS_PADDING },
@@ -528,6 +550,11 @@ export function MapView({
     });
     map.on('load', () => {
       setLoadedMap(map);
+    });
+    // Fired for the first style, before `load`, and for each style given with setStyle().
+    map.on('style.load', () => {
+      styleLoadingRef.current = false;
+      setStyleLoads((count) => count + 1);
     });
     // The clicks on the map waiting for MAP_CLICK_DELAY_MS, in case a double-click follows.
     const pendingClicks = new Set<ReturnType<typeof setTimeout>>();
@@ -580,10 +607,18 @@ export function MapView({
       setLoadedMap(null);
       map.remove();
     };
-    // The map is created again only if the base map, the initial area or the language
-    // changes.
-    // TODO: switch styles with map.setStyle() instead, when the layer selector is added.
-  }, [baseMap.styleUrl, initialBounds, locale, logger]);
+    // The map is created again only if the initial area or the language changes.
+  }, [initialBounds, locale, logger]);
+
+  // Switches the style when the base map or the color scheme changes. `diff: false` loads
+  // the new style whole, so it fires `style.load`, after which the lines and points are
+  // added to it again. The view and the markers, which are not part of the style, stay.
+  useEffect(() => {
+    if (loadedMap === null || appliedStyleRef.current === styleUrl) return;
+    appliedStyleRef.current = styleUrl;
+    styleLoadingRef.current = true;
+    loadedMap.setStyle(styleUrl, { diff: false });
+  }, [loadedMap, styleUrl]);
 
   // Moves the map to focusBounds once it has loaded, and each time it changes. A map
   // created again moves there too.
@@ -596,7 +631,8 @@ export function MapView({
   // the sources the new data afterwards. A map created again has none, so they are added
   // to it. One effect for both, so the points are always added after the lines, over them.
   useEffect(() => {
-    if (loadedMap === null) return;
+    // While a new style loads, nothing can be added to it: `style.load` runs this again.
+    if (loadedMap === null || styleLoadingRef.current) return;
     const currentLines = lines ?? [];
     const currentPoints = points ?? [];
     const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
@@ -607,7 +643,7 @@ export function MapView({
     }
     void linesSource.setData(linesData(currentLines));
     void pointsSource.setData(pointsData(currentPoints, selectedPointId));
-  }, [loadedMap, lines, points, selectedPointId]);
+  }, [loadedMap, styleLoads, lines, points, selectedPointId]);
 
   // Draws the markers. When they change, or the map is created again, the cleanup removes
   // the old markers and the effect draws them all again: simple, and cheap for tens of them.

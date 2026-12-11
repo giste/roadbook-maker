@@ -55,6 +55,8 @@ export class FakeMapLibreMap {
    * set them, as if MapLibre had drawn them under the queried area.
    */
   renderedFeatures: { layer: { id: string }; properties: Record<string, unknown> }[] = [];
+  /** Every style given to {@link FakeMapLibreMap.setStyle}, oldest first. */
+  readonly styles: { style: unknown; options: unknown }[] = [];
   /** Every {@link FakeMapLibreMap.fitBounds} call, oldest first. */
   readonly fittedBounds: { bounds: LngLatBoundsLike; options: FitBoundsOptions | undefined }[] = [];
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
@@ -89,6 +91,23 @@ export class FakeMapLibreMap {
 
   getLayer(id: string): AddLayerObject | undefined {
     return this.layers.find((layer) => layer.id === id);
+  }
+
+  /**
+   * Starts drawing the map with another style. As in MapLibre, the sources and layers added
+   * to the old style are gone. The new style has loaded when the test calls
+   * {@link FakeMapLibreMap.loadStyle}.
+   */
+  setStyle(style: unknown, options?: unknown): this {
+    this.styles.push({ style, options });
+    this.sources.clear();
+    this.layers.length = 0;
+    return this;
+  }
+
+  /** Test helper: fires `style.load`, as when the style given to `setStyle` has loaded. */
+  loadStyle(): void {
+    this.fire('style.load', {});
   }
 
   getZoom(): number {

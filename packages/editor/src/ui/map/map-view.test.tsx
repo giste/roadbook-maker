@@ -576,6 +576,94 @@ describe('MapView', () => {
     }).not.toThrow();
   });
 
+  describe('color scheme', () => {
+    const LINE: MapLine = { id: 'line', coordinates: [MADRID.position, TOLEDO.position] };
+
+    it('creates the map with the dark style in the dark scheme', () => {
+      renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} colorScheme="dark" initialBounds={BOUNDS} />,
+      );
+
+      expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.darkStyleUrl);
+    });
+
+    it('does not give the map its style again once it has loaded', () => {
+      renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.styles).toEqual([]);
+    });
+
+    it('switches the style of the same map when the scheme changes', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} markers={[MADRID]} />,
+      );
+      loadMap();
+
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          colorScheme="dark"
+          initialBounds={BOUNDS}
+          markers={[MADRID]}
+        />,
+      );
+
+      expect(FakeMapLibreMap.instances).toHaveLength(1);
+      expect(FakeMapLibreMap.instances[0]?.styles).toEqual([
+        { style: DEFAULT_BASE_MAP.darkStyleUrl, options: { diff: false } },
+      ]);
+      // The markers are not part of the style, so they stay.
+      expect(FakeMarker.placed()).toHaveLength(1);
+    });
+
+    it('adds the lines and points to the new style once it has loaded, with the latest data', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} lines={[LINE]} />,
+      );
+      loadMap();
+      const map = FakeMapLibreMap.instances[0];
+
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          colorScheme="dark"
+          initialBounds={BOUNDS}
+          lines={[LINE]}
+        />,
+      );
+      // While the new style loads, nothing is added to it, even when the lines change.
+      const moved: MapLine = { ...LINE, coordinates: [TOLEDO.position, MADRID.position] };
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          colorScheme="dark"
+          initialBounds={BOUNDS}
+          lines={[moved]}
+        />,
+      );
+      expect(map?.layers).toHaveLength(0);
+
+      act(() => {
+        map?.loadStyle();
+      });
+
+      expect(map?.layers).toHaveLength(5);
+      expect(map?.getSource('map-view-lines')?.data).toMatchObject({
+        features: [
+          {
+            geometry: {
+              coordinates: [
+                [-4.0, 39.9],
+                [-3.7, 40.4],
+              ],
+            },
+          },
+        ],
+      });
+    });
+  });
+
   describe('lines', () => {
     const ROUTED: MapLine = {
       id: 'routed',
