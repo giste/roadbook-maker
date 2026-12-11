@@ -9,6 +9,8 @@ import { App } from './app';
 import { createRouteStore } from './state/route-store';
 import { FakeApiKeyStorage } from './test/fake-api-key-storage';
 import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
+import { createSettingsStore } from './state/settings-store';
+import { FakeSettingsStorage } from './test/fake-settings-storage';
 import { renderWithProviders } from './test/render';
 import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
@@ -94,6 +96,15 @@ describe('App', () => {
 
     expect(screen.getByTestId('map-view')).toBeInTheDocument();
     expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.styleUrl);
+  });
+
+  it('draws the map dark when the map theme follows a dark app', () => {
+    const settingsStore = createSettingsStore(
+      new FakeSettingsStorage({ colorScheme: 'dark', mapTheme: 'app' }),
+    );
+    renderWithProviders(<App />, { settingsStore });
+
+    expect(FakeMapLibreMap.instances[0]?.options.style).toBe(DEFAULT_BASE_MAP.darkStyleUrl);
   });
 
   it('adds a marker where the user clicks the map', () => {
