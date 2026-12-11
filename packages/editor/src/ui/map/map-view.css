@@ -4,8 +4,25 @@
 /* The markers of MapView: a circle with an optional label, such as a number. MapLibre
    positions the element with `transform`, so these rules must not set one.
 
-   The base maps are light whatever the app's color scheme, so the markers always use the
-   light scheme's roles (`--beer-light-*`, set in src/ui/theme/mantine-theme.ts). */
+   The map has its own color scheme, which can differ from the app's, so the markers use
+   the roles of the map's scheme (`--beer-light-*` or `--beer-dark-*`, set in
+   src/ui/theme/mantine-theme.ts), through the `--map-*` variables below. */
+
+.map-view {
+  --map-primary: var(--beer-light-primary);
+  --map-on-primary: var(--beer-light-on-primary);
+  --map-primary-container: var(--beer-light-primary-container);
+  --map-secondary: var(--beer-light-secondary);
+  --map-on-secondary: var(--beer-light-on-secondary);
+}
+
+.map-view[data-map-color-scheme='dark'] {
+  --map-primary: var(--beer-dark-primary);
+  --map-on-primary: var(--beer-dark-on-primary);
+  --map-primary-container: var(--beer-dark-primary-container);
+  --map-secondary: var(--beer-dark-secondary);
+  --map-on-secondary: var(--beer-dark-on-secondary);
+}
 
 .map-marker {
   display: flex;
@@ -13,11 +30,11 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 2px solid var(--beer-light-on-primary);
+  border: 2px solid var(--map-on-primary);
   border-radius: 50%;
   box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
-  background: var(--beer-light-primary);
-  color: var(--beer-light-on-primary);
+  background: var(--map-primary);
+  color: var(--map-on-primary);
   font: bold 13px / 1 var(--mantine-font-family);
   cursor: pointer;
 }
@@ -27,7 +44,7 @@
    still show what the point is. The ring follows the shape, round or square. */
 .map-marker--selected {
   box-shadow:
-    0 0 0 3px var(--beer-light-primary-container),
+    0 0 0 3px var(--map-primary-container),
     0 1px 4px rgb(0 0 0 / 40%);
   z-index: 1;
 }
@@ -41,17 +58,17 @@
 /* A tentative emphasized marker, such as a waypoint that is only proposed: hollow, with a
    dashed border in the primary color, so it reads as not decided yet. */
 .map-marker--tentative {
-  border: 2px dashed var(--beer-light-primary);
-  background: var(--beer-light-on-primary);
-  color: var(--beer-light-primary);
+  border: 2px dashed var(--map-primary);
+  background: var(--map-on-primary);
+  color: var(--map-primary);
 }
 
 /* An emphasized marker that needs attention, such as a waypoint to review: filled with the
    warning role, with an exclamation mark badge on its corner, so it does not rely on color
    alone. MapLibre positions the element absolutely, so the badge is placed against it. */
 .map-marker--attention {
-  background: var(--beer-light-secondary);
-  color: var(--beer-light-on-secondary);
+  background: var(--map-secondary);
+  color: var(--map-on-secondary);
 }
 
 .map-marker--attention::after {
@@ -64,9 +81,9 @@
   justify-content: center;
   width: 14px;
   height: 14px;
-  border: 1px solid var(--beer-light-on-secondary);
+  border: 1px solid var(--map-on-secondary);
   border-radius: 50%;
-  background: var(--beer-light-secondary);
-  color: var(--beer-light-on-secondary);
+  background: var(--map-secondary);
+  color: var(--map-on-secondary);
   font: bold 10px / 1 var(--mantine-font-family);
 }

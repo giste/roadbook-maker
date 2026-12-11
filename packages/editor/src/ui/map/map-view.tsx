@@ -4,7 +4,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map-view.css';
 
-import { LIGHT_COLOR_SCHEME } from '@giste/theme';
+import { type ColorScheme, DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
 import {
   type ExpressionSpecification,
   type FilterSpecification,
@@ -186,22 +186,39 @@ function byZoom(
 }
 
 /**
- * The colors of the lines. The base maps are light whatever the app's color scheme, so they
- * use the light scheme's primary, with its content color as a casing that sets the line
- * apart from the roads under it.
+ * The colors of what MapView draws with MapLibre, in the roles of the map's color scheme,
+ * which can differ from the app's. MapLibre needs color values, not CSS variables.
  */
-const LINE_COLOR = LIGHT_COLOR_SCHEME.primary;
-const LINE_CASING_COLOR = LIGHT_COLOR_SCHEME.onPrimary;
+interface OverlayColors {
+  /** The lines, and the emphasized points: primary (bock in light, tripel in dark). */
+  readonly line: string;
+  /** The casing that sets a line apart from the roads under it: primary's content color. */
+  readonly casing: string;
+  /**
+   * The ring around what is selected, a point or a marker: the primary container. Selection
+   * is a ring, never a change of fill or shape, so it never hides what the point is.
+   */
+  readonly selection: string;
+  /** The fill of the emphasized points in the `attention` variant: the warning role. */
+  readonly attention: string;
+}
 
-/**
- * The color of the ring around what is selected, a point or a marker: the primary container
- * (tripel). Selection is a ring, never a change of fill or shape, so it never hides what the
- * point is.
- */
-const SELECTION_COLOR = LIGHT_COLOR_SCHEME.primaryContainer;
+/** The palette of each map color scheme. */
+const MAP_PALETTES: Record<MapColorScheme, ColorScheme> = {
+  light: LIGHT_COLOR_SCHEME,
+  dark: DARK_COLOR_SCHEME,
+};
 
-/** The fill of the emphasized points in the `attention` variant: the warning role. */
-const ATTENTION_COLOR = LIGHT_COLOR_SCHEME.secondary;
+/** The {@link OverlayColors} of a map color scheme. */
+function overlayColors(scheme: MapColorScheme): OverlayColors {
+  const palette = MAP_PALETTES[scheme];
+  return {
+    line: palette.primary,
+    casing: palette.onPrimary,
+    selection: palette.primaryContainer,
+    attention: palette.secondary,
+  };
+}
 
 /** A MapLibre expression that is `emphasized` for the emphasized points and `plain` for the rest. */
 function ifEmphasized(
@@ -276,6 +293,7 @@ function addOverlayLayers(
   lines: readonly MapLine[],
   points: readonly MapPoint[],
   selectedPointId: string | undefined,
+  colors: OverlayColors,
 ): void {
   map.addSource(LINES_SOURCE, { type: 'geojson', data: linesData(lines) });
   map.addSource(POINTS_SOURCE, { type: 'geojson', data: pointsData(points, selectedPointId) });
@@ -288,7 +306,7 @@ function addOverlayLayers(
     source: LINES_SOURCE,
     filter: solid,
     layout,
-    paint: { 'line-color': LINE_CASING_COLOR, 'line-width': 8 },
+    paint: { 'line-color': colors.casing, 'line-width': 8 },
   });
   map.addLayer({
     id: LINES_LAYER,
@@ -296,14 +314,14 @@ function addOverlayLayers(
     source: LINES_SOURCE,
     filter: solid,
     layout,
-    paint: { 'line-color': LINE_COLOR, 'line-width': 5 },
+    paint: { 'line-color': colors.line, 'line-width': 5 },
   });
   map.addLayer({
     id: DASHED_LINES_LAYER,
     type: 'line',
     source: LINES_SOURCE,
     filter: ['get', 'dashed'],
-    paint: { 'line-color': LINE_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
+    paint: { 'line-color': colors.line, 'line-width': 3, 'line-dasharray': [2, 2] },
   });
   // The selection: a larger circle under the selected point only, which shows as a ring
   // around it. Shown, like the point, at every zoom if emphasized, else when zoomed in.
@@ -313,7 +331,7 @@ function addOverlayLayers(
     source: POINTS_SOURCE,
     filter: ['get', 'selected'],
     paint: {
-      'circle-color': SELECTION_COLOR,
+      'circle-color': colors.selection,
       'circle-radius': byZoom(ifEmphasized(11, 0), ifEmphasized(11, 9)),
     },
   });
@@ -328,13 +346,13 @@ function addOverlayLayers(
     layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
       'circle-color': ifEmphasized(
-        byVariant(LINE_COLOR, LINE_CASING_COLOR, ATTENTION_COLOR),
-        LINE_CASING_COLOR,
+        byVariant(colors.line, colors.casing, colors.attention),
+        colors.casing,
       ),
       'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
       'circle-stroke-color': ifEmphasized(
-        byVariant(LINE_CASING_COLOR, LINE_COLOR, LINE_CASING_COLOR),
-        LINE_COLOR,
+        byVariant(colors.casing, colors.line, colors.casing),
+        colors.line,
       ),
       'circle-stroke-width': byZoom(
         ifEmphasized(byVariant(2, 3, 2), 0),
@@ -462,12 +480,15 @@ export function MapView({
   // How many styles the map has loaded. A new style has none of the lines and points, so
   // the effect that draws them runs again each time one loads.
   const [styleLoads, setStyleLoads] = useState(0);
-  // The style the map was last given, so it is not given the same one again.
+  // The style and scheme the map was last given (`styleKey`), so it is not given them again.
   const appliedStyleRef = useRef<string | null>(null);
   // True from setStyle() until the new style loads: nothing can be added to it meanwhile.
   // Not MapLibre's isStyleLoaded(), which also waits for the tiles.
   const styleLoadingRef = useRef(false);
   const styleUrl = styleUrlFor(baseMap, colorScheme);
+  // The scheme too, so a base map with no dark style still loads again, and its lines and
+  // points are added again in the new scheme's colors.
+  const styleKey = `${styleUrl} ${colorScheme}`;
   const logger = useLogger();
   const t = useTranslations('map');
   // MapLibre's texts, by MapLibre's keys. useMemo keeps the same object between renders,
@@ -526,14 +547,16 @@ export function MapView({
   });
   // The style to create the map with. An effect event, so a new style is not a reason to
   // create the map again: the effect below switches it instead.
-  const currentStyleUrl = useEffectEvent(() => styleUrl);
+  const currentStyle = useEffectEvent(() => ({ styleUrl, styleKey }));
+  // The colors to draw the lines and points with, when they are added to a style.
+  const currentOverlayColors = useEffectEvent(() => overlayColors(colorScheme));
 
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
 
-    const style = currentStyleUrl();
-    appliedStyleRef.current = style;
+    const { styleUrl: style, styleKey: key } = currentStyle();
+    appliedStyleRef.current = key;
     styleLoadingRef.current = false;
     const map = new MapLibreMap({
       container,
@@ -614,11 +637,11 @@ export function MapView({
   // the new style whole, so it fires `style.load`, after which the lines and points are
   // added to it again. The view and the markers, which are not part of the style, stay.
   useEffect(() => {
-    if (loadedMap === null || appliedStyleRef.current === styleUrl) return;
-    appliedStyleRef.current = styleUrl;
+    if (loadedMap === null || appliedStyleRef.current === styleKey) return;
+    appliedStyleRef.current = styleKey;
     styleLoadingRef.current = true;
     loadedMap.setStyle(styleUrl, { diff: false });
-  }, [loadedMap, styleUrl]);
+  }, [loadedMap, styleKey, styleUrl]);
 
   // Moves the map to focusBounds once it has loaded, and each time it changes. A map
   // created again moves there too.
@@ -638,7 +661,13 @@ export function MapView({
     const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
     const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
     if (linesSource === undefined || pointsSource === undefined) {
-      addOverlayLayers(loadedMap, currentLines, currentPoints, selectedPointId);
+      addOverlayLayers(
+        loadedMap,
+        currentLines,
+        currentPoints,
+        selectedPointId,
+        currentOverlayColors(),
+      );
       return;
     }
     void linesSource.setData(linesData(currentLines));
@@ -676,5 +705,13 @@ export function MapView({
     };
   }, [loadedMap, markers, draggable, selectedMarkerId]);
 
-  return <div ref={containerRef} className="map-view" data-testid="map-view" />;
+  // The scheme also picks the markers' colors, in map-view.css.
+  return (
+    <div
+      ref={containerRef}
+      className="map-view"
+      data-map-color-scheme={colorScheme}
+      data-testid="map-view"
+    />
+  );
 }

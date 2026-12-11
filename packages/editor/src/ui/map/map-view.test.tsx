@@ -3,13 +3,13 @@
 
 import { act, fireEvent, screen } from '@testing-library/react';
 import type { LngLatBoundsLike } from 'maplibre-gl';
-import { LIGHT_COLOR_SCHEME } from '@giste/theme';
+import { DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
-import { DEFAULT_BASE_MAP } from './base-maps';
+import { type BaseMap, DEFAULT_BASE_MAP } from './base-maps';
 import {
   type MapLine,
   type MapMarker,
@@ -615,6 +615,68 @@ describe('MapView', () => {
       ]);
       // The markers are not part of the style, so they stay.
       expect(FakeMarker.placed()).toHaveLength(1);
+    });
+
+    it('marks its element with the scheme, which picks the markers colors', () => {
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />,
+      );
+      expect(screen.getByTestId('map-view')).toHaveAttribute('data-map-color-scheme', 'light');
+
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} colorScheme="dark" initialBounds={BOUNDS} />);
+
+      expect(screen.getByTestId('map-view')).toHaveAttribute('data-map-color-scheme', 'dark');
+    });
+
+    it('draws the lines and points in the dark palette in the dark scheme', () => {
+      renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          colorScheme="dark"
+          initialBounds={BOUNDS}
+          lines={[LINE]}
+        />,
+      );
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.layers).toMatchObject([
+        { id: 'map-view-lines-casing', paint: { 'line-color': DARK_COLOR_SCHEME.onPrimary } },
+        { id: 'map-view-lines', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
+        { id: 'map-view-lines-dashed', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
+        {
+          id: 'map-view-points-selection',
+          paint: { 'circle-color': DARK_COLOR_SCHEME.primaryContainer },
+        },
+        { id: 'map-view-points' },
+      ]);
+    });
+
+    it('loads a base map with no dark style again when the scheme changes, for the colors', () => {
+      const lightOnly: BaseMap = {
+        id: 'light-only',
+        name: 'Light only',
+        type: 'vector',
+        styleUrl: 'https://example.com/light',
+      };
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={lightOnly} initialBounds={BOUNDS} lines={[LINE]} />,
+      );
+      loadMap();
+      const map = FakeMapLibreMap.instances[0];
+
+      rerender(
+        <MapView baseMap={lightOnly} colorScheme="dark" initialBounds={BOUNDS} lines={[LINE]} />,
+      );
+      act(() => {
+        map?.loadStyle();
+      });
+
+      expect(map?.styles).toEqual([
+        { style: 'https://example.com/light', options: { diff: false } },
+      ]);
+      expect(map?.getLayer('map-view-lines')).toMatchObject({
+        paint: { 'line-color': DARK_COLOR_SCHEME.primary },
+      });
     });
 
     it('adds the lines and points to the new style once it has loaded, with the latest data', () => {

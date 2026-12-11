@@ -10,8 +10,8 @@
  *   bock in the light scheme and tripel in the dark one, as in Roadbook Navigator.
  * - {@link beerCssVariablesResolver}: maps the palette's Material 3 roles (surface,
  *   onSurface, error, …) to the CSS variables Mantine components read, and publishes the
- *   light scheme's primary and secondary roles as `--beer-light-*` for what is drawn on the
- *   light maps.
+ *   primary and secondary roles of each scheme as `--beer-light-*` and `--beer-dark-*`, for
+ *   what is drawn on the map, whose scheme can differ from the app's.
  */
 
 import {
@@ -217,21 +217,32 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
 }
 
 /**
- * The light scheme's primary and secondary roles, whatever the color scheme: for what is
- * drawn on the base maps, which are light in both schemes (for example the map markers).
+ * The primary and secondary roles of one scheme, as `--beer-<name>-*`: for example
+ * `--beer-dark-primary`.
  */
-const LIGHT_SURFACE_VARIABLES: Record<string, string> = {
-  '--beer-light-primary': LIGHT_COLOR_SCHEME.primary,
-  '--beer-light-on-primary': LIGHT_COLOR_SCHEME.onPrimary,
-  '--beer-light-primary-container': LIGHT_COLOR_SCHEME.primaryContainer,
-  '--beer-light-on-primary-container': LIGHT_COLOR_SCHEME.onPrimaryContainer,
-  '--beer-light-secondary': LIGHT_COLOR_SCHEME.secondary,
-  '--beer-light-on-secondary': LIGHT_COLOR_SCHEME.onSecondary,
+function mapSchemeVariables(name: 'light' | 'dark', scheme: ColorScheme): Record<string, string> {
+  return {
+    [`--beer-${name}-primary`]: scheme.primary,
+    [`--beer-${name}-on-primary`]: scheme.onPrimary,
+    [`--beer-${name}-primary-container`]: scheme.primaryContainer,
+    [`--beer-${name}-on-primary-container`]: scheme.onPrimaryContainer,
+    [`--beer-${name}-secondary`]: scheme.secondary,
+    [`--beer-${name}-on-secondary`]: scheme.onSecondary,
+  };
+}
+
+/**
+ * The roles of both schemes, whatever the app's color scheme: for what is drawn on the map,
+ * which can be light in a dark app or dark in a light one (for example the map markers).
+ */
+const MAP_VARIABLES: Record<string, string> = {
+  ...mapSchemeVariables('light', LIGHT_COLOR_SCHEME),
+  ...mapSchemeVariables('dark', DARK_COLOR_SCHEME),
 };
 
 /** Mantine merges these variables over its defaults. */
 export const beerCssVariablesResolver: CSSVariablesResolver = () => ({
-  variables: LIGHT_SURFACE_VARIABLES,
+  variables: MAP_VARIABLES,
   light: schemeVariables(LIGHT_COLOR_SCHEME),
   dark: schemeVariables(DARK_COLOR_SCHEME),
 });
