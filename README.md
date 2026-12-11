@@ -31,6 +31,7 @@ First goal (MVP), delivered as small steps:
 After the MVP:
 
 - [x] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
+- [x] **9.** Map theme: a dark base map (OpenFreeMap Fiord) and route colours to match, chosen in the settings: light, dark or the same as the app.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 

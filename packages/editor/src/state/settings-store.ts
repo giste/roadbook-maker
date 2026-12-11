@@ -7,6 +7,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type {
   AppSettings,
   ColorSchemeSetting,
+  MapThemeSetting,
   SettingsStorage,
   SettingsStorageError,
 } from '../ports/settings-storage';
@@ -23,6 +24,13 @@ export interface SettingsState {
    * @returns `ok` once saved, or why the settings could not be saved.
    */
   readonly setColorScheme: (colorScheme: ColorSchemeSetting) => Result<void, SettingsStorageError>;
+
+  /**
+   * Changes the map theme and saves the settings, as {@link SettingsState.setColorScheme}.
+   *
+   * @returns `ok` once saved, or why the settings could not be saved.
+   */
+  readonly setMapTheme: (mapTheme: MapThemeSetting) => Result<void, SettingsStorageError>;
 }
 
 /**
@@ -31,12 +39,17 @@ export interface SettingsState {
  * @param storage - Where the settings are read from now and saved to on every change.
  */
 export function createSettingsStore(storage: SettingsStorage): StoreApi<SettingsState> {
-  return createStore<SettingsState>()((set, get) => ({
-    settings: storage.load(),
-
-    setColorScheme: (colorScheme) => {
-      set((state) => ({ settings: { ...state.settings, colorScheme } }));
+  return createStore<SettingsState>()((set, get) => {
+    /** Changes some settings at once, then saves them all. */
+    function update(change: Partial<AppSettings>): Result<void, SettingsStorageError> {
+      set((state) => ({ settings: { ...state.settings, ...change } }));
       return storage.save(get().settings);
-    },
-  }));
+    }
+
+    return {
+      settings: storage.load(),
+      setColorScheme: (colorScheme) => update({ colorScheme }),
+      setMapTheme: (mapTheme) => update({ mapTheme }),
+    };
+  });
 }

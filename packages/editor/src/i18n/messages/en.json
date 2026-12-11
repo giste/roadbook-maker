@@ -19,6 +19,14 @@
         "dark": "Dark",
         "auto": "Same as the system",
         "saveFailed": "This theme will not be remembered next time: the browser does not let the app save its settings."
+      },
+      "mapTheme": {
+        "label": "Map theme",
+        "description": "Light, dark, or the same as the app.",
+        "light": "Light",
+        "dark": "Dark",
+        "app": "Same as the app",
+        "saveFailed": "This map theme will not be remembered next time: the browser does not let the app save its settings."
       }
     },
     "routing": {

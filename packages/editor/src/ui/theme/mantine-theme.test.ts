@@ -50,7 +50,13 @@ describe('beerCssVariablesResolver in both schemes', () => {
     ['--beer-light-on-primary-container', LIGHT_COLOR_SCHEME.onPrimaryContainer],
     ['--beer-light-secondary', LIGHT_COLOR_SCHEME.secondary],
     ['--beer-light-on-secondary', LIGHT_COLOR_SCHEME.onSecondary],
-  ])('sets %s to the light palette color %s', (variable, color) => {
+    ['--beer-dark-primary', DARK_COLOR_SCHEME.primary],
+    ['--beer-dark-on-primary', DARK_COLOR_SCHEME.onPrimary],
+    ['--beer-dark-primary-container', DARK_COLOR_SCHEME.primaryContainer],
+    ['--beer-dark-on-primary-container', DARK_COLOR_SCHEME.onPrimaryContainer],
+    ['--beer-dark-secondary', DARK_COLOR_SCHEME.secondary],
+    ['--beer-dark-on-secondary', DARK_COLOR_SCHEME.onSecondary],
+  ])('sets %s to the palette color %s', (variable, color) => {
     expect(variables[variable]).toBe(color);
   });
 });

@@ -43,3 +43,27 @@ describe('setColorScheme', () => {
     expect(storage.settings).toEqual(DEFAULT_SETTINGS);
   });
 });
+
+describe('setMapTheme', () => {
+  it('changes the map theme and saves it, keeping the colour scheme', () => {
+    const storage = new FakeSettingsStorage({ colorScheme: 'dark' });
+    const store = createSettingsStore(storage);
+
+    const result = store.getState().setMapTheme('light');
+
+    expect(result.ok).toBe(true);
+    expect(store.getState().settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
+    expect(storage.settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
+  });
+
+  it('changes the map theme even when saving fails, and tells why', () => {
+    const storage = new FakeSettingsStorage();
+    storage.blocked = true;
+    const store = createSettingsStore(storage);
+
+    const result = store.getState().setMapTheme('dark');
+
+    expect(result).toEqual({ ok: false, error: { kind: 'storageUnavailable' } });
+    expect(store.getState().settings.mapTheme).toBe('dark');
+  });
+});

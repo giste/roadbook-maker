@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { type Icon, IconAppWindow, IconMoon, IconSun } from '@tabler/icons-react';
+import { useTranslations } from 'use-intl';
+
+import { MAP_THEME_SETTINGS, type MapThemeSetting } from '../../ports/settings-storage';
+import { useSettingsStore } from '../../state/settings-store-context';
+import { IconChoiceSetting } from './icon-choice-setting';
+
+/** The icon of each map theme. */
+const MAP_THEME_ICONS: Record<MapThemeSetting, Icon> = {
+  light: IconSun,
+  dark: IconMoon,
+  app: IconAppWindow,
+};
+
+/** Chooses whether the map is drawn light, dark, or as the app is shown. */
+export function MapThemeControl() {
+  const t = useTranslations('settings.appearance.mapTheme');
+  const mapTheme = useSettingsStore((state) => state.settings.mapTheme);
+  const setMapTheme = useSettingsStore((state) => state.setMapTheme);
+
+  return (
+    <IconChoiceSetting
+      label={t('label')}
+      description={t('description')}
+      options={MAP_THEME_SETTINGS.map((theme) => ({
+        value: theme,
+        icon: MAP_THEME_ICONS[theme],
+        name: t(theme),
+      }))}
+      value={mapTheme}
+      onChange={setMapTheme}
+      saveFailedMessage={t('saveFailed')}
+    />
+  );
+}

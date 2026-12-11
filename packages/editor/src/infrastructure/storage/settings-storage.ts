@@ -6,8 +6,8 @@ import { err, ok, type Result } from '@roadbook-maker/core';
 import {
   type AppSettings,
   COLOR_SCHEME_SETTINGS,
-  type ColorSchemeSetting,
   DEFAULT_SETTINGS,
+  MAP_THEME_SETTINGS,
   type SettingsStorage,
   type SettingsStorageError,
 } from '../../ports/settings-storage';
@@ -33,9 +33,24 @@ export type GetSettingsStorage = () => SettingsEntryStorage;
 /** Gives the browser's `localStorage`. */
 const browserStorage: GetSettingsStorage = () => localStorage;
 
-/** Tells whether `value` is one of the colour schemes the user can choose. */
-function isColorSchemeSetting(value: unknown): value is ColorSchemeSetting {
-  return COLOR_SCHEME_SETTINGS.some((scheme) => scheme === value);
+/**
+ * Reads a setting whose value is one of a list.
+ *
+ * @param data - The stored object.
+ * @param key - The setting's name.
+ * @param allowed - The values it may have.
+ * @param fallback - Its default, given when it is missing or not one of `allowed`.
+ * @returns The stored value if it is allowed, else `fallback`.
+ */
+function readOneOf<T extends string>(
+  data: object,
+  key: string,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  // Any object can be read by key; a missing key gives `undefined`, which is not allowed.
+  const value = (data as Record<string, unknown>)[key];
+  return allowed.find((option) => option === value) ?? fallback;
 }
 
 /**
@@ -61,9 +76,14 @@ export function parseStoredSettings(text: string | null): AppSettings {
   // `in` checks that the property exists, and lets TypeScript read it.
   if (!('version' in data) || data.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS;
 
-  const colorScheme = 'colorScheme' in data ? data.colorScheme : undefined;
   return {
-    colorScheme: isColorSchemeSetting(colorScheme) ? colorScheme : DEFAULT_SETTINGS.colorScheme,
+    colorScheme: readOneOf(
+      data,
+      'colorScheme',
+      COLOR_SCHEME_SETTINGS,
+      DEFAULT_SETTINGS.colorScheme,
+    ),
+    mapTheme: readOneOf(data, 'mapTheme', MAP_THEME_SETTINGS, DEFAULT_SETTINGS.mapTheme),
   };
 }
 

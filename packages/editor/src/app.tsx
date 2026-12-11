@@ -20,6 +20,7 @@ import { APP_NAME } from './app-info';
 import { useRouteStore } from './state/route-store-context';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { MapView } from './ui/map/map-view';
+import { useMapColorScheme } from './ui/map/use-map-color-scheme';
 import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
 import {
   type OpenRoadbookError,
@@ -96,6 +97,8 @@ export function App() {
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const [selection, setSelection] = useState<Selection>(null);
+  // Light or dark, from the map theme setting.
+  const mapColorScheme = useMapColorScheme();
   // The control point waiting for the user to confirm its removal, if any.
   const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
   // Why the last file could not be opened, until the user closes the alert or opens one.
@@ -287,6 +290,7 @@ export function App() {
       <AppShell.Main h="100dvh">
         <MapView
           baseMap={DEFAULT_BASE_MAP}
+          colorScheme={mapColorScheme}
           initialBounds={INITIAL_BOUNDS}
           focusBounds={focusBounds}
           markers={markers}
