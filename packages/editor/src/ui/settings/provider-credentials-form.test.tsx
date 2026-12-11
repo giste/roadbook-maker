@@ -28,7 +28,7 @@ describe('ProviderCredentialsForm with an API key provider', () => {
     renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     expect(keyInput().value).toBe('');
-    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
   });
 
@@ -41,20 +41,51 @@ describe('ProviderCredentialsForm with an API key provider', () => {
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it("links to the provider's sign-up page in a new tab", () => {
+  it("links to the provider's sign-up page in a new tab, and says so", () => {
     renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
-    const link = screen.getByRole('link', { name: 'Get a key' });
+    // Its name also says, for screen readers, that it opens a new tab.
+    const link = screen.getByRole('link', { name: 'Get a key (opens in a new tab)' });
     expect(link).toHaveAttribute('href', ORS.auth.signupUrl);
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('keeps Save disabled when the key is only spaces', () => {
+  it('shows Remember on this device before the link to get a key', () => {
+    renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
+
+    const remember = screen.getByRole('checkbox', { name: 'Remember on this device' });
+    const link = screen.getByRole('link', { name: /Get a key/ });
+    // compareDocumentPosition tells where one element is in the page relative to another.
+    expect(remember.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps Save disabled when the key is only spaces, and says why', async () => {
     renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
 
     fireEvent.change(keyInput(), { target: { value: '   ' } });
 
-    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.focus(saveButton());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Enter a key first');
+  });
+
+  it('does not check or save when Enter is pressed with no key', () => {
+    const { keyChecker } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
+
+    fireEvent.change(keyInput(), { target: { value: '   ' } });
+    fireEvent.submit(keyInput());
+
+    expect(keyChecker.checked).toEqual([]);
+  });
+
+  it('saves the key when Enter is pressed in the field', async () => {
+    const { apiKeyStorage } = renderWithProviders(<ProviderCredentialsForm provider={ORS} />);
+
+    fireEvent.change(keyInput(), { target: { value: 'new-key' } });
+    fireEvent.submit(keyInput());
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Key saved.');
+    expect(apiKeyStorage.keys.get('openRouteService')).toBe('new-key');
   });
 
   it('checks the trimmed key, then saves it on this device and says so', async () => {

@@ -34,6 +34,10 @@ describe('beerTheme', () => {
     expect(theme.colors.error).toEqual(KRIEK_SHADES);
   });
 
+  it('shows the hand cursor on links and controls', () => {
+    expect(theme.cursorType).toBe('pointer');
+  });
+
   it('uses bock as the primary color in light and tripel in dark', () => {
     expect(theme.primaryColor).toBe('primary');
     expect(theme.colors.primary).toMatchObject({ light: 'bock', dark: 'tripel' });

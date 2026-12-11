@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Anchor, Button, Checkbox, Group, PasswordInput, Stack, Text } from '@mantine/core';
+import { Anchor, Checkbox, Group, PasswordInput, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { IconCheck, IconExternalLink, IconTrash } from '@tabler/icons-react';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { KeyCheck } from '../../routing/check-api-key';
 import type { RoutingProvider } from '../../routing/routing-providers';
 import { useApiKey } from '../api-key-context';
+import { IconAction } from '../icon-action';
 import { useKeyChecker } from '../key-checker-context';
 import { type Tone, ToneAlert } from '../tone-alert';
 
@@ -104,6 +106,8 @@ function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     // Stop the browser from sending the form and reloading the page.
     event.preventDefault();
+    // Enter in the field submits the form, also when Save is disabled.
+    if (trimmed === '' || checking) return;
     // React does not wait for a promise returned by an event handler, so the check runs on
     // its own and `checking` tracks it. `void` marks the promise as deliberately not awaited.
     void checkAndSave(trimmed);
@@ -132,18 +136,43 @@ function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
   return (
     <form onSubmit={handleSubmit}>
       <Stack>
-        <PasswordInput
-          label={t('apiKeyLabel', { provider: provider.name })}
-          description={t('apiKeyDescription')}
-          value={value}
-          onChange={(event) => {
-            setValue(event.currentTarget.value);
-          }}
-          autoComplete="off"
-        />
-        <Anchor href={signupUrl} target="_blank" rel="noreferrer" size="sm">
-          {t('getKey')}
-        </Anchor>
+        {/* Save and Remove are small icons next to the field, so they read as the key's
+            own actions, not as buttons for every setting. Aligned to the field's bottom,
+            below its label and description. */}
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <PasswordInput
+            flex={1}
+            label={t('apiKeyLabel', { provider: provider.name })}
+            description={t('apiKeyDescription')}
+            value={value}
+            onChange={(event) => {
+              setValue(event.currentTarget.value);
+            }}
+            autoComplete="off"
+          />
+          {/* `loading` shows a spinner and disables the button while the key is checked. */}
+          <IconAction
+            label={t('save')}
+            icon={IconCheck}
+            variant="filled"
+            size="input-sm"
+            loading={checking}
+            disabledReason={trimmed === '' ? t('enterKeyFirst') : undefined}
+            onClick={() => {
+              void checkAndSave(trimmed);
+            }}
+          />
+          {apiKey.key !== null && (
+            <IconAction
+              label={t('remove')}
+              icon={IconTrash}
+              variant="subtle"
+              size="input-sm"
+              onClick={handleRemove}
+            />
+          )}
+        </Group>
+        {/* Before the link: it changes how Save keeps the key, so it belongs with it. */}
         <Checkbox
           label={t('remember')}
           checked={remember}
@@ -151,17 +180,15 @@ function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
             setRemember(event.currentTarget.checked);
           }}
         />
-        <Group>
-          {/* `loading` shows a spinner and disables the button while the key is checked. */}
-          <Button type="submit" disabled={trimmed === ''} loading={checking}>
-            {t('save')}
-          </Button>
-          {apiKey.key !== null && (
-            <Button variant="default" onClick={handleRemove}>
-              {t('remove')}
-            </Button>
-          )}
-        </Group>
+        {/* The icon shows that the link leaves the app, in a new tab; the hidden text says
+            so to screen readers. */}
+        <Anchor href={signupUrl} target="_blank" rel="noreferrer" size="sm">
+          {/* Inline, not in a flex Group: the link's underline and hand cursor reach plain
+              inline content only. A space separates the icon, aligned to the text. */}
+          {t('getKey')}{' '}
+          <IconExternalLink size={14} aria-hidden style={{ verticalAlign: 'middle' }} />
+          <VisuallyHidden>{t('opensInNewTab')}</VisuallyHidden>
+        </Anchor>
         {status !== null && <StatusAlert status={status} message={t(status)} />}
       </Stack>
     </form>
