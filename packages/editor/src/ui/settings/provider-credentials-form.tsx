@@ -39,7 +39,7 @@ export function ProviderCredentialsForm({ provider }: ProviderCredentialsFormPro
 
 /** Says that the provider can be used without any setup. */
 function NoCredentials({ provider }: ProviderCredentialsFormProps) {
-  const t = useTranslations('settings.credentials');
+  const t = useTranslations('settings.routing.credentials');
   return <Text>{t('noneNeeded', { provider: provider.name })}</Text>;
 }
 
@@ -89,7 +89,7 @@ interface ApiKeyFieldsProps extends ProviderCredentialsFormProps {
  * closed because the browser blocks storage.
  */
 function ApiKeyFields({ provider, signupUrl }: ApiKeyFieldsProps) {
-  const t = useTranslations('settings.credentials');
+  const t = useTranslations('settings.routing.credentials');
   const apiKey = useApiKey(provider.id);
   const keyChecker = useKeyChecker();
   // What the user is typing, which is only saved when they press Save.

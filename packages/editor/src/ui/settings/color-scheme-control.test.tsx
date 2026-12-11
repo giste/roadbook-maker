@@ -14,7 +14,8 @@ describe('ColorSchemeControl', () => {
     const settingsStore = createSettingsStore(new FakeSettingsStorage({ colorScheme: 'dark' }));
     renderWithProviders(<ColorSchemeControl />, { settingsStore });
 
-    expect(screen.getByRole('radiogroup', { name: 'App theme' })).toBeInTheDocument();
+    const group = screen.getByRole('radiogroup', { name: 'App theme' });
+    expect(group).toHaveAccessibleDescription('Light, dark, or the same as your system.');
     expect(screen.getByRole('radio', { name: 'Light' })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Same as the system' })).not.toBeChecked();

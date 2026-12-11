@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
@@ -21,8 +21,10 @@ describe('SettingsButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
 
     expect(await screen.findByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'App theme' })).toBeInTheDocument();
-    expect(screen.getByLabelText('OpenRouteService API key')).toBeInTheDocument();
+    const appearance = screen.getByRole('region', { name: 'Appearance' });
+    expect(within(appearance).getByRole('radiogroup', { name: 'App theme' })).toBeInTheDocument();
+    const routing = screen.getByRole('region', { name: 'Routing' });
+    expect(within(routing).getByLabelText('OpenRouteService API key')).toBeInTheDocument();
   });
 
   it('closes the settings with the close button', async () => {

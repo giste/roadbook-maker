@@ -10,28 +10,35 @@
     "title": "Ajustes",
     "open": "Abrir los ajustes",
     "close": "Cerrar los ajustes",
-    "colorScheme": {
-      "label": "Tema de la aplicación",
-      "light": "Claro",
-      "dark": "Oscuro",
-      "auto": "Como el sistema",
-      "saveFailed": "Este tema no se recordará la próxima vez: el navegador no deja a la aplicación guardar sus ajustes."
+    "appearance": {
+      "title": "Apariencia",
+      "appTheme": {
+        "label": "Tema de la aplicación",
+        "description": "Claro, oscuro o igual que tu sistema.",
+        "light": "Claro",
+        "dark": "Oscuro",
+        "auto": "Como el sistema",
+        "saveFailed": "Este tema no se recordará la próxima vez: el navegador no deja a la aplicación guardar sus ajustes."
+      }
     },
-    "credentials": {
-      "apiKeyLabel": "Clave de API de {provider}",
-      "apiKeyDescription": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",
-      "getKey": "Consigue una clave",
-      "remember": "Recordar en este dispositivo",
-      "save": "Guardar",
-      "remove": "Quitar",
-      "saved": "Clave guardada.",
-      "savedQuotaExceeded": "Clave guardada. El proveedor dice que se ha alcanzado su límite de peticiones por ahora, así que las rutas pueden fallar hasta que se renueve.",
-      "savedUnchecked": "Clave guardada, pero no se ha podido comprobar porque no se ha podido contactar con el proveedor. Si las rutas fallan, revisa la clave.",
-      "removed": "Clave quitada.",
-      "saveFailed": "Este navegador no deja que la aplicación guarde la clave. Funcionará hasta que cierres esta pestaña.",
-      "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador.",
-      "invalidKey": "El proveedor ha rechazado esta clave, así que no se ha guardado. Comprueba que la has copiado entera.",
-      "noneNeeded": "{provider} no necesita configuración."
+    "routing": {
+      "title": "Rutas",
+      "credentials": {
+        "apiKeyLabel": "Clave de API de {provider}",
+        "apiKeyDescription": "Necesaria para trazar rutas que siguen las carreteras. Solo se guarda en este navegador.",
+        "getKey": "Consigue una clave",
+        "remember": "Recordar en este dispositivo",
+        "save": "Guardar",
+        "remove": "Quitar",
+        "saved": "Clave guardada.",
+        "savedQuotaExceeded": "Clave guardada. El proveedor dice que se ha alcanzado su límite de peticiones por ahora, así que las rutas pueden fallar hasta que se renueve.",
+        "savedUnchecked": "Clave guardada, pero no se ha podido comprobar porque no se ha podido contactar con el proveedor. Si las rutas fallan, revisa la clave.",
+        "removed": "Clave quitada.",
+        "saveFailed": "Este navegador no deja que la aplicación guarde la clave. Funcionará hasta que cierres esta pestaña.",
+        "removeFailed": "No se ha podido quitar la clave del almacenamiento de este navegador.",
+        "invalidKey": "El proveedor ha rechazado esta clave, así que no se ha guardado. Comprueba que la has copiado entera.",
+        "noneNeeded": "{provider} no necesita configuración."
+      }
     }
   },
   "sidePanel": {

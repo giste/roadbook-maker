@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Center, SegmentedControl, Stack, Text, Tooltip, VisuallyHidden } from '@mantine/core';
+import { Center, Input, SegmentedControl, Stack, Tooltip, VisuallyHidden } from '@mantine/core';
 import { type Icon, IconDeviceDesktop, IconMoon, IconSun } from '@tabler/icons-react';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -23,18 +23,19 @@ function isColorSchemeSetting(value: string): value is ColorSchemeSetting {
 }
 
 /**
- * Chooses the app's colour scheme: light, dark or the system's, under the title "App theme"
- * (a map theme may come later). Each option is an icon with its name in a tooltip, and
+ * Chooses the app's colour scheme: light, dark or the system's. Its label says "App theme",
+ * to tell it from a map theme later. Each option is an icon with its name in a tooltip, and
  * hidden text for screen readers. The change applies at once and is saved; if saving fails,
  * a warning says it will not be remembered.
  */
 export function ColorSchemeControl() {
-  const t = useTranslations('settings.colorScheme');
+  const t = useTranslations('settings.appearance.appTheme');
   const colorScheme = useSettingsStore((state) => state.settings.colorScheme);
   const setColorScheme = useSettingsStore((state) => state.setColorScheme);
   const [saveFailed, setSaveFailed] = useState(false);
-  // A unique id, so the title can name the group of options.
-  const titleId = useId();
+  // Input.Wrapper gives its label the id `${id}-label` and its description
+  // `${id}-description`, so the group of options can point to them.
+  const id = useId();
 
   const data = COLOR_SCHEME_SETTINGS.map((scheme) => {
     const SchemeIcon = SCHEME_ICONS[scheme];
@@ -54,20 +55,24 @@ export function ColorSchemeControl() {
 
   return (
     <Stack gap="xs">
-      {/* The size and weight of Mantine's input labels, like the API key's. */}
-      <Text id={titleId} size="sm" fw={500}>
-        {t('label')}
-      </Text>
-      <SegmentedControl
-        aria-labelledby={titleId}
-        data={data}
-        value={colorScheme}
-        onChange={(value) => {
-          // The control only gives back the values of `data`; the check is for TypeScript.
-          if (!isColorSchemeSetting(value)) return;
-          setSaveFailed(!setColorScheme(value).ok);
-        }}
-      />
+      {/* Mantine's label and description, as every setting has (editor README, Settings).
+          A `div` label, because a `label` element can only name a single input. */}
+      <Input.Wrapper id={id} labelElement="div" label={t('label')} description={t('description')}>
+        <SegmentedControl
+          // As wide as the modal, a little below the description.
+          fullWidth
+          mt="xs"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={`${id}-description`}
+          data={data}
+          value={colorScheme}
+          onChange={(value) => {
+            // The control only gives back the values of `data`; the check is for TypeScript.
+            if (!isColorSchemeSetting(value)) return;
+            setSaveFailed(!setColorScheme(value).ok);
+          }}
+        />
+      </Input.Wrapper>
       {saveFailed && <ToneAlert tone="warning">{t('saveFailed')}</ToneAlert>}
     </Stack>
   );
