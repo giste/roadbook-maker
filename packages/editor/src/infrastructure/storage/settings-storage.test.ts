@@ -41,8 +41,9 @@ describe('SETTINGS_STORAGE_KEY', () => {
 
 describe('parseStoredSettings', () => {
   it('reads valid settings', () => {
-    expect(parseStoredSettings('{"version":1,"colorScheme":"dark"}')).toEqual({
+    expect(parseStoredSettings('{"version":1,"colorScheme":"dark","mapTheme":"light"}')).toEqual({
       colorScheme: 'dark',
+      mapTheme: 'light',
     });
   });
 
@@ -65,6 +66,16 @@ describe('parseStoredSettings', () => {
   ])('gives the default colour scheme when it is %s', (_case, text) => {
     expect(parseStoredSettings(text).colorScheme).toBe(DEFAULT_SETTINGS.colorScheme);
   });
+
+  it.each([
+    ['missing', '{"version":1,"colorScheme":"dark"}'],
+    ['unknown', '{"version":1,"colorScheme":"dark","mapTheme":"auto"}'],
+  ])('gives the default map theme when it is %s, and keeps the colour scheme', (_case, text) => {
+    expect(parseStoredSettings(text)).toEqual({
+      colorScheme: 'dark',
+      mapTheme: DEFAULT_SETTINGS.mapTheme,
+    });
+  });
 });
 
 describe('loadSettings', () => {
@@ -72,7 +83,10 @@ describe('loadSettings', () => {
     const items = memoryStorage({
       [SETTINGS_STORAGE_KEY]: '{"version":1,"colorScheme":"light"}',
     });
-    expect(loadSettings(getMemoryStorage(items))).toEqual({ colorScheme: 'light' });
+    expect(loadSettings(getMemoryStorage(items))).toEqual({
+      colorScheme: 'light',
+      mapTheme: 'app',
+    });
   });
 
   it('gives the defaults when the storage cannot be read', () => {
@@ -85,16 +99,15 @@ describe('saveSettings', () => {
     const items = memoryStorage();
     const getStorage = getMemoryStorage(items);
 
-    expect(saveSettings({ colorScheme: 'dark' }, getStorage).ok).toBe(true);
-    expect(JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '')).toEqual({
-      version: 1,
-      colorScheme: 'dark',
-    });
-    expect(loadSettings(getStorage)).toEqual({ colorScheme: 'dark' });
+    const settings = { colorScheme: 'dark', mapTheme: 'light' } as const;
+
+    expect(saveSettings(settings, getStorage).ok).toBe(true);
+    expect(JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '')).toEqual({ version: 1, ...settings });
+    expect(loadSettings(getStorage)).toEqual(settings);
   });
 
   it('fails with storageUnavailable when the storage is blocked', () => {
-    expect(saveSettings({ colorScheme: 'dark' }, throwingGetStorage)).toEqual({
+    expect(saveSettings(DEFAULT_SETTINGS, throwingGetStorage)).toEqual({
       ok: false,
       error: { kind: 'storageUnavailable' },
     });
