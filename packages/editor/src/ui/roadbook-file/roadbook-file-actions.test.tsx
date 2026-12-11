@@ -75,6 +75,7 @@ describe('RoadbookFileActions', () => {
       expect(onOpened).toHaveBeenCalledOnce();
     });
     expect(routeStore.getState().route).toEqual(saved);
+    expect(onOpened).toHaveBeenCalledWith(routeStore.getState().route);
     expect(onOpenFailed).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(logger.entries).toContainEqual({

@@ -7,7 +7,15 @@
  * their own.
  */
 
-import type { ControlPoint, Segment, Waypoint, WaypointStatus } from '@roadbook-maker/core';
+import {
+  type ControlPoint,
+  type Route,
+  routeBounds,
+  type Segment,
+  type Waypoint,
+  type WaypointStatus,
+} from '@roadbook-maker/core';
+import type { LngLatBoundsLike } from 'maplibre-gl';
 
 import type { MapLine, MapMarker, MapPoint, MapVariant } from '../map/map-view';
 import { routePointMapId } from '../selection';
@@ -96,4 +104,21 @@ export function calculatedMapPoints(segments: readonly Segment[]): CalculatedMap
           ],
     ),
   );
+}
+
+/**
+ * The area of the map that shows the whole route, for `MapView`'s `focusBounds`.
+ *
+ * @param route - The route.
+ * @returns A new `[[west, south], [east, north]]` on each call, or `undefined` for a route
+ *   with no points.
+ */
+export function routeMapBounds(route: Route): LngLatBoundsLike | undefined {
+  const bounds = routeBounds(route);
+  if (bounds === undefined) return undefined;
+  const { west, south, east, north } = bounds;
+  return [
+    [west, south],
+    [east, north],
+  ];
 }

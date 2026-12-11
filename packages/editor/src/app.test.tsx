@@ -6,6 +6,7 @@ import { err, geoPoint, type GeoPoint, ok, serializeRoute } from '@roadbook-make
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
+import { createRouteStore } from './state/route-store';
 import { FakeApiKeyStorage } from './test/fake-api-key-storage';
 import { FakeMapLibreMap, FakeMarker } from './test/fake-maplibre';
 import { renderWithProviders } from './test/render';
@@ -464,6 +465,31 @@ describe('App', () => {
 
     expect(routeStore.getState().route).toEqual(saved);
     expect(selectedFlags()).toEqual([false, false]);
+  });
+
+  it('moves the map to the route of an opened file', async () => {
+    const saved = createRouteStore({ newId: () => crypto.randomUUID() });
+    saved.getState().addControlPoint(at(-3.7, 40.4));
+    saved.getState().addControlPoint(at(-3.6, 40.5));
+    const text = serializeRoute(saved.getState().route);
+    renderWithProviders(<App />);
+    const map = FakeMapLibreMap.instances[0];
+    act(() => {
+      map?.fire('load', {});
+    });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error('No file input');
+
+    fireEvent.change(input, { target: { files: [new File([text], 'roadbook.json')] } });
+
+    await vi.waitFor(() => {
+      expect(map?.fittedBounds.map(({ bounds }) => bounds)).toEqual([
+        [
+          [-3.7, 40.4],
+          [-3.6, 40.5],
+        ],
+      ]);
+    });
   });
 
   it('says in the side panel why a segment could not be routed', async () => {

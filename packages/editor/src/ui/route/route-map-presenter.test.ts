@@ -18,7 +18,12 @@ import {
 } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { calculatedMapPoints, controlPointMarkers, segmentLines } from './route-map-presenter';
+import {
+  calculatedMapPoints,
+  controlPointMarkers,
+  routeMapBounds,
+  segmentLines,
+} from './route-map-presenter';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -127,5 +132,26 @@ describe('calculatedMapPoints', () => {
     const [point] = calculatedMapPoints(segments);
 
     expect(point?.variant).toBe(variant);
+  });
+});
+
+describe('routeMapBounds', () => {
+  it('has no area for an empty route', () => {
+    expect(routeMapBounds(EMPTY_ROUTE)).toBeUndefined();
+  });
+
+  it("gives the route's box as [[west, south], [east, north]]", () => {
+    const route: Route = {
+      controlPoints: [
+        { id: controlPointId('a'), position: at(-3.6, 40.4) },
+        { id: controlPointId('b'), position: at(-3.7, 40.5) },
+      ],
+      segments: [{ geometry: null, keptWaypoints: [] }],
+    };
+
+    expect(routeMapBounds(route)).toEqual([
+      [-3.7, 40.4],
+      [-3.6, 40.5],
+    ]);
   });
 });

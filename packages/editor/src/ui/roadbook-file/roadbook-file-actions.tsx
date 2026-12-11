@@ -3,7 +3,7 @@
 
 import { FileButton, Group } from '@mantine/core';
 import { IconDeviceFloppy, IconFolderOpen } from '@tabler/icons-react';
-import { type RoadbookFileError, serializeRoute } from '@roadbook-maker/core';
+import { type RoadbookFileError, type Route, serializeRoute } from '@roadbook-maker/core';
 import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -22,8 +22,8 @@ export type OpenRoadbookError = ReadFileError | RoadbookFileError;
 
 /** Props of {@link RoadbookFileActions}. */
 export interface RoadbookFileActionsProps {
-  /** Called once a file's roadbook replaced the one being edited. */
-  readonly onOpened: () => void;
+  /** Called with the route now being edited, once a file's roadbook replaced the old one. */
+  readonly onOpened: (route: Route) => void;
   /** Called when a file could not be opened; the roadbook being edited is kept. */
   readonly onOpenFailed: (error: OpenRoadbookError) => void;
 }
@@ -64,7 +64,7 @@ export function RoadbookFileActions({ onOpened, onOpenFailed }: RoadbookFileActi
       return;
     }
     logger.info('Roadbook file opened');
-    onOpened();
+    onOpened(opened.value);
   }
 
   function fail(error: OpenRoadbookError) {

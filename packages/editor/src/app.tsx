@@ -9,6 +9,7 @@ import {
   controlPointId,
   type ControlPointId,
   type GeoPoint,
+  type Route,
   type WaypointDistance,
   waypointDistances,
 } from '@roadbook-maker/core';
@@ -30,6 +31,7 @@ import { RouteFailures } from './ui/route/route-failures';
 import {
   calculatedMapPoints,
   controlPointMarkers,
+  routeMapBounds,
   segmentLines,
 } from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
@@ -59,8 +61,8 @@ const SIDE_PANEL_WIDTH = 360;
 /**
  * The root component of the editor: a title bar, with the buttons to open and save the
  * roadbook and the settings button, a side panel on the left, and the map, which fills the
- * rest of the window. Opening a file clears the selection; a file that cannot be opened is
- * explained at the top of the side panel.
+ * rest of the window. Opening a file clears the selection and moves the map to its route; a
+ * file that cannot be opened is explained at the top of the side panel.
  *
  * The first and last control points are always waypoints (automatic ones, which move to
  * the new end when a point is added or removed).
@@ -98,6 +100,8 @@ export function App() {
   const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
+  // The area the map moves to: the route of the last file opened, a new object each time.
+  const [focusBounds, setFocusBounds] = useState<LngLatBoundsLike | undefined>(undefined);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
   const routingFailures = useSegmentRouting(route, applyRouting);
@@ -209,10 +213,13 @@ export function App() {
     setSelection(null);
   }
 
-  // The selection was about the route that was replaced.
-  function handleRoadbookOpened() {
+  // The selection was about the route that was replaced. The map moves to the new route,
+  // unless it has no points.
+  function handleRoadbookOpened(opened: Route) {
     setSelection(null);
     setOpenError(null);
+    const bounds = routeMapBounds(opened);
+    if (bounds !== undefined) setFocusBounds(bounds);
   }
 
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
@@ -281,6 +288,7 @@ export function App() {
         <MapView
           baseMap={DEFAULT_BASE_MAP}
           initialBounds={INITIAL_BOUNDS}
+          focusBounds={focusBounds}
           markers={markers}
           lines={lines}
           points={calculatedPoints}
