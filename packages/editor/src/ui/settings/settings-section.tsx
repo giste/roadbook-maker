@@ -20,8 +20,9 @@ export function SettingsSection({ title, children }: SettingsSectionProps) {
   const titleId = useId();
   return (
     <Stack component="section" aria-labelledby={titleId} gap="sm">
-      {/* The modal's title is the h2, so sections are h3, sized to stay below it. */}
-      <Title order={3} size="h5" id={titleId}>
+      {/* The modal's title is the h2, so sections are h3, sized to stay below it. In the
+          primary role, as the section titles of Roadbook Navigator's settings. */}
+      <Title order={3} size="h5" c="var(--beer-primary)" id={titleId}>
         {title}
       </Title>
       {children}

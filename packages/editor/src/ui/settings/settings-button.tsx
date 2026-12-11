@@ -28,6 +28,14 @@ export function SettingsButton() {
         opened={opened}
         onClose={close}
         title={t('title')}
+        // The title in primary, as the section titles, but bold and bigger (h3 size; they are h5).
+        styles={{
+          title: {
+            color: 'var(--beer-primary)',
+            fontWeight: 700,
+            fontSize: 'var(--mantine-h3-font-size)',
+          },
+        }}
         closeButtonProps={{ 'aria-label': t('close') }}
       >
         <Stack gap="xl">

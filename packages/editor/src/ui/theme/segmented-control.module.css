@@ -1,0 +1,20 @@
+/*
+ * SegmentedControl in the beer palette, as Roadbook Navigator's segmented buttons: outlined on
+ * the surface, and the selected option filled with primary (its colours are in
+ * mantine-theme.ts, as --sc-color and --sc-label-color). Mantine's own styles use its grays.
+ */
+
+.root {
+  background-color: transparent;
+  border: 1px solid var(--beer-outline);
+}
+
+/* An option that is not selected: the text colour on the surface. */
+.label {
+  color: var(--mantine-color-text);
+}
+
+/* The selected option, on the primary fill. More specific than the rule above. */
+.label[data-active] {
+  color: var(--sc-label-color);
+}
