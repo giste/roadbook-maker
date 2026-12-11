@@ -15,11 +15,14 @@ import { RoadbookFilesProvider } from '../ui/roadbook-files-context';
 import { RoutingServiceProvider } from '../ui/routing-service-context';
 import { createRouteStore, type RouteState } from '../state/route-store';
 import { RouteStoreProvider } from '../state/route-store-context';
+import { createSettingsStore, type SettingsState } from '../state/settings-store';
+import { SettingsStoreProvider } from '../state/settings-store-context';
 import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
 import { FakeKeyChecker } from './fake-key-checker';
 import { FakeRoadbookFiles } from './fake-roadbook-files';
 import { FakeRoutingServices } from './fake-routing-services';
+import { FakeSettingsStorage } from './fake-settings-storage';
 
 /** Options of {@link renderWithProviders}. */
 export interface RenderWithProvidersOptions {
@@ -35,6 +38,8 @@ export interface RenderWithProvidersOptions {
   readonly routeStore?: StoreApi<RouteState>;
   /** Where roadbook files are saved and read. A {@link FakeRoadbookFiles} if absent. */
   readonly roadbookFiles?: FakeRoadbookFiles;
+  /** The settings store. A new one, with the default settings, if absent. */
+  readonly settingsStore?: StoreApi<SettingsState>;
 }
 
 /** What {@link renderWithProviders} returns: Testing Library's result, plus the fakes used. */
@@ -51,13 +56,15 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly routeStore: StoreApi<RouteState>;
   /** The roadbook files, to check what was saved or make reading fail. */
   readonly roadbookFiles: FakeRoadbookFiles;
+  /** The settings store, to check or change the settings. */
+  readonly settingsStore: StoreApi<SettingsState>;
 }
 
 /**
  * Renders a component inside the providers the app gives it in `src/main.tsx`, with fakes:
- * a {@link FakeLogger}, the messages of a language, the real theme, a {@link FakeApiKeyStorage},
- * a {@link FakeKeyChecker}, {@link FakeRoutingServices}, a new route store and
- * {@link FakeRoadbookFiles}. The providers are a Testing Library `wrapper`, so `rerender` keeps
+ * a {@link FakeLogger}, the messages of a language, a new settings store, the real theme, a
+ * {@link FakeApiKeyStorage}, a {@link FakeKeyChecker}, {@link FakeRoutingServices}, a new route
+ * store and {@link FakeRoadbookFiles}. The providers are a Testing Library `wrapper`, so `rerender` keeps
  * them.
  *
  * @param ui - The component to render.
@@ -74,6 +81,7 @@ export function renderWithProviders(
     routingServices = new FakeRoutingServices(),
     routeStore = createRouteStore({ newId: () => crypto.randomUUID() }),
     roadbookFiles = new FakeRoadbookFiles(),
+    settingsStore = createSettingsStore(new FakeSettingsStorage()),
   }: RenderWithProvidersOptions = {},
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
@@ -82,17 +90,21 @@ export function renderWithProviders(
     return (
       <LoggerProvider logger={logger}>
         <I18nProvider locale={locale}>
-          <ThemeProvider>
-            <ApiKeyProvider storage={apiKeyStorage}>
-              <KeyCheckerProvider checker={keyChecker}>
-                <RoutingServiceProvider createService={routingServices.create}>
-                  <RouteStoreProvider store={routeStore}>
-                    <RoadbookFilesProvider files={roadbookFiles}>{children}</RoadbookFilesProvider>
-                  </RouteStoreProvider>
-                </RoutingServiceProvider>
-              </KeyCheckerProvider>
-            </ApiKeyProvider>
-          </ThemeProvider>
+          <SettingsStoreProvider store={settingsStore}>
+            <ThemeProvider>
+              <ApiKeyProvider storage={apiKeyStorage}>
+                <KeyCheckerProvider checker={keyChecker}>
+                  <RoutingServiceProvider createService={routingServices.create}>
+                    <RouteStoreProvider store={routeStore}>
+                      <RoadbookFilesProvider files={roadbookFiles}>
+                        {children}
+                      </RoadbookFilesProvider>
+                    </RouteStoreProvider>
+                  </RoutingServiceProvider>
+                </KeyCheckerProvider>
+              </ApiKeyProvider>
+            </ThemeProvider>
+          </SettingsStoreProvider>
         </I18nProvider>
       </LoggerProvider>
     );
@@ -107,5 +119,6 @@ export function renderWithProviders(
     routingServices,
     routeStore,
     roadbookFiles,
+    settingsStore,
   };
 }
