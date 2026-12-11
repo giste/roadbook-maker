@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { err, geoPoint, type GeoPoint, ok } from '@roadbook-maker/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -645,6 +645,35 @@ describe('App', () => {
         { emphasized: true, selected: true },
         { emphasized: false, selected: false },
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lists the waypoints with their distances, and selects one picked in the list', async () => {
+    try {
+      await renderRoutedWithOnePoint();
+      // The routed line from the start to the finish, through one point: two stretches of
+      // about 7 km each.
+      const km = '13.97 km';
+
+      const [, start, finish] = screen.getAllByRole('row');
+      if (start === undefined || finish === undefined) throw new Error('Missing rows');
+      expect(
+        within(start)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      ).toEqual(['1', '0.00 km', '0.00 km']);
+      expect(
+        within(finish)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      ).toEqual(['2', km, km]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
+
+      expect(screen.getByText('Control point 2 of 2')).toBeInTheDocument();
+      expect(finish).toHaveAttribute('aria-selected', 'true');
     } finally {
       vi.useRealTimers();
     }

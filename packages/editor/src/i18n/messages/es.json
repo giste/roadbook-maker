@@ -68,5 +68,13 @@
     "title": "{count, plural, one {Se ha quitado # waypoint} other {Se han quitado # waypoints}}",
     "message": "Su carretera ya no está en la ruta.",
     "close": "Cerrar"
+  },
+  "waypointList": {
+    "title": "Waypoints",
+    "total": "Total",
+    "fromPrevious": "Desde el anterior",
+    "calculating": "Calculando…",
+    "select": "Seleccionar waypoint {number}",
+    "needsReview": "Hay que revisarlo"
   }
 }

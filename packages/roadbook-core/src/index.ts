@@ -50,4 +50,5 @@ export {
   type WaypointId,
   type WaypointStatus,
 } from './domain/waypoint';
+export { type WaypointDistance, waypointDistances } from './domain/waypoint-distances';
 export { err, ok, type Err, type Ok, type Result } from './result';

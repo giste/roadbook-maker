@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import {
+  controlPointId,
+  createWaypoint,
+  geoPoint,
+  type GeoPoint,
+  waypointId,
+  type WaypointDistance,
+} from '@roadbook-maker/core';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { renderWithProviders } from '../../test/render';
+import type { Selection } from '../selection';
+import { WaypointList } from './waypoint-list';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const START: WaypointDistance = {
+  waypoint: createWaypoint(waypointId('start'), { automatic: true }),
+  at: { kind: 'controlPoint', id: controlPointId('a') },
+  position: at(-3.7, 40.4),
+  fromPrevious: 0,
+  total: 0,
+};
+const MIDDLE: WaypointDistance = {
+  waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
+  at: { kind: 'calculated', segment: 0, index: 3 },
+  position: at(-3.65, 40.45),
+  fromPrevious: 1234,
+  total: 1234,
+};
+const PROPOSED: WaypointDistance = {
+  waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
+  at: { kind: 'calculated', segment: 1, index: 2 },
+  position: at(-3.6, 40.5),
+  fromPrevious: 2000,
+  total: undefined,
+};
+const WAYPOINTS = [START, MIDDLE, PROPOSED];
+
+/** Renders the list of WAYPOINTS with `selection`, and returns the select callback. */
+function renderList(selection: Selection = null, locale: 'en' | 'es' = 'en') {
+  const onSelect = vi.fn();
+  renderWithProviders(
+    <WaypointList waypoints={WAYPOINTS} selection={selection} onSelect={onSelect} />,
+    { locale },
+  );
+  return onSelect;
+}
+
+/** The texts of the cells of each body row. */
+function rowTexts(): string[][] {
+  const [, ...bodyRows] = screen.getAllByRole('row');
+  return bodyRows.map((row) =>
+    within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent),
+  );
+}
+
+describe('WaypointList', () => {
+  it('lists the waypoints in order, with their total and distance from the previous one', () => {
+    renderList();
+
+    expect(screen.getByRole('heading', { name: 'Waypoints' })).toBeInTheDocument();
+    expect(rowTexts()).toEqual([
+      ['1', '0.00 km', '0.00 km'],
+      ['2', '1.23 km', '1.23 km'],
+      ['3', 'Calculating…', '2.00 km'],
+    ]);
+  });
+
+  it('formats the distances in the app language', () => {
+    renderList(null, 'es');
+
+    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km']);
+    expect(screen.getByRole('columnheader', { name: 'Desde el anterior' })).toBeInTheDocument();
+  });
+
+  it('marks a waypoint that needs review', () => {
+    renderList();
+
+    const [, middleRow] = screen.getAllByRole('row').slice(1);
+    if (middleRow === undefined) throw new Error('No second row');
+    expect(within(middleRow).getByRole('img', { name: 'Needs review' })).toBeInTheDocument();
+  });
+
+  it('highlights the selected control point or calculated point', () => {
+    renderList({ kind: 'routePoint', segment: 0, index: 3, position: MIDDLE.position });
+
+    const selected = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.getAttribute('aria-selected'));
+    expect(selected).toEqual(['false', 'true', 'false']);
+  });
+
+  it('highlights nothing for a calculated point that is no longer there', () => {
+    renderList({ kind: 'routePoint', segment: 0, index: 3, position: START.position });
+
+    expect(screen.queryByRole('row', { selected: true })).not.toBeInTheDocument();
+  });
+
+  it('calls onSelect with the waypoint whose row is clicked', () => {
+    const onSelect = renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(MIDDLE);
+  });
+
+  it('shows nothing with no waypoints', () => {
+    renderWithProviders(<WaypointList waypoints={[]} selection={null} onSelect={vi.fn()} />);
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
