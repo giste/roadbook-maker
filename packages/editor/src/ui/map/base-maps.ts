@@ -18,27 +18,24 @@ export interface BaseMap {
   readonly type: 'vector';
   /** URL of the MapLibre style document. */
   readonly styleUrl: string;
+  /**
+   * URL of the style to draw it with when the map is dark, if it has one. A base map without
+   * it is drawn with `styleUrl` in both schemes.
+   */
+  readonly darkStyleUrl?: string;
 }
+
+/** Whether the map is drawn light or dark. */
+export type MapColorScheme = 'light' | 'dark';
 
 const OPENFREEMAP_LIBERTY: BaseMap = {
   id: 'openfreemap-liberty',
   name: 'OpenFreeMap Liberty',
   type: 'vector',
   styleUrl: 'https://tiles.openfreemap.org/styles/liberty',
-};
-
-const OPENFREEMAP_BRIGHT: BaseMap = {
-  id: 'openfreemap-bright',
-  name: 'OpenFreeMap Bright',
-  type: 'vector',
-  styleUrl: 'https://tiles.openfreemap.org/styles/bright',
-};
-
-const OPENFREEMAP_POSITRON: BaseMap = {
-  id: 'openfreemap-positron',
-  name: 'OpenFreeMap Positron',
-  type: 'vector',
-  styleUrl: 'https://tiles.openfreemap.org/styles/positron',
+  // Chosen by trying OpenFreeMap's and CARTO's dark styles: dark blue-grey, from the same
+  // provider and tiles, with no key.
+  darkStyleUrl: 'https://tiles.openfreemap.org/styles/fiord',
 };
 
 /** The base map used until the user chooses another one. */
@@ -48,11 +45,7 @@ export const DEFAULT_BASE_MAP: BaseMap = OPENFREEMAP_LIBERTY;
  * Every base map the user can choose, in the order the layer selector shows them.
  * To add a base map, add an entry here.
  */
-export const BASE_MAPS: readonly BaseMap[] = [
-  OPENFREEMAP_LIBERTY,
-  OPENFREEMAP_BRIGHT,
-  OPENFREEMAP_POSITRON,
-];
+export const BASE_MAPS: readonly BaseMap[] = [OPENFREEMAP_LIBERTY];
 
 /**
  * Finds a base map by its id.
@@ -63,4 +56,15 @@ export const BASE_MAPS: readonly BaseMap[] = [
  */
 export function getBaseMap(id: string): BaseMap {
   return BASE_MAPS.find((baseMap) => baseMap.id === id) ?? DEFAULT_BASE_MAP;
+}
+
+/**
+ * The style to draw a base map with, in a color scheme.
+ *
+ * @param baseMap - The base map.
+ * @param scheme - Whether the map is drawn light or dark.
+ * @returns Its dark style when the scheme is dark and it has one, else its style.
+ */
+export function styleUrlFor(baseMap: BaseMap, scheme: MapColorScheme): string {
+  return scheme === 'dark' ? (baseMap.darkStyleUrl ?? baseMap.styleUrl) : baseMap.styleUrl;
 }

@@ -57,7 +57,7 @@ The base maps the user can choose are a configuration list in `src/ui/map/base-m
 | `type`     | `'vector'` for now. Raster base maps (satellite imagery) will add a `'raster'` variant.                                                                           |
 | `styleUrl` | URL of the MapLibre style.                                                                                                                                        |
 
-Current base maps: OpenFreeMap Liberty (default), Bright and Positron. They need no API key.
+Current base maps: OpenFreeMap Liberty (default), drawn with OpenFreeMap Fiord when the map is dark. They need no API key.
 
 **Attribution:** a vector style declares its attribution in its sources (OpenFreeMap: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"), and MapLibre shows it automatically, so the list stores none. Raster base maps will carry an explicit attribution, because their tile URLs do not provide one.
 
