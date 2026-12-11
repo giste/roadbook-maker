@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import type { Result } from '@roadbook-maker/core';
+
+/**
+ * The colour schemes the user can choose: always light, always dark, or `auto` to follow
+ * the system setting. The same values as Mantine's color schemes.
+ */
+export const COLOR_SCHEME_SETTINGS = ['light', 'dark', 'auto'] as const;
+
+/** One of {@link COLOR_SCHEME_SETTINGS}. */
+export type ColorSchemeSetting = (typeof COLOR_SCHEME_SETTINGS)[number];
+
+/** The user's settings (AGENTS.md §7.2). Each one has a default in {@link DEFAULT_SETTINGS}. */
+export interface AppSettings {
+  /** The app's colour scheme. */
+  readonly colorScheme: ColorSchemeSetting;
+}
+
+/** The settings the app uses until the user changes them. */
+export const DEFAULT_SETTINGS: AppSettings = {
+  colorScheme: 'auto',
+};
+
+/** Why the settings could not be saved. */
+export type SettingsStorageError = { readonly kind: 'storageUnavailable' };
+
+/**
+ * Where the settings are kept between visits. It is a port (AGENTS.md §4): the app uses the
+ * browser's localStorage; tests use a fake.
+ */
+export interface SettingsStorage {
+  /**
+   * Reads the saved settings. Never fails: settings that are missing, unreadable or from an
+   * unknown version are replaced by their defaults.
+   */
+  load(): AppSettings;
+  /** Saves the settings. */
+  save(settings: AppSettings): Result<void, SettingsStorageError>;
+}
