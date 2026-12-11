@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "route": {
+    "controlPoints": [
+      {
+        "id": "9309a85a-f0c6-4bd3-9b84-1c7e98af2238",
+        "position": [-2.13, 40.07],
+        "waypoint": {
+          "id": "2f799d2b-c61d-4576-9a96-1c1769840988",
+          "status": "confirmed",
+          "automatic": true
+        }
+      },
+      {
+        "id": "4ac319eb-a1f7-4c14-853f-31d4026b34ea",
+        "position": [-2.1227, 40.0745],
+        "waypoint": {
+          "id": "606190f1-7436-4f1c-9b4f-c086ba0a4de7",
+          "status": "needsReview",
+          "automatic": false
+        }
+      },
+      {
+        "id": "23b23ab1-4376-4963-afdb-d333103b7560",
+        "position": [-2.1166, 40.0772],
+        "waypoint": {
+          "id": "fa2d2d43-6d3a-4d7e-885c-c8240e0ab68d",
+          "status": "confirmed",
+          "automatic": true
+        }
+      }
+    ],
+    "segments": [
+      {
+        "mode": "routed",
+        "geometry": [
+          [-2.13, 40.07],
+          [-2.1281, 40.0712],
+          [-2.1254, 40.0731],
+          [-2.1227, 40.0745]
+        ],
+        "waypoints": [
+          {
+            "index": 2,
+            "waypoint": {
+              "id": "6c0ef176-ce5a-4a6d-bf27-84848c92215a",
+              "status": "confirmed",
+              "automatic": false
+            }
+          }
+        ]
+      },
+      {
+        "mode": "routed",
+        "geometry": [
+          [-2.1227, 40.0745],
+          [-2.1198, 40.0761],
+          [-2.1166, 40.0772]
+        ],
+        "waypoints": [
+          {
+            "index": 1,
+            "waypoint": {
+              "id": "6ae9a751-9e63-402e-a203-8f8392766dd4",
+              "status": "proposed",
+              "automatic": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "waypoints": [
+    {
+      "number": 1,
+      "id": "2f799d2b-c61d-4576-9a96-1c1769840988",
+      "position": [-2.13, 40.07],
+      "total": 0,
+      "fromPrevious": 0
+    },
+    {
+      "number": 2,
+      "id": "6c0ef176-ce5a-4a6d-bf27-84848c92215a",
+      "position": [-2.1254, 40.0731],
+      "total": 520,
+      "fromPrevious": 520
+    },
+    {
+      "number": 3,
+      "id": "606190f1-7436-4f1c-9b4f-c086ba0a4de7",
+      "position": [-2.1227, 40.0745],
+      "total": 790,
+      "fromPrevious": 270
+    },
+    {
+      "number": 4,
+      "id": "6ae9a751-9e63-402e-a203-8f8392766dd4",
+      "position": [-2.1198, 40.0761],
+      "total": 1100,
+      "fromPrevious": 310
+    },
+    {
+      "number": 5,
+      "id": "fa2d2d43-6d3a-4d7e-885c-c8240e0ab68d",
+      "position": [-2.1166, 40.0772],
+      "total": 1400,
+      "fromPrevious": 300
+    }
+  ]
+}

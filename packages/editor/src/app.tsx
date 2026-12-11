@@ -9,6 +9,7 @@ import {
   controlPointId,
   type ControlPointId,
   type GeoPoint,
+  type Route,
   type WaypointDistance,
   waypointDistances,
 } from '@roadbook-maker/core';
@@ -19,12 +20,18 @@ import { APP_NAME } from './app-info';
 import { useRouteStore } from './state/route-store-context';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { MapView } from './ui/map/map-view';
+import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
+import {
+  type OpenRoadbookError,
+  RoadbookFileActions,
+} from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
   calculatedMapPoints,
   controlPointMarkers,
+  routeMapBounds,
   segmentLines,
 } from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
@@ -52,8 +59,10 @@ const HEADER_HEIGHT = 56;
 const SIDE_PANEL_WIDTH = 360;
 
 /**
- * The root component of the editor: a title bar, with the settings button, a side panel on
- * the left, and the map, which fills the rest of the window.
+ * The root component of the editor: a title bar, with the buttons to open and save the
+ * roadbook and the settings button, a side panel on the left, and the map, which fills the
+ * rest of the window. Opening a file clears the selection and moves the map to its route; a
+ * file that cannot be opened is explained at the top of the side panel.
  *
  * The first and last control points are always waypoints (automatic ones, which move to
  * the new end when a point is added or removed).
@@ -89,6 +98,10 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   // The control point waiting for the user to confirm its removal, if any.
   const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
+  // Why the last file could not be opened, until the user closes the alert or opens one.
+  const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
+  // The area the map moves to: the route of the last file opened, a new object each time.
+  const [focusBounds, setFocusBounds] = useState<LngLatBoundsLike | undefined>(undefined);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
   const routingFailures = useSegmentRouting(route, applyRouting);
@@ -200,6 +213,15 @@ export function App() {
     setSelection(null);
   }
 
+  // The selection was about the route that was replaced. The map moves to the new route,
+  // unless it has no points.
+  function handleRoadbookOpened(opened: Route) {
+    setSelection(null);
+    setOpenError(null);
+    const bounds = routeMapBounds(opened);
+    if (bounds !== undefined) setFocusBounds(bounds);
+  }
+
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
     moveControlPoint(controlPointId(id), position);
@@ -213,12 +235,15 @@ export function App() {
       navbar={{ width: SIDE_PANEL_WIDTH, breakpoint: 0 }}
     >
       <AppShell.Header>
-        {/* The app name on the left, the settings button on the right. */}
+        {/* The app name on the left, the file and settings buttons on the right. */}
         <Group h="100%" px="md" justify="space-between">
           <Title order={1} size="h3">
             {APP_NAME}
           </Title>
-          <SettingsButton />
+          <Group gap="xs">
+            <RoadbookFileActions onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
+            <SettingsButton />
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="md">
@@ -227,6 +252,12 @@ export function App() {
             so a long list never pushes the selection out of view. */}
         <AppShell.Section component={ScrollArea.Autosize} mah="50%">
           <Stack>
+            <OpenRoadbookAlert
+              error={openError}
+              onClose={() => {
+                setOpenError(null);
+              }}
+            />
             <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
             <SidePanel
@@ -257,6 +288,7 @@ export function App() {
         <MapView
           baseMap={DEFAULT_BASE_MAP}
           initialBounds={INITIAL_BOUNDS}
+          focusBounds={focusBounds}
           markers={markers}
           lines={lines}
           points={calculatedPoints}

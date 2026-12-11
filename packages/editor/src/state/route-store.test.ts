@@ -7,6 +7,7 @@ import {
   type GeoPoint,
   pendingSegments,
   routeWaypoints,
+  serializeRoute,
   waypointId,
 } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
@@ -281,5 +282,65 @@ describe('applyRouting', () => {
     store.getState().applyRouting(ends, { coordinates: [A, B], suggestedWaypoints: [1] });
 
     expect(store.getState().route).toBe(before);
+  });
+});
+
+describe('openRoadbook', () => {
+  /** A store whose ids are UUIDs, as a roadbook file needs. */
+  function uuidStoreWith(...positions: GeoPoint[]) {
+    let count = 0;
+    const store = createRouteStore({
+      newId: () => `00000000-0000-4000-8000-${String(++count).padStart(12, '0')}`,
+    });
+    for (const position of positions) store.getState().addControlPoint(position);
+    return store;
+  }
+
+  it('replaces the route with the one in the file, and clears the dropped count', () => {
+    const saved = uuidStoreWith(A, B, C).getState().route;
+    const store = storeWith(A);
+    store.setState({ droppedCount: 2 });
+
+    const result = store.getState().openRoadbook(serializeRoute(saved));
+
+    expect(store.getState().route).toEqual(saved);
+    expect(store.getState().droppedCount).toBe(0);
+    expect(result).toEqual({ ok: true, value: store.getState().route });
+  });
+
+  it('gives the ends automatic waypoints if the file has none', () => {
+    const point = (id: string, position: GeoPoint) => ({
+      id: `00000000-0000-4000-8000-00000000000${id}`,
+      position: [position.lon, position.lat],
+    });
+    const text = JSON.stringify({
+      version: 1,
+      route: {
+        controlPoints: [point('1', A), point('2', B)],
+        segments: [{ mode: 'routed', geometry: null, keptWaypoints: [] }],
+      },
+      waypoints: [],
+    });
+    const store = newStore();
+
+    store.getState().openRoadbook(text);
+
+    const waypoints = routeWaypoints(store.getState().route).map(({ waypoint }) => waypoint);
+    expect(waypoints).toEqual([
+      { id: 'id-1', status: 'confirmed', automatic: true },
+      { id: 'id-2', status: 'confirmed', automatic: true },
+    ]);
+  });
+
+  it('keeps the route and returns why when the file cannot be read', () => {
+    const store = storeWith(A, B);
+    store.setState({ droppedCount: 1 });
+    const before = store.getState().route;
+
+    const result = store.getState().openRoadbook('not a roadbook');
+
+    expect(result).toEqual({ ok: false, error: { kind: 'invalidJson' } });
+    expect(store.getState().route).toBe(before);
+    expect(store.getState().droppedCount).toBe(1);
   });
 });

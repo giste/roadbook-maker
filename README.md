@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads and mark waypoints on it, or accept those proposed at its turns, but not save it yet.
+Early development. You can draw a route that follows roads, mark waypoints on it or accept those proposed at its turns, see the distances at each waypoint, and save the roadbook as a JSON file to open it again later.
 
 ## Roadmap
 
@@ -26,7 +26,7 @@ First goal (MVP), delivered as small steps:
 - [x] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
 - [x] **5c.** Add a waypoint anywhere on the route, by double-clicking the line.
 - [x] **6.** Waypoint list with distances: from the previous waypoint, and total.
-- [ ] **7.** Save and open the roadbook as JSON (format version 1).
+- [x] **7.** Save the roadbook as a JSON file (format version 1, checked by its JSON Schema) and open it again, by download and upload.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 

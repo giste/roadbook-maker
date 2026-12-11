@@ -18,7 +18,13 @@ import {
 } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { calculatedMapPoints, controlPointMarkers, segmentLines } from './route-map-presenter';
+import {
+  calculatedMapPoints,
+  controlPointMarkers,
+  ROUTE_MARGIN,
+  routeMapBounds,
+  segmentLines,
+} from './route-map-presenter';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -127,5 +133,47 @@ describe('calculatedMapPoints', () => {
     const [point] = calculatedMapPoints(segments);
 
     expect(point?.variant).toBe(variant);
+  });
+});
+
+describe('routeMapBounds', () => {
+  /** A route through control points at each `[lon, lat]`, whose segments need routing. */
+  function routeThrough(...positions: [number, number][]): Route {
+    return {
+      controlPoints: positions.map(([lon, lat], i) => ({
+        id: controlPointId(String(i)),
+        position: at(lon, lat),
+      })),
+      segments: positions.slice(1).map(() => ({ geometry: null, keptWaypoints: [] })),
+    };
+  }
+
+  it('has no area for an empty route', () => {
+    expect(routeMapBounds(EMPTY_ROUTE)).toBeUndefined();
+  });
+
+  it('adds ROUTE_MARGIN of the width and height on each side', () => {
+    // 1° wide and 0.5° high: 0.1° and 0.05° of margin.
+    const bounds = routeMapBounds(routeThrough([-3, 40.5], [-4, 40]));
+
+    expect(ROUTE_MARGIN).toBe(0.1);
+    expect(bounds).toEqual([
+      [expect.closeTo(-4.1, 10), expect.closeTo(39.95, 10)],
+      [expect.closeTo(-2.9, 10), expect.closeTo(40.55, 10)],
+    ]);
+  });
+
+  it('gives a route of one point no margin', () => {
+    expect(routeMapBounds(routeThrough([-3.7, 40.4]))).toEqual([
+      [-3.7, 40.4],
+      [-3.7, 40.4],
+    ]);
+  });
+
+  it('keeps the area within the valid longitudes and latitudes', () => {
+    expect(routeMapBounds(routeThrough([-179, -89], [179, 89]))).toEqual([
+      [-180, -90],
+      [180, 90],
+    ]);
   });
 });

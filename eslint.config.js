@@ -128,6 +128,28 @@ export default defineConfig(
     },
   },
 
+  // Only roadbook-core/src/format imports the JSON format, so the domain and the editor never
+  // know about the JSON (AGENTS.md §4). This uses typescript-eslint's copy of the rule, a rule
+  // of its own: the configs above and below set `no-restricted-imports` for some of these
+  // files, and a second setting of the same rule would replace theirs instead of adding to it.
+  {
+    files: ['packages/**/*.{ts,tsx}'],
+    ignores: ['packages/roadbook-core/src/format/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@roadbook-maker/format', '@roadbook-maker/format/*'],
+              message: 'Only roadbook-core/src/format imports the JSON format (AGENTS.md §4).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // Inside the editor, dependencies point inwards (AGENTS.md §4): ui → state → application
   // and ports → roadbook-core. infrastructure implements the ports. Only src/main.tsx
   // imports the concrete adapters.
