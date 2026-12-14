@@ -227,6 +227,7 @@ function mapSchemeVariables(name: 'light' | 'dark', scheme: ColorScheme): Record
   return {
     [`--beer-${name}-primary`]: scheme.primary,
     [`--beer-${name}-on-primary`]: scheme.onPrimary,
+    [`--beer-${name}-on-surface`]: scheme.onSurface,
     [`--beer-${name}-primary-container`]: scheme.primaryContainer,
     [`--beer-${name}-on-primary-container`]: scheme.onPrimaryContainer,
     [`--beer-${name}-secondary`]: scheme.secondary,

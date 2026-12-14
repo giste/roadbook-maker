@@ -201,8 +201,10 @@ function byZoom(
 interface OverlayColors {
   /** The lines, and the emphasized points: primary (bock in light, tripel in dark). */
   readonly line: string;
-  /** The casing that sets a line apart from the roads under it: primary's content color. */
+  /** The casing that sets a line apart from the map: dark on a light map, light on a dark one. */
   readonly casing: string;
+  /** The fill of the hollow points: primary's content color. */
+  readonly onLine: string;
   /**
    * The ring around what is selected, a point or a marker: the primary container. Selection
    * is a ring, never a change of fill or shape, so it never hides what the point is.
@@ -223,7 +225,8 @@ function overlayColors(scheme: MapColorScheme): OverlayColors {
   const palette = MAP_PALETTES[scheme];
   return {
     line: palette.primary,
-    casing: palette.onPrimary,
+    casing: palette.onSurface,
+    onLine: palette.onPrimary,
     selection: palette.primaryContainer,
     attention: palette.secondary,
   };
@@ -355,8 +358,8 @@ function addOverlayLayers(
     layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
       'circle-color': ifEmphasized(
-        byVariant(colors.line, colors.casing, colors.attention),
-        colors.casing,
+        byVariant(colors.line, colors.onLine, colors.attention),
+        colors.onLine,
       ),
       'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
       'circle-stroke-color': ifEmphasized(

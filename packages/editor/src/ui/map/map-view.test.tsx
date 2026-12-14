@@ -640,7 +640,7 @@ describe('MapView', () => {
       loadMap();
 
       expect(FakeMapLibreMap.instances[0]?.layers).toMatchObject([
-        { id: 'map-view-lines-casing', paint: { 'line-color': DARK_COLOR_SCHEME.onPrimary } },
+        { id: 'map-view-lines-casing', paint: { 'line-color': DARK_COLOR_SCHEME.onSurface } },
         { id: 'map-view-lines', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
         { id: 'map-view-lines-dashed', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
         {
@@ -791,7 +791,7 @@ describe('MapView', () => {
         {
           id: 'map-view-lines-casing',
           filter: ['!', ['get', 'dashed']],
-          paint: { 'line-color': LIGHT_COLOR_SCHEME.onPrimary },
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.onSurface },
         },
         {
           id: 'map-view-lines',
@@ -991,7 +991,7 @@ describe('MapView', () => {
         // Emphasized points over plain ones.
         layout: { 'circle-sort-key': ['case', ['get', 'emphasized'], 1, 0] },
         paint: {
-          // Emphasized: primary with a light border, like the markers; tentative: hollow;
+          // Emphasized: primary with a dark border, like the markers; tentative: hollow;
           // attention: the warning role. Plain: light with a primary border.
           'circle-color': [
             'case',
@@ -1016,8 +1016,8 @@ describe('MapView', () => {
               'tentative',
               LIGHT_COLOR_SCHEME.primary,
               'attention',
-              LIGHT_COLOR_SCHEME.onPrimary,
-              LIGHT_COLOR_SCHEME.onPrimary,
+              LIGHT_COLOR_SCHEME.onSurface,
+              LIGHT_COLOR_SCHEME.onSurface,
             ],
             LIGHT_COLOR_SCHEME.primary,
           ],

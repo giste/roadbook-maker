@@ -11,6 +11,7 @@
 .map-view {
   --map-primary: var(--beer-light-primary);
   --map-on-primary: var(--beer-light-on-primary);
+  --map-casing: var(--beer-light-on-surface);
   --map-primary-container: var(--beer-light-primary-container);
   --map-secondary: var(--beer-light-secondary);
   --map-on-secondary: var(--beer-light-on-secondary);
@@ -19,6 +20,7 @@
 .map-view[data-map-color-scheme='dark'] {
   --map-primary: var(--beer-dark-primary);
   --map-on-primary: var(--beer-dark-on-primary);
+  --map-casing: var(--beer-dark-on-surface);
   --map-primary-container: var(--beer-dark-primary-container);
   --map-secondary: var(--beer-dark-secondary);
   --map-on-secondary: var(--beer-dark-on-secondary);
@@ -41,7 +43,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 2px solid var(--map-on-primary);
+  border: 2px solid var(--map-casing);
   border-radius: 50%;
   box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
   background: var(--map-primary);
