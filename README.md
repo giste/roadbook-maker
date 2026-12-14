@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads, mark waypoints on it or accept those proposed at its turns, see the distances at each waypoint, and save the roadbook as a JSON file to open it again later.
+Early development. You can draw a route that follows roads, mark waypoints on it or accept those proposed at its turns, see the distances and the turn at each waypoint, and save the roadbook as a JSON file to open it again later.
 
 ## Roadmap
 
@@ -32,7 +32,7 @@ After the MVP:
 
 - [x] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
 - [x] **9.** Map theme: a dark base map (OpenFreeMap Fiord) and route colours to match, chosen in the settings: light, dark or the same as the app.
-- [ ] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
+- [x] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 
