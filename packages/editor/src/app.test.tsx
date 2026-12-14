@@ -720,7 +720,7 @@ describe('App', () => {
     }
   });
 
-  it('lists the waypoints with their distances, and selects one picked in the list', async () => {
+  it('lists the waypoints with their distances and turns, and selects one picked in the list', async () => {
     try {
       await renderRoutedWithOnePoint();
       // The routed line from the start to the finish, through one point: two stretches of
@@ -733,12 +733,12 @@ describe('App', () => {
         within(start)
           .getAllByRole('cell')
           .map((cell) => cell.textContent),
-      ).toEqual(['1', '0.00 km', '0.00 km']);
+      ).toEqual(['1', '0.00 km', '0.00 km', '0°']);
       expect(
         within(finish)
           .getAllByRole('cell')
           .map((cell) => cell.textContent),
-      ).toEqual(['2', km, km]);
+      ).toEqual(['2', km, km, '0°']);
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
 

@@ -70,22 +70,23 @@ function rowTexts(): string[][] {
 }
 
 describe('WaypointList', () => {
-  it('lists the waypoints in order, with their total and distance from the previous one', () => {
+  it('lists the waypoints in order, with their total, distance from the previous one and turn', () => {
     renderList();
 
     expect(screen.getByRole('heading', { name: 'Waypoints' })).toBeInTheDocument();
     expect(rowTexts()).toEqual([
-      ['1', '0.00 km', '0.00 km'],
-      ['2', '1.23 km', '1.23 km'],
-      ['3', 'Calculating…', '2.00 km'],
+      ['1', '0.00 km', '0.00 km', '0°'],
+      ['2', '1.23 km', '1.23 km', '+90°'],
+      ['3', 'Calculating…', '2.00 km', 'Calculating…'],
     ]);
   });
 
   it('formats the distances in the app language', () => {
     renderList(null, 'es');
 
-    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km']);
+    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km', '+90°']);
     expect(screen.getByRole('columnheader', { name: 'Desde el anterior' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Giro' })).toBeInTheDocument();
   });
 
   it('marks a waypoint that needs review', () => {

@@ -8,10 +8,11 @@ import { useTranslations } from 'use-intl';
 
 import type { Selection } from '../selection';
 import { useFormatDistance } from '../use-format-distance';
+import { useFormatTurn } from '../use-format-turn';
 
 /** Props of {@link WaypointList}. */
 export interface WaypointListProps {
-  /** The waypoints, in route order, with their distances. */
+  /** The waypoints, in route order, with their distances and turns. */
   readonly waypoints: readonly WaypointDetails[];
   /** What is selected on the map, to highlight its row. */
   readonly selection: Selection;
@@ -40,14 +41,15 @@ function isSelected({ at, position }: WaypointDetails, selection: Selection): bo
 
 /**
  * The waypoints of the route in a table, numbered in route order, with the distance from the
- * start (total) and from the previous waypoint, or "Calculating…" while a segment they depend
- * on is being routed. Proposed waypoints are dimmed, and those that need review have a
+ * start (total) and from the previous waypoint, and the turn, or "Calculating…" while a
+ * segment they depend on is being routed. Proposed waypoints are dimmed, and those that need review have a
  * warning icon. The selected one is highlighted. Clicking a row, or its number button with
  * the keyboard, calls `onSelect`. Nothing is shown with no waypoints.
  */
 export function WaypointList({ waypoints, selection, onSelect }: WaypointListProps) {
   const t = useTranslations('waypointList');
   const formatDistance = useFormatDistance();
+  const formatTurn = useFormatTurn();
   if (waypoints.length === 0) return null;
 
   const distance = (metres: number | undefined) =>
@@ -65,11 +67,12 @@ export function WaypointList({ waypoints, selection, onSelect }: WaypointListPro
             <Table.Th>#</Table.Th>
             <Table.Th ta="right">{t('total')}</Table.Th>
             <Table.Th ta="right">{t('fromPrevious')}</Table.Th>
+            <Table.Th ta="right">{t('turn')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {waypoints.map((entry, i) => {
-            const { waypoint, total, fromPrevious } = entry;
+            const { waypoint, total, fromPrevious, turn } = entry;
             const number = i + 1;
             const selected = isSelected(entry, selection);
             return (
@@ -103,6 +106,9 @@ export function WaypointList({ waypoints, selection, onSelect }: WaypointListPro
                 </Table.Td>
                 <Table.Td ta="right">{distance(total)}</Table.Td>
                 <Table.Td ta="right">{distance(fromPrevious)}</Table.Td>
+                <Table.Td ta="right">
+                  {turn === undefined ? t('calculating') : formatTurn(turn)}
+                </Table.Td>
               </Table.Tr>
             );
           })}
