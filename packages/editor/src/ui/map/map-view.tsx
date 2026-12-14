@@ -166,6 +166,15 @@ const POINT_HIT_PIXELS = 6;
 const LINE_HIT_PIXELS = 4;
 
 /**
+ * The cursor over a point that can be clicked: a hand, as over a link. Points are found as
+ * clicks find them, with the same tolerance, so the cursor changes exactly where a click hits.
+ */
+const CURSOR_OVER_POINT = 'pointer';
+
+/** The cursor over a line that can be double-clicked: an arrow with a +, to add a waypoint. */
+const CURSOR_OVER_LINE = 'copy';
+
+/**
  * A MapLibre expression for a value that changes with the zoom: `hidden` up to
  * {@link POINTS_HIDDEN_UP_TO_ZOOM}, `shown` from {@link POINTS_FULL_SIZE_FROM_ZOOM}, and in
  * proportion in between. MapLibre evaluates it while drawing.
@@ -192,8 +201,10 @@ function byZoom(
 interface OverlayColors {
   /** The lines, and the emphasized points: primary (bock in light, tripel in dark). */
   readonly line: string;
-  /** The casing that sets a line apart from the roads under it: primary's content color. */
+  /** The casing that sets a line apart from the map: dark on a light map, light on a dark one. */
   readonly casing: string;
+  /** The fill of the hollow points: primary's content color. */
+  readonly onLine: string;
   /**
    * The ring around what is selected, a point or a marker: the primary container. Selection
    * is a ring, never a change of fill or shape, so it never hides what the point is.
@@ -214,7 +225,8 @@ function overlayColors(scheme: MapColorScheme): OverlayColors {
   const palette = MAP_PALETTES[scheme];
   return {
     line: palette.primary,
-    casing: palette.onPrimary,
+    casing: palette.onSurface,
+    onLine: palette.onPrimary,
     selection: palette.primaryContainer,
     attention: palette.secondary,
   };
@@ -338,7 +350,7 @@ function addOverlayLayers(
   // Light dots with a border in the line's color, so they read as points on the line, shown
   // when zoomed in. Emphasized points are filled with the line's color, like the markers,
   // and shown at every zoom; the sort key draws them over the plain ones. Tentative ones
-  // are hollow, with a thicker border; attention ones are filled with the warning color.
+  // are hollow; attention ones are filled with the warning color.
   map.addLayer({
     id: POINTS_LAYER,
     type: 'circle',
@@ -346,18 +358,15 @@ function addOverlayLayers(
     layout: { 'circle-sort-key': ifEmphasized(1, 0) },
     paint: {
       'circle-color': ifEmphasized(
-        byVariant(colors.line, colors.casing, colors.attention),
-        colors.casing,
+        byVariant(colors.line, colors.onLine, colors.attention),
+        colors.onLine,
       ),
       'circle-radius': byZoom(ifEmphasized(6, 0), ifEmphasized(6, 4)),
       'circle-stroke-color': ifEmphasized(
         byVariant(colors.casing, colors.line, colors.casing),
         colors.line,
       ),
-      'circle-stroke-width': byZoom(
-        ifEmphasized(byVariant(2, 3, 2), 0),
-        ifEmphasized(byVariant(2, 3, 2), 1.5),
-      ),
+      'circle-stroke-width': byZoom(ifEmphasized(2, 0), ifEmphasized(2, 1.5)),
     },
   });
 }
@@ -545,6 +554,15 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onLineDoubleClick?.(id, position);
   });
+  // The cursor for the mouse at `event`: over a point or a line only when they react to it.
+  // An empty string leaves the map's own cursor, from map-view.css.
+  const cursorAt = useEffectEvent((map: MapLibreMap, event: MapMouseEvent) => {
+    if (onPointClick !== undefined && pointAt(map, event) !== undefined) return CURSOR_OVER_POINT;
+    if (onLineDoubleClick !== undefined && lineAt(map, event) !== undefined) {
+      return CURSOR_OVER_LINE;
+    }
+    return '';
+  });
   // The style to create the map with. An effect event, so a new style is not a reason to
   // create the map again: the effect below switches it instead.
   const currentStyle = useEffectEvent(() => ({ styleUrl, styleKey }));
@@ -601,6 +619,10 @@ export function MapView({
         handleClick(lngLat);
       }, MAP_CLICK_DELAY_MS);
       pendingClicks.add(timer);
+    });
+    // A cheap query around the mouse, as for clicks, on every move over the map.
+    map.on('mousemove', (event) => {
+      map.getCanvas().style.cursor = cursorAt(map, event);
     });
     map.on('dblclick', (event) => {
       // The two clicks of a double-click are not map clicks.

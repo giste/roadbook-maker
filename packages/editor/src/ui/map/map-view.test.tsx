@@ -640,7 +640,7 @@ describe('MapView', () => {
       loadMap();
 
       expect(FakeMapLibreMap.instances[0]?.layers).toMatchObject([
-        { id: 'map-view-lines-casing', paint: { 'line-color': DARK_COLOR_SCHEME.onPrimary } },
+        { id: 'map-view-lines-casing', paint: { 'line-color': DARK_COLOR_SCHEME.onSurface } },
         { id: 'map-view-lines', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
         { id: 'map-view-lines-dashed', paint: { 'line-color': DARK_COLOR_SCHEME.primary } },
         {
@@ -791,7 +791,7 @@ describe('MapView', () => {
         {
           id: 'map-view-lines-casing',
           filter: ['!', ['get', 'dashed']],
-          paint: { 'line-color': LIGHT_COLOR_SCHEME.onPrimary },
+          paint: { 'line-color': LIGHT_COLOR_SCHEME.onSurface },
         },
         {
           id: 'map-view-lines',
@@ -868,6 +868,24 @@ describe('MapView', () => {
         }
         return { map, onLineDoubleClick, onPointDoubleClick };
       }
+
+      it('shows the copy cursor over a line, to add a waypoint', () => {
+        const { map } = renderDoubleClickable();
+
+        map?.fire('mousemove', clickEvent({ lng: -3.8, lat: 40.2 }));
+
+        expect(map?.canvas.style.cursor).toBe('copy');
+      });
+
+      it("leaves the map's own cursor away from the lines", () => {
+        const { map } = renderDoubleClickable();
+        map?.fire('mousemove', clickEvent({ lng: -3.8, lat: 40.2 }));
+        if (map !== undefined) map.renderedFeatures = [];
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('');
+      });
 
       it('reports a double-click on a line with its position, and stops the map from zooming', () => {
         const { map, onLineDoubleClick } = renderDoubleClickable();
@@ -973,7 +991,7 @@ describe('MapView', () => {
         // Emphasized points over plain ones.
         layout: { 'circle-sort-key': ['case', ['get', 'emphasized'], 1, 0] },
         paint: {
-          // Emphasized: primary with a light border, like the markers; tentative: hollow;
+          // Emphasized: primary with a dark border, like the markers; tentative: hollow;
           // attention: the warning role. Plain: light with a primary border.
           'circle-color': [
             'case',
@@ -998,8 +1016,8 @@ describe('MapView', () => {
               'tentative',
               LIGHT_COLOR_SCHEME.primary,
               'attention',
-              LIGHT_COLOR_SCHEME.onPrimary,
-              LIGHT_COLOR_SCHEME.onPrimary,
+              LIGHT_COLOR_SCHEME.onSurface,
+              LIGHT_COLOR_SCHEME.onSurface,
             ],
             LIGHT_COLOR_SCHEME.primary,
           ],
@@ -1019,19 +1037,9 @@ describe('MapView', () => {
             ['linear'],
             ['zoom'],
             12,
-            [
-              'case',
-              ['get', 'emphasized'],
-              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
-              0,
-            ],
+            ['case', ['get', 'emphasized'], 2, 0],
             15,
-            [
-              'case',
-              ['get', 'emphasized'],
-              ['match', ['get', 'variant'], 'tentative', 3, 'attention', 2, 2],
-              1.5,
-            ],
+            ['case', ['get', 'emphasized'], 2, 1.5],
           ],
         },
       });
@@ -1128,6 +1136,27 @@ describe('MapView', () => {
         }
         return { map, onMapClick, onPointClick, onPointDoubleClick };
       }
+
+      it('shows the hand cursor over a point that can be clicked', () => {
+        const { map } = renderClickable(14);
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('pointer');
+      });
+
+      it('shows no hand over a plain point when zoomed out, where it is hidden', () => {
+        const { map } = renderClickable(10);
+        if (map !== undefined) {
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p1', emphasized: false } },
+          ];
+        }
+
+        map?.fire('mousemove', clickEvent({ lng: -3.7, lat: 40.4 }));
+
+        expect(map?.canvas.style.cursor).toBe('');
+      });
 
       it('reports a double-click on a point, and stops the map from zooming', () => {
         const { map, onPointDoubleClick } = renderClickable(15);

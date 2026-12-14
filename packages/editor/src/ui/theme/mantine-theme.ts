@@ -127,6 +127,9 @@ export const beerTheme = createTheme({
     error: KRIEK_SHADES,
   },
   primaryColor: 'primary',
+  // The hand cursor on links and controls (Anchor, Checkbox, SegmentedControl, …), as most
+  // websites show it. Mantine's default is the arrow.
+  cursorType: 'pointer',
   variantColorResolver: beerVariantColorResolver,
   // Shade 6 is tone 40 (bock), shade 2 is tone 80, the Material 3 tones of primary.
   primaryShade: { light: 6, dark: 2 },
@@ -224,6 +227,7 @@ function mapSchemeVariables(name: 'light' | 'dark', scheme: ColorScheme): Record
   return {
     [`--beer-${name}-primary`]: scheme.primary,
     [`--beer-${name}-on-primary`]: scheme.onPrimary,
+    [`--beer-${name}-on-surface`]: scheme.onSurface,
     [`--beer-${name}-primary-container`]: scheme.primaryContainer,
     [`--beer-${name}-on-primary-container`]: scheme.onPrimaryContainer,
     [`--beer-${name}-secondary`]: scheme.secondary,
