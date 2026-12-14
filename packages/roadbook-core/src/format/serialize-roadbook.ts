@@ -4,7 +4,7 @@
 import type { GeoPoint } from '../domain/geo-point';
 import type { Route, Segment } from '../domain/route';
 import type { Waypoint } from '../domain/waypoint';
-import { waypointDistances } from '../domain/waypoint-distances';
+import { waypointDetails } from '../domain/waypoint-details';
 import type {
   ControlPointV1,
   PendingSegmentV1,
@@ -39,7 +39,7 @@ function toRoadbookFileV1(route: Route): RoadbookFileV1 {
       ),
       segments: route.segments.map(toSegment),
     },
-    waypoints: waypointDistances(route).map(({ waypoint, position, total, fromPrevious }, i) => ({
+    waypoints: waypointDetails(route).map(({ waypoint, position, total, fromPrevious }, i) => ({
       number: i + 1,
       id: waypoint.id,
       position: toPosition(position),

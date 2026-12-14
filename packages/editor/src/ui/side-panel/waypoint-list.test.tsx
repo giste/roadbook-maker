@@ -7,7 +7,7 @@ import {
   geoPoint,
   type GeoPoint,
   waypointId,
-  type WaypointDistance,
+  type WaypointDetails,
 } from '@roadbook-maker/core';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,26 +23,29 @@ function at(lon: number, lat: number): GeoPoint {
   return point.value;
 }
 
-const START: WaypointDistance = {
+const START: WaypointDetails = {
   waypoint: createWaypoint(waypointId('start'), { automatic: true }),
   at: { kind: 'controlPoint', id: controlPointId('a') },
   position: at(-3.7, 40.4),
   fromPrevious: 0,
   total: 0,
+  turn: 0,
 };
-const MIDDLE: WaypointDistance = {
+const MIDDLE: WaypointDetails = {
   waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
   at: { kind: 'calculated', segment: 0, index: 3 },
   position: at(-3.65, 40.45),
   fromPrevious: 1234,
   total: 1234,
+  turn: 90,
 };
-const PROPOSED: WaypointDistance = {
+const PROPOSED: WaypointDetails = {
   waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
   at: { kind: 'calculated', segment: 1, index: 2 },
   position: at(-3.6, 40.5),
   fromPrevious: 2000,
   total: undefined,
+  turn: undefined,
 };
 const WAYPOINTS = [START, MIDDLE, PROPOSED];
 
@@ -67,22 +70,23 @@ function rowTexts(): string[][] {
 }
 
 describe('WaypointList', () => {
-  it('lists the waypoints in order, with their total and distance from the previous one', () => {
+  it('lists the waypoints in order, with their total, distance from the previous one and turn', () => {
     renderList();
 
     expect(screen.getByRole('heading', { name: 'Waypoints' })).toBeInTheDocument();
     expect(rowTexts()).toEqual([
-      ['1', '0.00 km', '0.00 km'],
-      ['2', '1.23 km', '1.23 km'],
-      ['3', 'Calculating…', '2.00 km'],
+      ['1', '0.00 km', '0.00 km', '0°'],
+      ['2', '1.23 km', '1.23 km', '+90°'],
+      ['3', 'Calculating…', '2.00 km', 'Calculating…'],
     ]);
   });
 
   it('formats the distances in the app language', () => {
     renderList(null, 'es');
 
-    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km']);
+    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km', '+90°']);
     expect(screen.getByRole('columnheader', { name: 'Desde el anterior' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Giro' })).toBeInTheDocument();
   });
 
   it('marks a waypoint that needs review', () => {

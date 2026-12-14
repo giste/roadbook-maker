@@ -10,8 +10,8 @@ import {
   type ControlPointId,
   type GeoPoint,
   type Route,
-  type WaypointDistance,
-  waypointDistances,
+  type WaypointDetails,
+  waypointDetails,
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
@@ -120,7 +120,7 @@ export function App() {
     [controlPoints, route.segments],
   );
   const calculatedPoints = useMemo(() => calculatedMapPoints(route.segments), [route.segments]);
-  const waypoints = useMemo(() => waypointDistances(route), [route]);
+  const waypoints = useMemo(() => waypointDetails(route), [route]);
   // The selected calculated point is drawn as selected only while it is still in the route.
   const selectedPointId =
     selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined
@@ -197,7 +197,7 @@ export function App() {
   }
 
   // Picking a waypoint in the list selects its point, as a click on the map does.
-  function handleWaypointSelect({ at, position }: WaypointDistance) {
+  function handleWaypointSelect({ at, position }: WaypointDetails) {
     setSelection(
       at.kind === 'controlPoint'
         ? { kind: 'controlPoint', id: at.id }

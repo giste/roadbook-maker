@@ -97,6 +97,7 @@
     "title": "Waypoints",
     "total": "Total",
     "fromPrevious": "Desde el anterior",
+    "turn": "Giro",
     "calculating": "Calculando…",
     "select": "Seleccionar waypoint {number}",
     "needsReview": "Hay que revisarlo"
