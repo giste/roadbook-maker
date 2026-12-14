@@ -7,7 +7,7 @@ import {
   geoPoint,
   type GeoPoint,
   waypointId,
-  type WaypointDistance,
+  type WaypointDetails,
 } from '@roadbook-maker/core';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,26 +23,29 @@ function at(lon: number, lat: number): GeoPoint {
   return point.value;
 }
 
-const START: WaypointDistance = {
+const START: WaypointDetails = {
   waypoint: createWaypoint(waypointId('start'), { automatic: true }),
   at: { kind: 'controlPoint', id: controlPointId('a') },
   position: at(-3.7, 40.4),
   fromPrevious: 0,
   total: 0,
+  turn: 0,
 };
-const MIDDLE: WaypointDistance = {
+const MIDDLE: WaypointDetails = {
   waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
   at: { kind: 'calculated', segment: 0, index: 3 },
   position: at(-3.65, 40.45),
   fromPrevious: 1234,
   total: 1234,
+  turn: 90,
 };
-const PROPOSED: WaypointDistance = {
+const PROPOSED: WaypointDetails = {
   waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
   at: { kind: 'calculated', segment: 1, index: 2 },
   position: at(-3.6, 40.5),
   fromPrevious: 2000,
   total: undefined,
+  turn: undefined,
 };
 const WAYPOINTS = [START, MIDDLE, PROPOSED];
 

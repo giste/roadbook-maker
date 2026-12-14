@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { Table, Text, Title, UnstyledButton } from '@mantine/core';
-import type { WaypointDistance } from '@roadbook-maker/core';
+import type { WaypointDetails } from '@roadbook-maker/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
@@ -12,15 +12,15 @@ import { useFormatDistance } from '../use-format-distance';
 /** Props of {@link WaypointList}. */
 export interface WaypointListProps {
   /** The waypoints, in route order, with their distances. */
-  readonly waypoints: readonly WaypointDistance[];
+  readonly waypoints: readonly WaypointDetails[];
   /** What is selected on the map, to highlight its row. */
   readonly selection: Selection;
   /** Called with a waypoint when the user picks its row. */
-  readonly onSelect: (waypoint: WaypointDistance) => void;
+  readonly onSelect: (waypoint: WaypointDetails) => void;
 }
 
 /** Whether `waypoint` is the selected point. */
-function isSelected({ at, position }: WaypointDistance, selection: Selection): boolean {
+function isSelected({ at, position }: WaypointDetails, selection: Selection): boolean {
   if (selection?.kind === 'controlPoint') {
     return at.kind === 'controlPoint' && at.id === selection.id;
   }

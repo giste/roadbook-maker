@@ -31,6 +31,6 @@ function bearingInDegrees(from: GeoPoint, to: GeoPoint): number {
 }
 
 /** Whether two points are at the same longitude and latitude. */
-function isSamePosition(a: GeoPoint, b: GeoPoint): boolean {
+export function isSamePosition(a: GeoPoint, b: GeoPoint): boolean {
   return a.lon === b.lon && a.lat === b.lat;
 }
