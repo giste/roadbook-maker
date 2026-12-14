@@ -5,7 +5,7 @@ The roadbook domain model, the JSON format and the calculations, in pure TypeScr
 ## Responsibility
 
 - **Domain:** `ControlPoint`, `Route` (with its segments) and `Waypoint` exist, with the distances at the waypoints (`waypointDistances`); `Roadbook`, `Item`, `Tulip` and the partials (from a reset) come later.
-- **Geographic calculations** with Turf.js, behind small functions that take `GeoPoint`s (internal for now): `distanceInMetres` (`@turf/distance`) and `nearestOnLine`, the place on a line nearest to a position, with the stretch it is on and how far it is (`@turf/nearest-point-on-line`).
+- **Geographic calculations** with Turf.js, behind small functions that take `GeoPoint`s (internal for now): `distanceInMetres` (`@turf/distance`), `turnInDegrees`, the angle of the way out of a point relative to the way in (`@turf/bearing`), and `nearestOnLine`, the place on a line nearest to a position, with the stretch it is on and how far it is (`@turf/nearest-point-on-line`).
 - **Format** (`src/format`): the roadbook JSON of `@roadbook-maker/format`, version 1. `serializeRoute` writes a route as a file; `parseRoadbookJson` reads one, checking it with Ajv against the format's JSON Schema and then for the rules the schema cannot express. Migrations between versions come with version 2.
 - **Shared building blocks:** `Result`, for expected failures.
 
