@@ -32,6 +32,7 @@ After the MVP:
 
 - [x] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
 - [x] **9.** Map theme: a dark base map (OpenFreeMap Fiord) and route colours to match, chosen in the settings: light, dark or the same as the app.
+- [ ] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 
