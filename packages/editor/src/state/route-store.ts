@@ -7,12 +7,15 @@ import {
   controlPointId,
   type ControlPointId,
   createWaypoint,
+  deleteRoutePoint,
   droppedWaypoints,
   EMPTY_ROUTE,
   ensureEndWaypoints,
   type GeoPoint,
+  insertRoutePoint,
   isEndControlPoint,
   moveControlPoint,
+  moveRoutePoint,
   ok,
   parseRoadbookJson,
   removeControlPoint,
@@ -54,6 +57,21 @@ export interface RouteState {
   readonly moveControlPoint: (id: ControlPointId, position: GeoPoint) => void;
   /** Removes a control point, and its waypoint with it. */
   readonly removeControlPoint: (id: ControlPointId) => void;
+  /**
+   * Moves a calculated point of a routed segment's line. The segment stays routed. If the
+   * point is a waypoint, its waypoint moves with it, to review.
+   */
+  readonly moveRoutePoint: (segment: number, index: number, position: GeoPoint) => void;
+  /** Deletes a calculated point of a routed segment's line, and its waypoint with it. */
+  readonly deleteRoutePoint: (segment: number, index: number) => void;
+  /**
+   * Inserts a calculated point on a routed segment's line, at the place nearest to
+   * `position`, unless a point is already there.
+   *
+   * @returns The new point, or the one already there (a control point at an end of the
+   *   line), or `undefined` if the segment needs routing.
+   */
+  readonly insertRoutePoint: (segment: number, position: GeoPoint) => RoutePointRef | undefined;
   /** Makes a point a waypoint, with a new id. */
   readonly setWaypoint: (at: RoutePointRef) => void;
   /**
@@ -137,6 +155,21 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
 
       removeControlPoint: (id) => {
         updateRoute((route) => withEndWaypoints(removeControlPoint(route, id)));
+      },
+
+      moveRoutePoint: (segment, index, position) => {
+        updateRoute((route) => moveRoutePoint(route, segment, index, position));
+      },
+
+      deleteRoutePoint: (segment, index) => {
+        updateRoute((route) => deleteRoutePoint(route, segment, index));
+      },
+
+      insertRoutePoint: (segment, position) => {
+        const inserted = insertRoutePoint(get().route, segment, position);
+        if (inserted === undefined) return undefined;
+        set({ route: inserted.route });
+        return inserted.at;
       },
 
       setWaypoint: (at) => {
