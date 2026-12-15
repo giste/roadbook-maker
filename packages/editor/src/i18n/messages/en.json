@@ -83,6 +83,12 @@
       "serviceError": "The routing service failed. Move one of the points to try again."
     }
   },
+  "confirmMovePoint": {
+    "title": "Calculate the route again?",
+    "message": "You changed the route next to this point by hand. Moving it calculates that route again and discards those changes.",
+    "cancel": "Cancel",
+    "confirm": "Move"
+  },
   "confirmRemovePoint": {
     "titleWaypoint": "Remove this waypoint?",
     "titlePoint": "Remove this point?",

@@ -83,6 +83,12 @@
       "serviceError": "El servicio de rutas ha fallado. Mueve uno de los puntos para volver a intentarlo."
     }
   },
+  "confirmMovePoint": {
+    "title": "¿Calcular la ruta de nuevo?",
+    "message": "Has cambiado a mano la ruta junto a este punto. Si lo mueves, esa ruta se calcula de nuevo y se pierden esos cambios.",
+    "cancel": "Cancelar",
+    "confirm": "Mover"
+  },
   "confirmRemovePoint": {
     "titleWaypoint": "¿Quitar este waypoint?",
     "titlePoint": "¿Quitar este punto?",

@@ -414,6 +414,25 @@ describe('MapView', () => {
     expect(onMarkerDragEnd).toHaveBeenCalledWith('toledo', { lon: -4, lat: 39.9 });
   });
 
+  it('puts a dropped marker back where it is given, until the parent moves it', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDragEnd={vi.fn()}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[1]?.drop(lngLat(-4.1, 39.8));
+
+    expect(placedPositions()).toEqual([
+      [-3.7, 40.4],
+      [-4.0, 39.9],
+    ]);
+  });
+
   it('logs a dropped marker outside valid coordinates and does not report it', () => {
     const onMarkerDragEnd = vi.fn();
     const { logger } = renderWithProviders(

@@ -800,6 +800,51 @@ describe('App', () => {
     }
   });
 
+  it('asks before moving a control point next to a line changed by hand', async () => {
+    try {
+      const { map } = await renderRoutedWithOnePoint();
+      // Moves the calculated point, which edits the segment.
+      act(() => {
+        map?.fire('mousedown', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        map?.fire('mousemove', {
+          ...clickEvent(-3.64, 40.46),
+          point: { x: 140, y: 100 },
+          preventDefault: vi.fn(),
+        });
+        map?.fire('mouseup', { ...clickEvent(-3.64, 40.46), point: { x: 140, y: 100 } });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const lineIsDashed = () =>
+        (
+          map?.getSource('map-view-lines')?.data as {
+            features: { properties: { dashed: boolean } }[];
+          }
+        ).features[0]?.properties.dashed;
+
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.61, 40.51));
+      });
+      const ask = await screen.findByRole('dialog', { name: 'Calculate the route again?' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+
+      expect(FakeMarker.placed()[1]?.lngLat).toEqual([-3.6, 40.5]);
+      expect(lineIsDashed()).toBe(false);
+
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.61, 40.51));
+      });
+      const again = await screen.findByRole('dialog', { name: 'Calculate the route again?' });
+      fireEvent.click(within(again).getByRole('button', { name: 'Move' }));
+
+      expect(FakeMarker.placed()[1]?.lngLat).toEqual([-3.61, 40.51]);
+      // The segment needs routing again.
+      expect(lineIsDashed()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('inserts a plain point where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();

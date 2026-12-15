@@ -100,7 +100,9 @@ export interface MapViewProps {
   readonly onMapClick?: (position: GeoPoint) => void;
   /**
    * Called with a marker's id and new position when the user drops it after dragging it.
-   * Markers can be dragged only when it is given.
+   * Markers can be dragged only when it is given. The marker goes back to its position until
+   * the parent gives it the new one, so a parent that does not move it, for example while it
+   * asks the user, leaves it where it was.
    */
   readonly onMarkerDragEnd?: (id: string, position: GeoPoint) => void;
   /** Called with a marker's id when the user clicks it (not when they drag it). */
@@ -798,7 +800,11 @@ export function MapView({
         .setLngLat([position.lon, position.lat])
         .addTo(loadedMap);
       marker.on('dragend', () => {
-        handleDragEnd(id, marker.getLngLat());
+        const dropped = marker.getLngLat();
+        // Back where it is given, in case the parent keeps the point where it was, as for
+        // points. A parent that moves it gives it its new position, which draws it again.
+        marker.setLngLat([position.lon, position.lat]);
+        handleDragEnd(id, dropped);
       });
       // MapLibre does not fire it after a drag.
       marker.on('click', () => {

@@ -28,6 +28,7 @@ import {
   type OpenRoadbookError,
   RoadbookFileActions,
 } from './ui/roadbook-file/roadbook-file-actions';
+import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import {
   ConfirmRemovePointModal,
   type PointRemovalLosses,
@@ -81,7 +82,8 @@ const SIDE_PANEL_WIDTH = 360;
  * the new end when a point is added or removed).
  *
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
- * clears the selection; dragging a marker moves its point, and dragging a calculated point
+ * clears the selection; dragging a marker moves its point (after asking, if a segment next to
+ * it has changes made by hand, which routing it again discards), and dragging a calculated point
  * moves it, keeping its segment's line otherwise. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
@@ -117,6 +119,11 @@ export function App() {
   const mapColorScheme = useMapColorScheme();
   // The point waiting for the user to confirm its removal, if any.
   const [pointToConfirm, setPointToConfirm] = useState<RoutePointRef | null>(null);
+  // The control point move waiting for the user to confirm it, if any.
+  const [moveToConfirm, setMoveToConfirm] = useState<{
+    readonly id: ControlPointId;
+    readonly position: GeoPoint;
+  } | null>(null);
   // What removing it would lose, for the dialog. It is kept after the answer, so the dialog
   // does not change its text while it closes.
   const [removalLosses, setRemovalLosses] = useState<PointRemovalLosses>(NO_LOSSES);
@@ -283,9 +290,13 @@ export function App() {
     if (bounds !== undefined) setFocusBounds(bounds);
   }
 
+  // A dropped marker moves its control point, after asking if that discards changes made by
+  // hand to a segment next to it. Until then the marker stays where it was.
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
-    moveControlPoint(controlPointId(id), position);
+    const pointId = controlPointId(id);
+    if (touchesEditedSegment(route, pointId)) setMoveToConfirm({ id: pointId, position });
+    else moveControlPoint(pointId, position);
   }
 
   // A dropped calculated point moves, and its segment stays routed. If it was selected, it
@@ -391,6 +402,16 @@ export function App() {
         }}
         onCancel={() => {
           setPointToConfirm(null);
+        }}
+      />
+      <ConfirmMovePointModal
+        opened={moveToConfirm !== null}
+        onConfirm={() => {
+          if (moveToConfirm !== null) moveControlPoint(moveToConfirm.id, moveToConfirm.position);
+          setMoveToConfirm(null);
+        }}
+        onCancel={() => {
+          setMoveToConfirm(null);
         }}
       />
     </AppShell>
