@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads, mark waypoints on it or accept those proposed at its turns, see the distances and the turn at each waypoint, and save the roadbook as a JSON file to open it again later.
+Early development. You can draw a route that follows roads, adjust its line by hand, mark waypoints on it or accept those proposed at its turns, see the distances and the turn at each waypoint, and save the roadbook as a JSON file to open it again later.
 
 ## Roadmap
 
@@ -24,7 +24,7 @@ First goal (MVP), delivered as small steps:
 - [x] **4.** Click to add control points, draggable markers, and a route that follows roads drawn on the map.
 - [x] **5.** Mark points of the route as waypoints, kept when the route is calculated again.
 - [x] **5b.** Proposed waypoints at the route's turns, to accept or dismiss.
-- [x] **5c.** Add a waypoint anywhere on the route, by double-clicking the line.
+- [x] **5c.** Add a waypoint anywhere on the route, by double-clicking the line (since step 11, the double-click inserts a point, which a second double-click makes a waypoint).
 - [x] **6.** Waypoint list with distances: from the previous waypoint, and total.
 - [x] **7.** Save the roadbook as a JSON file (format version 1, checked by its JSON Schema) and open it again, by download and upload.
 
@@ -33,6 +33,7 @@ After the MVP:
 - [x] **8.** Theme setting: light, dark or follow the system, chosen in the settings and remembered.
 - [x] **9.** Map theme: a dark base map (OpenFreeMap Fiord) and route colours to match, chosen in the settings: light, dark or the same as the app.
 - [x] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
+- [x] **11.** Edit the points of a calculated route, for example to add a roundabout the road data lacks: double-click the line to insert a point, drag a point to move it, delete it from the side panel. Moving a control point next to an edited segment asks before calculating it again, because that discards the edits.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 

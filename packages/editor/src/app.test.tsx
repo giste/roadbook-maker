@@ -696,7 +696,156 @@ describe('App', () => {
     }
   });
 
-  it('adds a waypoint where a line is double-clicked, and selects it', async () => {
+  it('moves a calculated point when it is dragged, keeping it selected', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const mouse = (x: number, lng: number, lat: number) => ({
+        ...clickEvent(lng, lat),
+        point: { x, y: 100 },
+        preventDefault: vi.fn(),
+      });
+      // The position of each point drawn on the map.
+      const drawnPositions = () =>
+        (
+          map?.getSource('map-view-points')?.data as {
+            features: { geometry: { coordinates: number[] } }[];
+          }
+        ).features.map((feature) => feature.geometry.coordinates);
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      act(() => {
+        map?.fire('mousedown', mouse(100, -3.65, 40.45));
+        map?.fire('mousemove', mouse(140, -3.64, 40.46));
+        map?.fire('mouseup', mouse(140, -3.64, 40.46));
+      });
+
+      expect(drawnPositions()).toEqual([[-3.64, 40.46]]);
+      expect(pointProperties()).toMatchObject([{ selected: true }]);
+      // The segment keeps its line: no new routing request.
+      expect(map?.getSource('map-view-lines')?.data).toMatchObject({
+        features: [{ properties: { dashed: false } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes the selected calculated point from the side panel, keeping the segment routed', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+      expect(pointProperties()).toEqual([]);
+      expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+      expect(map?.getSource('map-view-lines')?.data).toMatchObject({
+        features: [{ properties: { dashed: false } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks before removing a calculated point that is a waypoint, also with Delete', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      // Makes the point a waypoint, and selects it.
+      act(() => {
+        map?.fire('dblclick', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+      const dialog = await screen.findByRole('dialog', { name: 'Remove this waypoint?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+      expect(pointProperties()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks before removing a control point next to a line changed by hand', async () => {
+    try {
+      const { map } = await renderRoutedWithOnePoint();
+      // Moves the calculated point, which edits the segment.
+      act(() => {
+        map?.fire('mousedown', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        map?.fire('mousemove', {
+          ...clickEvent(-3.64, 40.46),
+          point: { x: 140, y: 100 },
+          preventDefault: vi.fn(),
+        });
+        map?.fire('mouseup', { ...clickEvent(-3.64, 40.46), point: { x: 140, y: 100 } });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      clickMarker(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Remove this point?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(FakeMarker.placed()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks before moving a control point next to a line changed by hand', async () => {
+    try {
+      const { map } = await renderRoutedWithOnePoint();
+      // Moves the calculated point, which edits the segment.
+      act(() => {
+        map?.fire('mousedown', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        map?.fire('mousemove', {
+          ...clickEvent(-3.64, 40.46),
+          point: { x: 140, y: 100 },
+          preventDefault: vi.fn(),
+        });
+        map?.fire('mouseup', { ...clickEvent(-3.64, 40.46), point: { x: 140, y: 100 } });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const lineIsDashed = () =>
+        (
+          map?.getSource('map-view-lines')?.data as {
+            features: { properties: { dashed: boolean } }[];
+          }
+        ).features[0]?.properties.dashed;
+
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.61, 40.51));
+      });
+      const ask = await screen.findByRole('dialog', { name: 'Calculate the route again?' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+
+      expect(FakeMarker.placed()[1]?.lngLat).toEqual([-3.6, 40.5]);
+      expect(lineIsDashed()).toBe(false);
+
+      act(() => {
+        FakeMarker.placed()[1]?.drop(lngLat(-3.61, 40.51));
+      });
+      const again = await screen.findByRole('dialog', { name: 'Calculate the route again?' });
+      fireEvent.click(within(again).getByRole('button', { name: 'Move' }));
+
+      expect(FakeMarker.placed()[1]?.lngLat).toEqual([-3.61, 40.51]);
+      // The segment needs routing again.
+      expect(lineIsDashed()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('inserts a plain point where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();
       // The routed line, under the next double-click instead of the point.
@@ -712,7 +861,7 @@ describe('App', () => {
 
       // A new point between the first control point and the calculated one.
       expect(pointProperties()).toMatchObject([
-        { emphasized: true, selected: true },
+        { emphasized: false, selected: true },
         { emphasized: false, selected: false },
       ]);
     } finally {

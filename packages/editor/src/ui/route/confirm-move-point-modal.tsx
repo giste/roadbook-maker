@@ -4,26 +4,22 @@
 import { Button, Group, Modal, Text } from '@mantine/core';
 import { useTranslations } from 'use-intl';
 
-/** Props of {@link ConfirmRemoveWaypointModal}. */
-export interface ConfirmRemoveWaypointModalProps {
+/** Props of {@link ConfirmMovePointModal}. */
+export interface ConfirmMovePointModalProps {
   /** Whether the dialog is open. */
   readonly opened: boolean;
-  /** Called when the user confirms: remove the point and its waypoint. */
+  /** Called when the user confirms: move the point, and route its segments again. */
   readonly onConfirm: () => void;
-  /** Called when the user cancels, or closes the dialog. */
+  /** Called when the user cancels, or closes the dialog: the point stays where it was. */
   readonly onCancel: () => void;
 }
 
 /**
- * Asks before removing a control point that is a waypoint, since its waypoint (and later
- * its tulip and notes) goes with it.
+ * Asks before moving a control point next to a segment whose line the user changed by hand:
+ * moving it routes that segment again, which discards those changes.
  */
-export function ConfirmRemoveWaypointModal({
-  opened,
-  onConfirm,
-  onCancel,
-}: ConfirmRemoveWaypointModalProps) {
-  const t = useTranslations('confirmRemoveWaypoint');
+export function ConfirmMovePointModal({ opened, onConfirm, onCancel }: ConfirmMovePointModalProps) {
+  const t = useTranslations('confirmMovePoint');
   return (
     <Modal opened={opened} onClose={onCancel} title={t('title')} withCloseButton={false}>
       <Text>{t('message')}</Text>

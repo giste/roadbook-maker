@@ -61,6 +61,7 @@
     "removeWaypoint": "Remove waypoint",
     "endsAreWaypoints": "The start and the finish are always waypoints.",
     "removeControlPoint": "Remove point",
+    "removeRoutePoint": "Remove point",
     "clearSelection": "Clear selection",
     "review": {
       "title": "This waypoint moved",
@@ -82,9 +83,18 @@
       "serviceError": "The routing service failed. Move one of the points to try again."
     }
   },
-  "confirmRemoveWaypoint": {
-    "title": "Remove this waypoint?",
-    "message": "This control point is a waypoint. Removing it also removes its waypoint.",
+  "confirmMovePoint": {
+    "title": "Calculate the route again?",
+    "message": "You changed the route next to this point by hand. Moving it calculates that route again and discards those changes.",
+    "cancel": "Cancel",
+    "confirm": "Move"
+  },
+  "confirmRemovePoint": {
+    "titleWaypoint": "Remove this waypoint?",
+    "titlePoint": "Remove this point?",
+    "waypoint": "This point is a waypoint. Removing it also removes its waypoint.",
+    "edits": "You changed the route next to this point by hand. Removing it discards those changes.",
+    "waypointAndEdits": "This point is a waypoint, and you changed the route next to it by hand. Removing it also removes its waypoint and discards those changes.",
     "cancel": "Cancel",
     "confirm": "Remove"
   },

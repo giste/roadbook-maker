@@ -50,6 +50,7 @@ function renderPanel(
   { locale = 'en', withRoute = route() }: { locale?: 'en' | 'es'; withRoute?: Route } = {},
 ) {
   const onRemoveControlPoint = vi.fn();
+  const onRemoveRoutePoint = vi.fn();
   const onClearSelection = vi.fn();
   const onSetWaypoint = vi.fn();
   const onRemoveWaypoint = vi.fn();
@@ -60,6 +61,7 @@ function renderPanel(
       route={withRoute}
       selection={selection}
       onRemoveControlPoint={onRemoveControlPoint}
+      onRemoveRoutePoint={onRemoveRoutePoint}
       onClearSelection={onClearSelection}
       onSetWaypoint={onSetWaypoint}
       onRemoveWaypoint={onRemoveWaypoint}
@@ -70,6 +72,7 @@ function renderPanel(
   );
   return {
     onRemoveControlPoint,
+    onRemoveRoutePoint,
     onClearSelection,
     onSetWaypoint,
     onRemoveWaypoint,
@@ -115,6 +118,15 @@ describe('SidePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
     expect(onClearSelection).toHaveBeenCalledOnce();
+  });
+
+  it('asks to remove the selected calculated point', () => {
+    const { onRemoveRoutePoint, onRemoveControlPoint } = renderPanel(SELECTED_MIDDLE);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+    expect(onRemoveRoutePoint).toHaveBeenCalledWith(0, 1);
+    expect(onRemoveControlPoint).not.toHaveBeenCalled();
   });
 
   it('shows the hint when the selected point no longer exists', () => {

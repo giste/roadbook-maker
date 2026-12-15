@@ -22,6 +22,12 @@ export interface RoutedSegment {
    * there belongs to the control point.
    */
   readonly geometry: readonly RoutePoint[];
+  /**
+   * Whether the user changed the line by hand: moved, inserted or deleted one of its points.
+   * Routing it again discards those changes, so the editor asks first. It is not saved in
+   * the roadbook file: an opened route has no edited segments.
+   */
+  readonly edited?: boolean;
 }
 
 /** A segment that needs routing, because one of its points changed. */
@@ -112,6 +118,19 @@ export function moveControlPoint(route: Route, id: ControlPointId, position: Geo
       i === index - 1 || i === index ? pendingSegment(segmentWaypoints(segment)) : segment,
     ),
   };
+}
+
+/**
+ * Whether moving or removing the control point `id` would route again a segment whose line
+ * the user edited (see {@link RoutedSegment.edited}), discarding the edits: the segment
+ * that ends at it or the one that starts at it.
+ */
+export function touchesEditedSegment(route: Route, id: ControlPointId): boolean {
+  const index = route.controlPoints.findIndex((point) => point.id === id);
+  if (index === -1) return false;
+  return [route.segments[index - 1], route.segments[index]].some(
+    (segment) => segment?.geometry != null && segment.edited === true,
+  );
 }
 
 /**

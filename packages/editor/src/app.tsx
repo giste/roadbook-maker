@@ -10,6 +10,8 @@ import {
   type ControlPointId,
   type GeoPoint,
   type Route,
+  type RoutePointRef,
+  touchesEditedSegment,
   type WaypointDetails,
   waypointDetails,
 } from '@roadbook-maker/core';
@@ -26,7 +28,11 @@ import {
   type OpenRoadbookError,
   RoadbookFileActions,
 } from './ui/roadbook-file/roadbook-file-actions';
-import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
+import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
+import {
+  ConfirmRemovePointModal,
+  type PointRemovalLosses,
+} from './ui/route/confirm-remove-point-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -57,6 +63,9 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  */
 const HEADER_HEIGHT = 56;
 
+/** Nothing lost: the starting value of what the remove dialog names. */
+const NO_LOSSES: PointRemovalLosses = { waypoint: false, edits: false };
+
 /** The height of the wordmark in the title bar, in pixels as above: the bar's, less a margin. */
 const WORDMARK_HEIGHT = 44;
 
@@ -73,13 +82,16 @@ const SIDE_PANEL_WIDTH = 360;
  * the new end when a point is added or removed).
  *
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
- * clears the selection; dragging a marker moves its point. Clicking a marker selects its
+ * clears the selection; dragging a marker moves its point (after asking, if a segment next to
+ * it has changes made by hand, which routing it again discards), and dragging a calculated point
+ * moves it, keeping its segment's line otherwise. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
- * again, and selects it. Double-clicking a routed line elsewhere makes that place a
- * waypoint, on a new point if needed, and selects it. Picking a waypoint in the side panel's
+ * again, and selects it. Double-clicking a routed line elsewhere inserts a point there, or
+ * takes the point already there, and selects it. Picking a waypoint in the side panel's
  * list selects its point too. Escape clears the selection too. The side panel shows the
- * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
+ * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
+ * made or accepted, or if the route next to it has changes made by hand.
  */
 export function App() {
   // The route and its actions come from the route store (src/state/route-store.ts). App
@@ -91,9 +103,11 @@ export function App() {
   const droppedCount = useRouteStore((state) => state.droppedCount);
   const addControlPoint = useRouteStore((state) => state.addControlPoint);
   const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
+  const moveRoutePoint = useRouteStore((state) => state.moveRoutePoint);
+  const deleteRoutePoint = useRouteStore((state) => state.deleteRoutePoint);
   const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
-  const addWaypointOnLine = useRouteStore((state) => state.addWaypointOnLine);
+  const insertRoutePoint = useRouteStore((state) => state.insertRoutePoint);
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
@@ -103,8 +117,16 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   // Light or dark, from the map theme setting.
   const mapColorScheme = useMapColorScheme();
-  // The control point waiting for the user to confirm its removal, if any.
-  const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
+  // The point waiting for the user to confirm its removal, if any.
+  const [pointToConfirm, setPointToConfirm] = useState<RoutePointRef | null>(null);
+  // The control point move waiting for the user to confirm it, if any.
+  const [moveToConfirm, setMoveToConfirm] = useState<{
+    readonly id: ControlPointId;
+    readonly position: GeoPoint;
+  } | null>(null);
+  // What removing it would lose, for the dialog. It is kept after the answer, so the dialog
+  // does not change its text while it closes.
+  const [removalLosses, setRemovalLosses] = useState<PointRemovalLosses>(NO_LOSSES);
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
@@ -129,6 +151,9 @@ export function App() {
 
   function removeSelected() {
     if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
+    if (selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined) {
+      handleRemoveRoutePoint(selection.segment, selection.index);
+    }
   }
 
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
@@ -187,13 +212,20 @@ export function App() {
     setSelection({ kind: 'routePoint', segment, index, position });
   }
 
-  // A double-click on a line, away from its points, makes that place a waypoint and selects
-  // its point, so the side panel shows it.
+  // A double-click on a line, away from its points, inserts a point there and selects it, so
+  // it can be dragged, or double-clicked to make it a waypoint. Near a point, it selects that
+  // point instead.
   function handleLineDoubleClick(id: string, position: GeoPoint) {
     const line = lines.find((candidate) => candidate.id === id);
     if (line === undefined) return;
-    const placed = addWaypointOnLine(line.segment, position);
-    if (placed !== undefined) setSelection({ kind: 'routePoint', ...placed });
+    const placed = insertRoutePoint(line.segment, position);
+    if (placed === undefined) return;
+    const { at } = placed;
+    setSelection(
+      at.kind === 'controlPoint'
+        ? { kind: 'controlPoint', id: at.id }
+        : { kind: 'routePoint', segment: at.segment, index: at.index, position: placed.position },
+    );
   }
 
   // Picking a waypoint in the list selects its point, as a click on the map does.
@@ -207,16 +239,45 @@ export function App() {
 
   /**
    * Removes a control point, after asking if it is a waypoint the user made, which goes
-   * with it. An automatic waypoint (at an end) goes without asking: the route made it.
+   * with it, or if a segment next to it has changes made by hand, which are discarded. An
+   * automatic waypoint (at an end) goes without asking: the route made it.
    */
   function handleRemoveControlPoint(id: ControlPointId) {
     const point = controlPoints.find((candidate) => candidate.id === id);
-    if (point?.waypoint === undefined || point.waypoint.automatic) removeNow(id);
-    else setPointToConfirm(id);
+    removeOrAsk(
+      { kind: 'controlPoint', id },
+      {
+        waypoint: point?.waypoint !== undefined && !point.waypoint.automatic,
+        edits: touchesEditedSegment(route, id),
+      },
+    );
   }
 
-  function removeNow(id: ControlPointId) {
-    removeControlPoint(id);
+  /**
+   * Removes a calculated point, after asking if it is a waypoint, which goes with it. A
+   * proposed waypoint goes without asking: the user never accepted it.
+   */
+  function handleRemoveRoutePoint(segment: number, index: number) {
+    const waypoint = route.segments[segment]?.geometry?.[index]?.waypoint;
+    removeOrAsk(
+      { kind: 'calculated', segment, index },
+      { waypoint: waypoint !== undefined && waypoint.status !== 'proposed', edits: false },
+    );
+  }
+
+  /** Removes the point now if it loses nothing the user made, or asks first. */
+  function removeOrAsk(at: RoutePointRef, losses: PointRemovalLosses) {
+    if (!losses.waypoint && !losses.edits) {
+      removeNow(at);
+      return;
+    }
+    setRemovalLosses(losses);
+    setPointToConfirm(at);
+  }
+
+  function removeNow(at: RoutePointRef) {
+    if (at.kind === 'controlPoint') removeControlPoint(at.id);
+    else deleteRoutePoint(at.segment, at.index);
     setSelection(null);
   }
 
@@ -229,9 +290,27 @@ export function App() {
     if (bounds !== undefined) setFocusBounds(bounds);
   }
 
+  // A dropped marker moves its control point, after asking if that discards changes made by
+  // hand to a segment next to it. Until then the marker stays where it was.
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
-    moveControlPoint(controlPointId(id), position);
+    const pointId = controlPointId(id);
+    if (touchesEditedSegment(route, pointId)) setMoveToConfirm({ id: pointId, position });
+    else moveControlPoint(pointId, position);
+  }
+
+  // A dropped calculated point moves, and its segment stays routed. If it was selected, it
+  // stays selected: the selection follows it to its new position.
+  function handlePointDragEnd(id: string, position: GeoPoint) {
+    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    if (point === undefined) return;
+    const { segment, index } = point;
+    moveRoutePoint(segment, index, position);
+    setSelection((current) =>
+      current?.kind === 'routePoint' && current.segment === segment && current.index === index
+        ? { ...current, position }
+        : current,
+    );
   }
 
   return (
@@ -272,6 +351,7 @@ export function App() {
               route={route}
               selection={selection}
               onRemoveControlPoint={handleRemoveControlPoint}
+              onRemoveRoutePoint={handleRemoveRoutePoint}
               onClearSelection={() => {
                 setSelection(null);
               }}
@@ -310,16 +390,28 @@ export function App() {
           onMarkerDoubleClick={handleMarkerDoubleClick}
           onPointDoubleClick={handlePointDoubleClick}
           onLineDoubleClick={handleLineDoubleClick}
+          onPointDragEnd={handlePointDragEnd}
         />
       </AppShell.Main>
-      <ConfirmRemoveWaypointModal
+      <ConfirmRemovePointModal
         opened={pointToConfirm !== null}
+        losses={removalLosses}
         onConfirm={() => {
           if (pointToConfirm !== null) removeNow(pointToConfirm);
           setPointToConfirm(null);
         }}
         onCancel={() => {
           setPointToConfirm(null);
+        }}
+      />
+      <ConfirmMovePointModal
+        opened={moveToConfirm !== null}
+        onConfirm={() => {
+          if (moveToConfirm !== null) moveControlPoint(moveToConfirm.id, moveToConfirm.position);
+          setMoveToConfirm(null);
+        }}
+        onCancel={() => {
+          setMoveToConfirm(null);
         }}
       />
     </AppShell>

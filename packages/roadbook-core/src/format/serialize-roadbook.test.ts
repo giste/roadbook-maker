@@ -103,6 +103,15 @@ describe('serializeRoute', () => {
     expect(serializeRoute(route)).not.toContain(stray.id);
   });
 
+  it('does not save whether the user edited a line', () => {
+    const edited: Route = {
+      ...ROUTED_ROUTE,
+      segments: ROUTED_ROUTE.segments.map((segment) => ({ ...segment, edited: true })),
+    };
+
+    expect(serializeRoute(edited)).toBe(serializeRoute(ROUTED_ROUTE));
+  });
+
   it('indents the text', () => {
     expect(serializeRoute(EMPTY_ROUTE)).toContain('\n  "version": 1,');
   });

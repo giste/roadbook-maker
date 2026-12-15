@@ -414,6 +414,25 @@ describe('MapView', () => {
     expect(onMarkerDragEnd).toHaveBeenCalledWith('toledo', { lon: -4, lat: 39.9 });
   });
 
+  it('puts a dropped marker back where it is given, until the parent moves it', () => {
+    renderWithProviders(
+      <MapView
+        baseMap={DEFAULT_BASE_MAP}
+        initialBounds={BOUNDS}
+        markers={[MADRID, TOLEDO]}
+        onMarkerDragEnd={vi.fn()}
+      />,
+    );
+    loadMap();
+
+    FakeMarker.placed()[1]?.drop(lngLat(-4.1, 39.8));
+
+    expect(placedPositions()).toEqual([
+      [-3.7, 40.4],
+      [-4.0, 39.9],
+    ]);
+  });
+
   it('logs a dropped marker outside valid coordinates and does not report it', () => {
     const onMarkerDragEnd = vi.fn();
     const { logger } = renderWithProviders(
@@ -1227,6 +1246,138 @@ describe('MapView', () => {
 
         expect(onPointClick).not.toHaveBeenCalled();
         expect(onMapClick).toHaveBeenCalledOnce();
+      });
+    });
+
+    describe('dragging', () => {
+      /** A MapLibre mouse event at pixel `x`, `y` of the map, and at `lng`, `lat`. */
+      function mouseEvent(x: number, y: number, lng = -3.9, lat = 40.0) {
+        return {
+          ...clickEvent({ lng, lat }),
+          point: { x, y },
+          preventDefault: vi.fn(),
+        };
+      }
+
+      /** Where the points source draws point `id`, as `[lon, lat]`. */
+      function drawnAt(map: FakeMapLibreMap | undefined, id: string) {
+        const data = map?.sources.get('map-view-points')?.data as {
+          features: { id: string; geometry: { coordinates: number[] } }[];
+        };
+        return data.features.find((feature) => feature.id === id)?.geometry.coordinates;
+      }
+
+      /**
+       * Renders the map with the points and a fake `onPointDragEnd`, loads it, zoomed in, and
+       * draws point `p2` under the mouse.
+       */
+      function renderDraggable() {
+        const onPointDragEnd = vi.fn();
+        renderWithProviders(
+          <MapView
+            baseMap={DEFAULT_BASE_MAP}
+            initialBounds={BOUNDS}
+            points={POINTS}
+            onPointDragEnd={onPointDragEnd}
+          />,
+        );
+        loadMap();
+        const map = FakeMapLibreMap.instances[0];
+        if (map !== undefined) {
+          map.zoom = 15;
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p2', emphasized: false } },
+          ];
+        }
+        return { map, onPointDragEnd };
+      }
+
+      it('stops the map from panning when the mouse is pressed on a point', () => {
+        const { map } = renderDraggable();
+        const down = mouseEvent(100, 100);
+
+        map?.fire('mousedown', down);
+
+        expect(down.preventDefault).toHaveBeenCalled();
+      });
+
+      it('moves the point with the mouse, and reports where it is dropped', () => {
+        const { map, onPointDragEnd } = renderDraggable();
+
+        map?.fire('mousedown', mouseEvent(100, 100));
+        map?.fire('mousemove', mouseEvent(120, 100, -3.8, 40.1));
+
+        expect(drawnAt(map, 'p2')).toEqual([-3.8, 40.1]);
+        expect(map?.canvas.style.cursor).toBe('grabbing');
+
+        map?.fire('mouseup', mouseEvent(130, 100, -3.75, 40.2));
+
+        expect(onPointDragEnd).toHaveBeenCalledWith('p2', at(-3.75, 40.2));
+      });
+
+      it('draws the point as given again once dropped', () => {
+        const { map } = renderDraggable();
+        const given = drawnAt(map, 'p2');
+
+        map?.fire('mousedown', mouseEvent(100, 100));
+        map?.fire('mousemove', mouseEvent(120, 100, -3.8, 40.1));
+        map?.fire('mouseup', mouseEvent(120, 100, -3.8, 40.1));
+
+        expect(drawnAt(map, 'p2')).toEqual(given);
+      });
+
+      it('does not drag a point the mouse barely moved on, which is a click', () => {
+        const { map, onPointDragEnd } = renderDraggable();
+        const given = drawnAt(map, 'p2');
+
+        map?.fire('mousedown', mouseEvent(100, 100));
+        map?.fire('mousemove', mouseEvent(102, 101, -3.8, 40.1));
+        map?.fire('mouseup', mouseEvent(102, 101, -3.8, 40.1));
+
+        expect(drawnAt(map, 'p2')).toEqual(given);
+        expect(onPointDragEnd).not.toHaveBeenCalled();
+      });
+
+      it('puts the point back, reporting nothing, when the mouse leaves the map', () => {
+        const { map, onPointDragEnd } = renderDraggable();
+        const given = drawnAt(map, 'p2');
+
+        map?.fire('mousedown', mouseEvent(100, 100));
+        map?.fire('mousemove', mouseEvent(120, 100, -3.8, 40.1));
+        map?.fire('mouseout', mouseEvent(500, 100));
+        map?.fire('mouseup', mouseEvent(120, 100, -3.8, 40.1));
+
+        expect(drawnAt(map, 'p2')).toEqual(given);
+        expect(onPointDragEnd).not.toHaveBeenCalled();
+      });
+
+      it('lets the map pan when the mouse is pressed away from the points', () => {
+        const { map } = renderDraggable();
+        if (map !== undefined) map.renderedFeatures = [];
+        const down = mouseEvent(100, 100);
+
+        map?.fire('mousedown', down);
+
+        expect(down.preventDefault).not.toHaveBeenCalled();
+      });
+
+      it('drags no point when onPointDragEnd is not given', () => {
+        renderWithProviders(
+          <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} points={POINTS} />,
+        );
+        loadMap();
+        const map = FakeMapLibreMap.instances[0];
+        if (map !== undefined) {
+          map.zoom = 15;
+          map.renderedFeatures = [
+            { layer: { id: 'map-view-points' }, properties: { id: 'p2', emphasized: false } },
+          ];
+        }
+        const down = mouseEvent(100, 100);
+
+        map?.fire('mousedown', down);
+
+        expect(down.preventDefault).not.toHaveBeenCalled();
       });
     });
   });

@@ -34,6 +34,8 @@ export interface SidePanelProps {
   readonly selection: Selection;
   /** Called to remove a control point. */
   readonly onRemoveControlPoint: (id: ControlPointId) => void;
+  /** Called to remove a calculated point, by its segment and its place in that line. */
+  readonly onRemoveRoutePoint: (segment: number, index: number) => void;
   /** Called to clear the selection. */
   readonly onClearSelection: () => void;
   /** Called to mark a point as a waypoint. */
@@ -54,6 +56,7 @@ export function SidePanel({
   route,
   selection,
   onRemoveControlPoint,
+  onRemoveRoutePoint,
   onClearSelection,
   onSetWaypoint,
   onRemoveWaypoint,
@@ -113,6 +116,15 @@ export function SidePanel({
             }}
             onRemove={onRemoveWaypoint}
             onAccept={onAcceptWaypoint}
+          />
+          {/* As for a control point: the secondary role, a routine edit. */}
+          <IconAction
+            label={t('removeRoutePoint')}
+            icon={IconTrash}
+            color="secondary"
+            onClick={() => {
+              onRemoveRoutePoint(segment, index);
+            }}
           />
         </Group>
       </Stack>

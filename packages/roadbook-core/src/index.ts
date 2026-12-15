@@ -15,6 +15,12 @@ export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point'
 export { type GeoBounds, routeBounds } from './domain/route-bounds';
 export { type RoutePoint } from './domain/route-point';
 export {
+  deleteRoutePoint,
+  insertRoutePoint,
+  type InsertedRoutePoint,
+  moveRoutePoint,
+} from './domain/route-point-edits';
+export {
   confirmWaypoint,
   droppedWaypoints,
   ensureEndWaypoints,
@@ -23,7 +29,6 @@ export {
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
-  setWaypointOnLine,
   waypointAt,
 } from './domain/route-waypoints';
 export {
@@ -39,6 +44,7 @@ export {
   type Segment,
   type SegmentEnds,
   setSegmentGeometry,
+  touchesEditedSegment,
   WAYPOINT_MATCH_METRES,
   type WaypointProposals,
 } from './domain/route';

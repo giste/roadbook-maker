@@ -61,6 +61,7 @@
     "removeWaypoint": "Quitar waypoint",
     "endsAreWaypoints": "La salida y la llegada siempre son waypoints.",
     "removeControlPoint": "Quitar punto",
+    "removeRoutePoint": "Quitar punto",
     "clearSelection": "Quitar selección",
     "review": {
       "title": "Este waypoint se ha movido",
@@ -82,9 +83,18 @@
       "serviceError": "El servicio de rutas ha fallado. Mueve uno de los puntos para volver a intentarlo."
     }
   },
-  "confirmRemoveWaypoint": {
-    "title": "¿Quitar este waypoint?",
-    "message": "Este punto de control es un waypoint. Si lo quitas, también se quita su waypoint.",
+  "confirmMovePoint": {
+    "title": "¿Calcular la ruta de nuevo?",
+    "message": "Has cambiado a mano la ruta junto a este punto. Si lo mueves, esa ruta se calcula de nuevo y se pierden esos cambios.",
+    "cancel": "Cancelar",
+    "confirm": "Mover"
+  },
+  "confirmRemovePoint": {
+    "titleWaypoint": "¿Quitar este waypoint?",
+    "titlePoint": "¿Quitar este punto?",
+    "waypoint": "Este punto es un waypoint. Si lo quitas, también se quita su waypoint.",
+    "edits": "Has cambiado a mano la ruta junto a este punto. Si lo quitas, se pierden esos cambios.",
+    "waypointAndEdits": "Este punto es un waypoint y has cambiado a mano la ruta junto a él. Si lo quitas, también se quita su waypoint y se pierden esos cambios.",
     "cancel": "Cancelar",
     "confirm": "Quitar"
   },
