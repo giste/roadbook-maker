@@ -27,7 +27,6 @@ import {
   type SegmentEnds,
   setSegmentGeometry,
   setWaypoint,
-  setWaypointOnLine,
   waypointAt,
   waypointId,
   type WaypointId,
@@ -37,10 +36,9 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { IdGenerator } from '../ports/id-generator';
 import type { RoutedPath } from '../routing/routing-service';
 
-/** A calculated point: its segment, its place in that segment's line, and its position. */
-export interface PlacedRoutePoint {
-  readonly segment: number;
-  readonly index: number;
+/** A point of the route, and where it is, so the caller can select it. */
+export interface PlacedPoint {
+  readonly at: RoutePointRef;
   readonly position: GeoPoint;
 }
 
@@ -71,17 +69,9 @@ export interface RouteState {
    * @returns The new point, or the one already there (a control point at an end of the
    *   line), or `undefined` if the segment needs routing.
    */
-  readonly insertRoutePoint: (segment: number, position: GeoPoint) => RoutePointRef | undefined;
+  readonly insertRoutePoint: (segment: number, position: GeoPoint) => PlacedPoint | undefined;
   /** Makes a point a waypoint, with a new id. */
   readonly setWaypoint: (at: RoutePointRef) => void;
-  /**
-   * Makes the place of a routed segment's line nearest to `position` a waypoint, with a new
-   * id: on the point there, or on a new point if there is none.
-   *
-   * @returns The point that became the waypoint, or `undefined` if none did: the segment
-   *   needs routing, or that place is an end of the line or already a waypoint.
-   */
-  readonly addWaypointOnLine: (segment: number, position: GeoPoint) => PlacedRoutePoint | undefined;
   /** Turns a waypoint back into a plain point. */
   readonly removeWaypoint: (id: WaypointId) => void;
   /**
@@ -168,22 +158,18 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
       insertRoutePoint: (segment, position) => {
         const inserted = insertRoutePoint(get().route, segment, position);
         if (inserted === undefined) return undefined;
-        set({ route: inserted.route });
-        return inserted.at;
+        const { route, at } = inserted;
+        set({ route });
+        const point =
+          at.kind === 'controlPoint'
+            ? route.controlPoints.find((candidate) => candidate.id === at.id)
+            : route.segments[at.segment]?.geometry?.[at.index];
+        return point === undefined ? undefined : { at, position: point.position };
       },
 
       setWaypoint: (at) => {
         const waypoint = createWaypoint(waypointId(newId()));
         updateRoute((route) => setWaypoint(route, at, waypoint));
-      },
-
-      addWaypointOnLine: (segment, position) => {
-        const waypoint = createWaypoint(waypointId(newId()));
-        updateRoute((route) => setWaypointOnLine(route, segment, position, waypoint));
-        const line = get().route.segments[segment]?.geometry ?? [];
-        const index = line.findIndex((point) => point.waypoint?.id === waypoint.id);
-        const point = line[index];
-        return point === undefined ? undefined : { segment, index, position: point.position };
       },
 
       removeWaypoint: (id) => {

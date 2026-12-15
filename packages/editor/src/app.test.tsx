@@ -773,7 +773,7 @@ describe('App', () => {
     }
   });
 
-  it('adds a waypoint where a line is double-clicked, and selects it', async () => {
+  it('inserts a plain point where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();
       // The routed line, under the next double-click instead of the point.
@@ -789,7 +789,7 @@ describe('App', () => {
 
       // A new point between the first control point and the calculated one.
       expect(pointProperties()).toMatchObject([
-        { emphasized: true, selected: true },
+        { emphasized: false, selected: true },
         { emphasized: false, selected: false },
       ]);
     } finally {

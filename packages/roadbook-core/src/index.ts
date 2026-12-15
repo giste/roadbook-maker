@@ -29,7 +29,6 @@ export {
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
-  setWaypointOnLine,
   waypointAt,
 } from './domain/route-waypoints';
 export {

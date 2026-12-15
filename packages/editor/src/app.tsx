@@ -78,8 +78,8 @@ const SIDE_PANEL_WIDTH = 360;
  * moves it, keeping its segment's line otherwise. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
- * again, and selects it. Double-clicking a routed line elsewhere makes that place a
- * waypoint, on a new point if needed, and selects it. Picking a waypoint in the side panel's
+ * again, and selects it. Double-clicking a routed line elsewhere inserts a point there, or
+ * takes the point already there, and selects it. Picking a waypoint in the side panel's
  * list selects its point too. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
  * made or accepted.
@@ -98,7 +98,7 @@ export function App() {
   const deleteRoutePoint = useRouteStore((state) => state.deleteRoutePoint);
   const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
-  const addWaypointOnLine = useRouteStore((state) => state.addWaypointOnLine);
+  const insertRoutePoint = useRouteStore((state) => state.insertRoutePoint);
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
@@ -195,13 +195,20 @@ export function App() {
     setSelection({ kind: 'routePoint', segment, index, position });
   }
 
-  // A double-click on a line, away from its points, makes that place a waypoint and selects
-  // its point, so the side panel shows it.
+  // A double-click on a line, away from its points, inserts a point there and selects it, so
+  // it can be dragged, or double-clicked to make it a waypoint. Near a point, it selects that
+  // point instead.
   function handleLineDoubleClick(id: string, position: GeoPoint) {
     const line = lines.find((candidate) => candidate.id === id);
     if (line === undefined) return;
-    const placed = addWaypointOnLine(line.segment, position);
-    if (placed !== undefined) setSelection({ kind: 'routePoint', ...placed });
+    const placed = insertRoutePoint(line.segment, position);
+    if (placed === undefined) return;
+    const { at } = placed;
+    setSelection(
+      at.kind === 'controlPoint'
+        ? { kind: 'controlPoint', id: at.id }
+        : { kind: 'routePoint', segment: at.segment, index: at.index, position: placed.position },
+    );
   }
 
   // Picking a waypoint in the list selects its point, as a click on the map does.

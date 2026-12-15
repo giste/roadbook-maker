@@ -186,7 +186,7 @@ const LINE_HIT_PIXELS = 4;
  */
 const CURSOR_OVER_POINT = 'pointer';
 
-/** The cursor over a line that can be double-clicked: an arrow with a +, to add a waypoint. */
+/** The cursor over a line that can be double-clicked: an arrow with a +, to add a point. */
 const CURSOR_OVER_LINE = 'copy';
 
 /**

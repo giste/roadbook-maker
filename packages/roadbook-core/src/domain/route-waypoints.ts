@@ -2,10 +2,8 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import type { GeoPoint } from './geo-point';
 import { type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
-import { insertRoutePoint } from './route-point-edits';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
 /**
@@ -86,30 +84,6 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
       s === segment ? withPoint(segment, at.index, { ...point, waypoint }) : s,
     ),
   };
-}
-
-/**
- * Marks a place anywhere on a routed segment's line as a waypoint, such as a petrol station
- * on a straight road with no calculated point there. The place is found as with
- * {@link insertRoutePoint}: the point within `POINT_SNAP_METRES` gets the waypoint, as
- * with {@link setWaypoint}; if there is none, a new calculated point is inserted there.
- *
- * @param segment - The index of the segment.
- * @param position - Where the user pointed, such as a double-click near the line.
- * @param waypoint - The new waypoint, for example from `createWaypoint`.
- * @returns A new route, or `route` itself if there is no such routed segment, the place is
- *   at an end of the line (whose waypoint belongs to the control point), or its point is
- *   already a waypoint. Only the touched segment is a new object.
- */
-export function setWaypointOnLine(
-  route: Route,
-  segment: number,
-  position: GeoPoint,
-  waypoint: Waypoint,
-): Route {
-  const inserted = insertRoutePoint(route, segment, position);
-  if (inserted === undefined || inserted.at.kind === 'controlPoint') return route;
-  return setWaypoint(inserted.route, inserted.at, waypoint);
 }
 
 /**
