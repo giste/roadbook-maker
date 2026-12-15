@@ -12,7 +12,7 @@ import {
   type Route,
   setSegmentGeometry,
 } from './route';
-import { deleteRoutePoint, moveRoutePoint } from './route-point-edits';
+import { deleteRoutePoint, insertRoutePoint, moveRoutePoint } from './route-point-edits';
 import { setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
@@ -145,5 +145,63 @@ describe('deleteRoutePoint', () => {
     const route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
     expect(deleteRoutePoint(route, 0, 1)).toBe(route);
+  });
+});
+
+describe('insertRoutePoint', () => {
+  // Segment 0 runs east along latitude 40.4 from A through (-3.69, 40.4) and (-3.68, 40.4),
+  // then on to B. 0.00001 degrees of latitude is about 1.1 m.
+
+  it('inserts a plain point on the line, between two points', () => {
+    // About 11 m north of the line, halfway between A and the first inner point.
+    const result = insertRoutePoint(routedRoute(), 0, at(-3.695, 40.4001));
+
+    const line = result?.route.segments[0]?.geometry;
+    const inserted = line?.[1];
+    expect(line).toHaveLength(5);
+    expect(inserted?.waypoint).toBeUndefined();
+    expect(inserted?.position.lon).toBeCloseTo(-3.695, 6);
+    expect(inserted?.position.lat).toBeCloseTo(40.4, 6);
+    expect(result?.at).toEqual({ kind: 'calculated', segment: 0, index: 1 });
+  });
+
+  it('keeps the segment routed and leaves the other segments as they were', () => {
+    const route = routedRoute();
+
+    const result = insertRoutePoint(route, 0, at(-3.695, 40.4001));
+
+    expect(result?.route.segments[1]).toBe(route.segments[1]);
+    expect(result?.route.controlPoints).toBe(route.controlPoints);
+    expect(result === undefined ? undefined : pendingSegments(result.route)).toEqual([]);
+  });
+
+  it('gives the inner point within the snap distance, inserting none', () => {
+    const route = routedRoute();
+
+    const result = insertRoutePoint(route, 0, at(-3.69, 40.40005));
+
+    expect(result?.route).toBe(route);
+    expect(result?.at).toEqual({ kind: 'calculated', segment: 0, index: 1 });
+  });
+
+  it('gives the control point at an end of the line, inserting none', () => {
+    const route = routedRoute();
+
+    expect(insertRoutePoint(route, 0, at(-3.7, 40.4))).toEqual({
+      route,
+      at: { kind: 'controlPoint', id: A.id },
+    });
+    // On segment 1, near its last point: C.
+    expect(insertRoutePoint(route, 1, at(-3.5, 40.60001))?.at).toEqual({
+      kind: 'controlPoint',
+      id: C.id,
+    });
+  });
+
+  it('is undefined for a segment that needs routing or does not exist', () => {
+    const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+
+    expect(insertRoutePoint(pending, 0, at(-3.65, 40.45))).toBeUndefined();
+    expect(insertRoutePoint(routedRoute(), 5, at(-3.65, 40.45))).toBeUndefined();
   });
 });

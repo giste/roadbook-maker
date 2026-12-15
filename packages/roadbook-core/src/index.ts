@@ -14,7 +14,12 @@ export { type ControlPoint, controlPointId, type ControlPointId } from './domain
 export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
 export { type GeoBounds, routeBounds } from './domain/route-bounds';
 export { type RoutePoint } from './domain/route-point';
-export { deleteRoutePoint, moveRoutePoint } from './domain/route-point-edits';
+export {
+  deleteRoutePoint,
+  insertRoutePoint,
+  type InsertedRoutePoint,
+  moveRoutePoint,
+} from './domain/route-point-edits';
 export {
   confirmWaypoint,
   droppedWaypoints,
