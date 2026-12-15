@@ -73,7 +73,8 @@ const SIDE_PANEL_WIDTH = 360;
  * the new end when a point is added or removed).
  *
  * A click on the map adds a control point at the end of the route, drawn as a marker, and
- * clears the selection; dragging a marker moves its point. Clicking a marker selects its
+ * clears the selection; dragging a marker moves its point, and dragging a calculated point
+ * moves it, keeping its segment's line otherwise. Clicking a marker selects its
  * point, or clears the selection if it was selected; clicking a calculated point of the
  * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
  * again, and selects it. Double-clicking a routed line elsewhere makes that place a
@@ -91,6 +92,7 @@ export function App() {
   const droppedCount = useRouteStore((state) => state.droppedCount);
   const addControlPoint = useRouteStore((state) => state.addControlPoint);
   const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
+  const moveRoutePoint = useRouteStore((state) => state.moveRoutePoint);
   const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
   const addWaypointOnLine = useRouteStore((state) => state.addWaypointOnLine);
@@ -234,6 +236,20 @@ export function App() {
     moveControlPoint(controlPointId(id), position);
   }
 
+  // A dropped calculated point moves, and its segment stays routed. If it was selected, it
+  // stays selected: the selection follows it to its new position.
+  function handlePointDragEnd(id: string, position: GeoPoint) {
+    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    if (point === undefined) return;
+    const { segment, index } = point;
+    moveRoutePoint(segment, index, position);
+    setSelection((current) =>
+      current?.kind === 'routePoint' && current.segment === segment && current.index === index
+        ? { ...current, position }
+        : current,
+    );
+  }
+
   return (
     // AppShell lays out the page: a fixed header, a panel on the left (the navbar), and a
     // main area for the map. Breakpoint 0: the panel stays beside the map on every screen.
@@ -310,6 +326,7 @@ export function App() {
           onMarkerDoubleClick={handleMarkerDoubleClick}
           onPointDoubleClick={handlePointDoubleClick}
           onLineDoubleClick={handleLineDoubleClick}
+          onPointDragEnd={handlePointDragEnd}
         />
       </AppShell.Main>
       <ConfirmRemoveWaypointModal

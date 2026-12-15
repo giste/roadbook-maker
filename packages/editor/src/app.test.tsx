@@ -696,6 +696,43 @@ describe('App', () => {
     }
   });
 
+  it('moves a calculated point when it is dragged, keeping it selected', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      const mouse = (x: number, lng: number, lat: number) => ({
+        ...clickEvent(lng, lat),
+        point: { x, y: 100 },
+        preventDefault: vi.fn(),
+      });
+      // The position of each point drawn on the map.
+      const drawnPositions = () =>
+        (
+          map?.getSource('map-view-points')?.data as {
+            features: { geometry: { coordinates: number[] } }[];
+          }
+        ).features.map((feature) => feature.geometry.coordinates);
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      act(() => {
+        map?.fire('mousedown', mouse(100, -3.65, 40.45));
+        map?.fire('mousemove', mouse(140, -3.64, 40.46));
+        map?.fire('mouseup', mouse(140, -3.64, 40.46));
+      });
+
+      expect(drawnPositions()).toEqual([[-3.64, 40.46]]);
+      expect(pointProperties()).toMatchObject([{ selected: true }]);
+      // The segment keeps its line: no new routing request.
+      expect(map?.getSource('map-view-lines')?.data).toMatchObject({
+        features: [{ properties: { dashed: false } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('adds a waypoint where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();
