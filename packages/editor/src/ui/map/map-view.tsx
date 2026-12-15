@@ -123,6 +123,12 @@ export interface MapViewProps {
    * where the user clicked, near the line, not exactly on it.
    */
   readonly onLineDoubleClick?: (id: string, position: GeoPoint) => void;
+  /**
+   * Called with a point's id and new position when the user drops it after dragging it,
+   * where it is shown. Points can be dragged only when it is given. While it is dragged, only
+   * the point moves; the parent then gives it its new position, with the lines.
+   */
+  readonly onPointDragEnd?: (id: string, position: GeoPoint) => void;
 }
 
 /**
@@ -161,6 +167,15 @@ const POINTS_FULL_SIZE_FROM_ZOOM = 15;
  * near one counts.
  */
 const POINT_HIT_PIXELS = 6;
+
+/**
+ * How far the mouse must move, in pixels, with the button down on a point, before the point
+ * is dragged. Less is a click, as MapLibre's own click tolerance, so a click never moves it.
+ */
+const POINT_DRAG_PIXELS = 3;
+
+/** The cursor while a point is dragged, as while the map is: a closed hand. */
+const CURSOR_WHILE_DRAGGING = 'grabbing';
 
 /** How far from a line, in pixels, a double-click still hits it. */
 const LINE_HIT_PIXELS = 4;
@@ -293,6 +308,26 @@ function pointsData(points: readonly MapPoint[], selectedId: string | undefined)
         coordinates: [point.position.lon, point.position.lat],
       },
     })),
+  };
+}
+
+/**
+ * {@link pointsData}, with the point `movedId` at `lngLat` instead, while the user drags it.
+ */
+function pointsDataWithMoved(
+  points: readonly MapPoint[],
+  selectedId: string | undefined,
+  movedId: string,
+  lngLat: LngLat,
+) {
+  const data = pointsData(points, selectedId);
+  return {
+    ...data,
+    features: data.features.map((feature) =>
+      feature.id === movedId
+        ? { ...feature, geometry: { ...feature.geometry, coordinates: [lngLat.lng, lngLat.lat] } }
+        : feature,
+    ),
   };
 }
 
@@ -459,8 +494,8 @@ function createMarkerElement(
  * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
  * marker or a point calls `onMarkerDoubleClick` or `onPointDoubleClick`, and double-clicking
  * a line elsewhere calls `onLineDoubleClick`; none of them zooms.
- * Dropping a dragged marker calls `onMarkerDragEnd`; the parent then gives the marker its
- * new position.
+ * Dropping a dragged marker calls `onMarkerDragEnd`, and a dragged point `onPointDragEnd`;
+ * the parent then gives it its new position.
  *
  * Errors that MapLibre reports (for example a style or tiles that cannot be loaded) are
  * logged through the logger of the nearest `LoggerProvider`.
@@ -482,6 +517,7 @@ export function MapView({
   onMarkerDoubleClick,
   onPointDoubleClick,
   onLineDoubleClick,
+  onPointDragEnd,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // The map once it has loaded, so the effect that draws the markers can use it.
@@ -554,10 +590,24 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onLineDoubleClick?.(id, position);
   });
+  const handlePointDragEnd = useEffectEvent((id: string, lngLat: LngLat) => {
+    const position = toGeoPoint(lngLat);
+    if (position !== null) onPointDragEnd?.(id, position);
+  });
+  // Whether a point under the mouse can be dragged now.
+  const canDragPoints = useEffectEvent(() => onPointDragEnd !== undefined);
+  // The points as they are given, with `movedId` at `lngLat` while it is dragged, or as given
+  // if absent, once it is dropped.
+  const currentPointsData = useEffectEvent((moved?: { id: string; lngLat: LngLat }) =>
+    moved === undefined
+      ? pointsData(points ?? [], selectedPointId)
+      : pointsDataWithMoved(points ?? [], selectedPointId, moved.id, moved.lngLat),
+  );
   // The cursor for the mouse at `event`: over a point or a line only when they react to it.
   // An empty string leaves the map's own cursor, from map-view.css.
   const cursorAt = useEffectEvent((map: MapLibreMap, event: MapMouseEvent) => {
-    if (onPointClick !== undefined && pointAt(map, event) !== undefined) return CURSOR_OVER_POINT;
+    const overPoint = onPointClick !== undefined || onPointDragEnd !== undefined;
+    if (overPoint && pointAt(map, event) !== undefined) return CURSOR_OVER_POINT;
     if (onLineDoubleClick !== undefined && lineAt(map, event) !== undefined) {
       return CURSOR_OVER_LINE;
     }
@@ -620,9 +670,46 @@ export function MapView({
       }, MAP_CLICK_DELAY_MS);
       pendingClicks.add(timer);
     });
+    // The point the user pressed the mouse button on, while it is down: where it was pressed,
+    // and whether it has moved past POINT_DRAG_PIXELS, which makes it a drag.
+    let pointDrag: { id: string; x: number; y: number; dragging: boolean } | null = null;
+    map.on('mousedown', (event) => {
+      if (!canDragPoints()) return;
+      const id = pointAt(map, event);
+      if (id === undefined) return;
+      // Stops MapLibre from panning the map while the point is dragged.
+      event.preventDefault();
+      pointDrag = { id, x: event.point.x, y: event.point.y, dragging: false };
+    });
     // A cheap query around the mouse, as for clicks, on every move over the map.
     map.on('mousemove', (event) => {
+      const drag = pointDrag;
+      if (drag === null) {
+        map.getCanvas().style.cursor = cursorAt(map, event);
+        return;
+      }
+      const moved = Math.hypot(event.point.x - drag.x, event.point.y - drag.y);
+      if (!drag.dragging && moved < POINT_DRAG_PIXELS) return;
+      drag.dragging = true;
+      map.getCanvas().style.cursor = CURSOR_WHILE_DRAGGING;
+      const data = currentPointsData({ id: drag.id, lngLat: event.lngLat });
+      void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(data);
+    });
+    map.on('mouseup', (event) => {
+      const drag = pointDrag;
+      pointDrag = null;
+      if (drag?.dragging !== true) return;
       map.getCanvas().style.cursor = cursorAt(map, event);
+      // Back to the points as given, in case the parent keeps the point where it was.
+      void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(currentPointsData());
+      handlePointDragEnd(drag.id, event.lngLat);
+    });
+    // A point dropped off the map, where the map gets no mouseup, goes back where it was.
+    map.on('mouseout', () => {
+      if (pointDrag?.dragging === true) {
+        void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(currentPointsData());
+      }
+      pointDrag = null;
     });
     map.on('dblclick', (event) => {
       // The two clicks of a double-click are not map clicks.
