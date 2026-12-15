@@ -83,9 +83,12 @@
       "serviceError": "The routing service failed. Move one of the points to try again."
     }
   },
-  "confirmRemoveWaypoint": {
-    "title": "Remove this waypoint?",
-    "message": "This point is a waypoint. Removing it also removes its waypoint.",
+  "confirmRemovePoint": {
+    "titleWaypoint": "Remove this waypoint?",
+    "titlePoint": "Remove this point?",
+    "waypoint": "This point is a waypoint. Removing it also removes its waypoint.",
+    "edits": "You changed the route next to this point by hand. Removing it discards those changes.",
+    "waypointAndEdits": "This point is a waypoint, and you changed the route next to it by hand. Removing it also removes its waypoint and discards those changes.",
     "cancel": "Cancel",
     "confirm": "Remove"
   },

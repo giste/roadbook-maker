@@ -83,9 +83,12 @@
       "serviceError": "El servicio de rutas ha fallado. Mueve uno de los puntos para volver a intentarlo."
     }
   },
-  "confirmRemoveWaypoint": {
-    "title": "¿Quitar este waypoint?",
-    "message": "Este punto es un waypoint. Si lo quitas, también se quita su waypoint.",
+  "confirmRemovePoint": {
+    "titleWaypoint": "¿Quitar este waypoint?",
+    "titlePoint": "¿Quitar este punto?",
+    "waypoint": "Este punto es un waypoint. Si lo quitas, también se quita su waypoint.",
+    "edits": "Has cambiado a mano la ruta junto a este punto. Si lo quitas, se pierden esos cambios.",
+    "waypointAndEdits": "Este punto es un waypoint y has cambiado a mano la ruta junto a él. Si lo quitas, también se quita su waypoint y se pierden esos cambios.",
     "cancel": "Cancelar",
     "confirm": "Quitar"
   },

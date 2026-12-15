@@ -5,24 +5,48 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
-import { ConfirmRemoveWaypointModal } from './confirm-remove-waypoint-modal';
+import { ConfirmRemovePointModal, type PointRemovalLosses } from './confirm-remove-point-modal';
 
-/** Renders the dialog, open unless `opened` is false, with fake callbacks. */
-function renderModal(opened = true) {
+/**
+ * Renders the dialog, open unless `opened` is false, for a point whose waypoint would be lost
+ * unless `losses` says otherwise, with fake callbacks.
+ */
+function renderModal(opened = true, losses: PointRemovalLosses = { waypoint: true, edits: false }) {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   renderWithProviders(
-    <ConfirmRemoveWaypointModal opened={opened} onConfirm={onConfirm} onCancel={onCancel} />,
+    <ConfirmRemovePointModal
+      opened={opened}
+      losses={losses}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />,
   );
   return { onConfirm, onCancel };
 }
 
-describe('ConfirmRemoveWaypointModal', () => {
-  it('says what will be lost', () => {
+describe('ConfirmRemovePointModal', () => {
+  it('says that the waypoint will be lost', () => {
     renderModal();
 
     expect(screen.getByRole('dialog', { name: 'Remove this waypoint?' })).toHaveTextContent(
       'This point is a waypoint. Removing it also removes its waypoint.',
+    );
+  });
+
+  it('says that the changes made by hand will be lost', () => {
+    renderModal(true, { waypoint: false, edits: true });
+
+    expect(screen.getByRole('dialog', { name: 'Remove this point?' })).toHaveTextContent(
+      'You changed the route next to this point by hand. Removing it discards those changes.',
+    );
+  });
+
+  it('says that both will be lost', () => {
+    renderModal(true, { waypoint: true, edits: true });
+
+    expect(screen.getByRole('dialog', { name: 'Remove this waypoint?' })).toHaveTextContent(
+      'removes its waypoint and discards those changes',
     );
   });
 

@@ -773,6 +773,33 @@ describe('App', () => {
     }
   });
 
+  it('asks before removing a control point next to a line changed by hand', async () => {
+    try {
+      const { map } = await renderRoutedWithOnePoint();
+      // Moves the calculated point, which edits the segment.
+      act(() => {
+        map?.fire('mousedown', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+        map?.fire('mousemove', {
+          ...clickEvent(-3.64, 40.46),
+          point: { x: 140, y: 100 },
+          preventDefault: vi.fn(),
+        });
+        map?.fire('mouseup', { ...clickEvent(-3.64, 40.46), point: { x: 140, y: 100 } });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      clickMarker(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Remove this point?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(FakeMarker.placed()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('inserts a plain point where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();

@@ -11,6 +11,7 @@ import {
   type GeoPoint,
   type Route,
   type RoutePointRef,
+  touchesEditedSegment,
   type WaypointDetails,
   waypointDetails,
 } from '@roadbook-maker/core';
@@ -27,7 +28,10 @@ import {
   type OpenRoadbookError,
   RoadbookFileActions,
 } from './ui/roadbook-file/roadbook-file-actions';
-import { ConfirmRemoveWaypointModal } from './ui/route/confirm-remove-waypoint-modal';
+import {
+  ConfirmRemovePointModal,
+  type PointRemovalLosses,
+} from './ui/route/confirm-remove-point-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -58,6 +62,9 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  */
 const HEADER_HEIGHT = 56;
 
+/** Nothing lost: the starting value of what the remove dialog names. */
+const NO_LOSSES: PointRemovalLosses = { waypoint: false, edits: false };
+
 /** The height of the wordmark in the title bar, in pixels as above: the bar's, less a margin. */
 const WORDMARK_HEIGHT = 44;
 
@@ -82,7 +89,7 @@ const SIDE_PANEL_WIDTH = 360;
  * takes the point already there, and selects it. Picking a waypoint in the side panel's
  * list selects its point too. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
- * made or accepted.
+ * made or accepted, or if the route next to it has changes made by hand.
  */
 export function App() {
   // The route and its actions come from the route store (src/state/route-store.ts). App
@@ -110,6 +117,9 @@ export function App() {
   const mapColorScheme = useMapColorScheme();
   // The point waiting for the user to confirm its removal, if any.
   const [pointToConfirm, setPointToConfirm] = useState<RoutePointRef | null>(null);
+  // What removing it would lose, for the dialog. It is kept after the answer, so the dialog
+  // does not change its text while it closes.
+  const [removalLosses, setRemovalLosses] = useState<PointRemovalLosses>(NO_LOSSES);
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
@@ -222,15 +232,18 @@ export function App() {
 
   /**
    * Removes a control point, after asking if it is a waypoint the user made, which goes
-   * with it. An automatic waypoint (at an end) goes without asking: the route made it.
+   * with it, or if a segment next to it has changes made by hand, which are discarded. An
+   * automatic waypoint (at an end) goes without asking: the route made it.
    */
   function handleRemoveControlPoint(id: ControlPointId) {
     const point = controlPoints.find((candidate) => candidate.id === id);
-    if (point?.waypoint === undefined || point.waypoint.automatic) {
-      removeNow({ kind: 'controlPoint', id });
-    } else {
-      setPointToConfirm({ kind: 'controlPoint', id });
-    }
+    removeOrAsk(
+      { kind: 'controlPoint', id },
+      {
+        waypoint: point?.waypoint !== undefined && !point.waypoint.automatic,
+        edits: touchesEditedSegment(route, id),
+      },
+    );
   }
 
   /**
@@ -238,10 +251,21 @@ export function App() {
    * proposed waypoint goes without asking: the user never accepted it.
    */
   function handleRemoveRoutePoint(segment: number, index: number) {
-    const at: RoutePointRef = { kind: 'calculated', segment, index };
     const waypoint = route.segments[segment]?.geometry?.[index]?.waypoint;
-    if (waypoint === undefined || waypoint.status === 'proposed') removeNow(at);
-    else setPointToConfirm(at);
+    removeOrAsk(
+      { kind: 'calculated', segment, index },
+      { waypoint: waypoint !== undefined && waypoint.status !== 'proposed', edits: false },
+    );
+  }
+
+  /** Removes the point now if it loses nothing the user made, or asks first. */
+  function removeOrAsk(at: RoutePointRef, losses: PointRemovalLosses) {
+    if (!losses.waypoint && !losses.edits) {
+      removeNow(at);
+      return;
+    }
+    setRemovalLosses(losses);
+    setPointToConfirm(at);
   }
 
   function removeNow(at: RoutePointRef) {
@@ -358,8 +382,9 @@ export function App() {
           onPointDragEnd={handlePointDragEnd}
         />
       </AppShell.Main>
-      <ConfirmRemoveWaypointModal
+      <ConfirmRemovePointModal
         opened={pointToConfirm !== null}
+        losses={removalLosses}
         onConfirm={() => {
           if (pointToConfirm !== null) removeNow(pointToConfirm);
           setPointToConfirm(null);
