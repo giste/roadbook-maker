@@ -22,7 +22,7 @@ describe('ConfirmRemoveWaypointModal', () => {
     renderModal();
 
     expect(screen.getByRole('dialog', { name: 'Remove this waypoint?' })).toHaveTextContent(
-      'This control point is a waypoint. Removing it also removes its waypoint.',
+      'This point is a waypoint. Removing it also removes its waypoint.',
     );
   });
 

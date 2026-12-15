@@ -61,6 +61,7 @@
     "removeWaypoint": "Remove waypoint",
     "endsAreWaypoints": "The start and the finish are always waypoints.",
     "removeControlPoint": "Remove point",
+    "removeRoutePoint": "Remove point",
     "clearSelection": "Clear selection",
     "review": {
       "title": "This waypoint moved",
@@ -84,7 +85,7 @@
   },
   "confirmRemoveWaypoint": {
     "title": "Remove this waypoint?",
-    "message": "This control point is a waypoint. Removing it also removes its waypoint.",
+    "message": "This point is a waypoint. Removing it also removes its waypoint.",
     "cancel": "Cancel",
     "confirm": "Remove"
   },

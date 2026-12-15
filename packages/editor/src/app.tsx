@@ -10,6 +10,7 @@ import {
   type ControlPointId,
   type GeoPoint,
   type Route,
+  type RoutePointRef,
   type WaypointDetails,
   waypointDetails,
 } from '@roadbook-maker/core';
@@ -80,7 +81,8 @@ const SIDE_PANEL_WIDTH = 360;
  * again, and selects it. Double-clicking a routed line elsewhere makes that place a
  * waypoint, on a new point if needed, and selects it. Picking a waypoint in the side panel's
  * list selects its point too. Escape clears the selection too. The side panel shows the
- * selected control point; Delete (or Backspace) removes it, after asking if it is a waypoint.
+ * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
+ * made or accepted.
  */
 export function App() {
   // The route and its actions come from the route store (src/state/route-store.ts). App
@@ -93,6 +95,7 @@ export function App() {
   const addControlPoint = useRouteStore((state) => state.addControlPoint);
   const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
   const moveRoutePoint = useRouteStore((state) => state.moveRoutePoint);
+  const deleteRoutePoint = useRouteStore((state) => state.deleteRoutePoint);
   const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
   const addWaypointOnLine = useRouteStore((state) => state.addWaypointOnLine);
@@ -105,8 +108,8 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   // Light or dark, from the map theme setting.
   const mapColorScheme = useMapColorScheme();
-  // The control point waiting for the user to confirm its removal, if any.
-  const [pointToConfirm, setPointToConfirm] = useState<ControlPointId | null>(null);
+  // The point waiting for the user to confirm its removal, if any.
+  const [pointToConfirm, setPointToConfirm] = useState<RoutePointRef | null>(null);
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
@@ -131,6 +134,9 @@ export function App() {
 
   function removeSelected() {
     if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
+    if (selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined) {
+      handleRemoveRoutePoint(selection.segment, selection.index);
+    }
   }
 
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
@@ -213,12 +219,27 @@ export function App() {
    */
   function handleRemoveControlPoint(id: ControlPointId) {
     const point = controlPoints.find((candidate) => candidate.id === id);
-    if (point?.waypoint === undefined || point.waypoint.automatic) removeNow(id);
-    else setPointToConfirm(id);
+    if (point?.waypoint === undefined || point.waypoint.automatic) {
+      removeNow({ kind: 'controlPoint', id });
+    } else {
+      setPointToConfirm({ kind: 'controlPoint', id });
+    }
   }
 
-  function removeNow(id: ControlPointId) {
-    removeControlPoint(id);
+  /**
+   * Removes a calculated point, after asking if it is a waypoint, which goes with it. A
+   * proposed waypoint goes without asking: the user never accepted it.
+   */
+  function handleRemoveRoutePoint(segment: number, index: number) {
+    const at: RoutePointRef = { kind: 'calculated', segment, index };
+    const waypoint = route.segments[segment]?.geometry?.[index]?.waypoint;
+    if (waypoint === undefined || waypoint.status === 'proposed') removeNow(at);
+    else setPointToConfirm(at);
+  }
+
+  function removeNow(at: RoutePointRef) {
+    if (at.kind === 'controlPoint') removeControlPoint(at.id);
+    else deleteRoutePoint(at.segment, at.index);
     setSelection(null);
   }
 
@@ -288,6 +309,7 @@ export function App() {
               route={route}
               selection={selection}
               onRemoveControlPoint={handleRemoveControlPoint}
+              onRemoveRoutePoint={handleRemoveRoutePoint}
               onClearSelection={() => {
                 setSelection(null);
               }}

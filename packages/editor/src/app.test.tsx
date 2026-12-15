@@ -733,6 +733,46 @@ describe('App', () => {
     }
   });
 
+  it('removes the selected calculated point from the side panel, keeping the segment routed', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      act(() => {
+        map?.fire('click', clickEvent(-3.65, 40.45));
+        vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
+
+      expect(pointProperties()).toEqual([]);
+      expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+      expect(map?.getSource('map-view-lines')?.data).toMatchObject({
+        features: [{ properties: { dashed: false } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks before removing a calculated point that is a waypoint, also with Delete', async () => {
+    try {
+      const { map, pointProperties } = await renderRoutedWithOnePoint();
+      // Makes the point a waypoint, and selects it.
+      act(() => {
+        map?.fire('dblclick', { ...clickEvent(-3.65, 40.45), preventDefault: vi.fn() });
+      });
+      // The dialog opens with a transition, which needs a clock that runs on its own.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+
+      fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+      const dialog = await screen.findByRole('dialog', { name: 'Remove this waypoint?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+
+      expect(pointProperties()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('adds a waypoint where a line is double-clicked, and selects it', async () => {
     try {
       const { map, pointProperties } = await renderRoutedWithOnePoint();
