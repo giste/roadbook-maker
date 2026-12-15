@@ -12,7 +12,7 @@ import {
   type Route,
   setSegmentGeometry,
 } from './route';
-import { moveRoutePoint } from './route-point-edits';
+import { deleteRoutePoint, moveRoutePoint } from './route-point-edits';
 import { setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
@@ -93,5 +93,57 @@ describe('moveRoutePoint', () => {
     const route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
     expect(moveRoutePoint(route, 0, 1, NEW_PLACE)).toBe(route);
+  });
+});
+
+describe('deleteRoutePoint', () => {
+  it('deletes an inner point and keeps the rest of the line', () => {
+    const route = routedRoute();
+
+    const deleted = deleteRoutePoint(route, 0, 1);
+
+    const before = route.segments[0]?.geometry;
+    expect(deleted.segments[0]?.geometry).toEqual(before?.filter((_, i) => i !== 1));
+  });
+
+  it('keeps the segment routed and leaves the other segments as they were', () => {
+    const route = routedRoute();
+
+    const deleted = deleteRoutePoint(route, 0, 1);
+
+    expect(pendingSegments(deleted)).toEqual([]);
+    expect(deleted.segments[1]).toBe(route.segments[1]);
+    expect(deleted.controlPoints).toBe(route.controlPoints);
+  });
+
+  it('deletes the waypoint with its point', () => {
+    const route = setWaypoint(
+      routedRoute(),
+      { kind: 'calculated', segment: 0, index: 2 },
+      createWaypoint(waypointId('w1')),
+    );
+
+    const deleted = deleteRoutePoint(route, 0, 2);
+
+    expect(deleted.segments[0]?.geometry?.some((point) => point.waypoint !== undefined)).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['the first point of the line', 0, 0],
+    ['the last point of the line', 0, 3],
+    ['a point past the end of the line', 0, 9],
+    ['a segment that does not exist', 5, 1],
+  ])('returns the same route for %s', (_, segment, index) => {
+    const route = routedRoute();
+
+    expect(deleteRoutePoint(route, segment, index)).toBe(route);
+  });
+
+  it('returns the same route for a segment that needs routing', () => {
+    const route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+
+    expect(deleteRoutePoint(route, 0, 1)).toBe(route);
   });
 });
