@@ -44,6 +44,7 @@ export {
   type Segment,
   type SegmentEnds,
   setSegmentGeometry,
+  touchesEditedSegment,
   WAYPOINT_MATCH_METRES,
   type WaypointProposals,
 } from './domain/route';

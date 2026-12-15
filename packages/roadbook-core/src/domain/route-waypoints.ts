@@ -31,7 +31,8 @@ function withoutWaypoint<T extends WithWaypoint>(point: T): T {
 /** A copy of `segment` whose point at `index` is `point`. A segment with no line is kept. */
 function withPoint(segment: Segment, index: number, point: RoutePoint): Segment {
   if (segment.geometry === null) return segment;
-  return { geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
+  // The spread keeps the rest of the segment, such as whether the user edited it.
+  return { ...segment, geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
 }
 
 /** Whether the control point `id` is the first or the last of `route`. */

@@ -11,8 +11,8 @@ import { markForReview } from './waypoint';
 
 /**
  * Moves a calculated point of a routed segment's line, for example to follow a roundabout
- * the road data lacks. The segment stays routed: its line keeps the change until one of its
- * control points moves and it is routed again. If the point is a waypoint, the waypoint
+ * the road data lacks. The segment stays routed, now `edited`: its line keeps the change
+ * until one of its control points moves and it is routed again. If the point is a waypoint, the waypoint
  * moves with it and needs review, since its tulip may no longer match the roads.
  *
  * Only inner points can move: the ends of the line meet the control points, which move with
@@ -42,15 +42,15 @@ export function moveRoutePoint(
   return {
     ...route,
     segments: route.segments.map((s, i) =>
-      i === segment ? { geometry: geometry.with(index, moved) } : s,
+      i === segment ? { geometry: geometry.with(index, moved), edited: true } : s,
     ),
   };
 }
 
 /**
  * Deletes a calculated point of a routed segment's line, and its waypoint if it is one. The
- * line goes straight from the point before to the point after. The segment stays routed, as
- * with {@link moveRoutePoint}. The editor asks before deleting a point with a waypoint.
+ * line goes straight from the point before to the point after. The segment stays routed, now
+ * `edited`, as with {@link moveRoutePoint}. The editor asks before deleting a point with a waypoint.
  *
  * Only inner points can be deleted: the ends of the line meet the control points, which are
  * removed with `removeControlPoint`.
@@ -69,7 +69,7 @@ export function deleteRoutePoint(route: Route, segment: number, index: number): 
   return {
     ...route,
     segments: route.segments.map((s, i) =>
-      i === segment ? { geometry: geometry.toSpliced(index, 1) } : s,
+      i === segment ? { geometry: geometry.toSpliced(index, 1), edited: true } : s,
     ),
   };
 }
@@ -84,7 +84,7 @@ export interface InsertedRoutePoint {
 /**
  * Inserts a calculated point on a routed segment's line, where the user pointed, for example
  * to drag it then to a roundabout the road data lacks. `position` is projected onto the
- * line, so the line keeps its shape. If a point of the line is within
+ * line, so the line keeps its shape; the segment is now `edited`. If a point of the line is within
  * {@link POINT_SNAP_METRES} of that place, no point is inserted and that point is given
  * instead: a control point when it is an end of the line.
  *
@@ -123,7 +123,10 @@ export function insertRoutePoint(
       ...route,
       segments: route.segments.map((s, i) =>
         i === segment
-          ? { geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }) }
+          ? {
+              geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
+              edited: true,
+            }
           : s,
       ),
     },

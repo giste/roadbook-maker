@@ -8,9 +8,11 @@ import { type GeoPoint, geoPoint } from './geo-point';
 import {
   addControlPoint,
   EMPTY_ROUTE,
+  moveControlPoint,
   pendingSegments,
   type Route,
   setSegmentGeometry,
+  touchesEditedSegment,
 } from './route';
 import { deleteRoutePoint, insertRoutePoint, moveRoutePoint } from './route-point-edits';
 import { setWaypoint } from './route-waypoints';
@@ -203,5 +205,76 @@ describe('insertRoutePoint', () => {
 
     expect(insertRoutePoint(pending, 0, at(-3.65, 40.45))).toBeUndefined();
     expect(insertRoutePoint(routedRoute(), 5, at(-3.65, 40.45))).toBeUndefined();
+  });
+});
+
+describe('the edited flag', () => {
+  it('is set on the segment whose point was moved, deleted or inserted, and no other', () => {
+    const route = routedRoute();
+
+    const edits = [
+      moveRoutePoint(route, 0, 1, NEW_PLACE),
+      deleteRoutePoint(route, 0, 1),
+      insertRoutePoint(route, 0, at(-3.695, 40.4001))?.route,
+    ];
+
+    for (const edited of edits) {
+      expect(edited?.segments[0]).toMatchObject({ edited: true });
+      expect(edited?.segments[1]).toBe(route.segments[1]);
+    }
+    expect(route.segments[0]).not.toHaveProperty('edited');
+  });
+
+  it('is not set when the double-click falls on a point already there', () => {
+    const route = routedRoute();
+
+    expect(insertRoutePoint(route, 0, at(-3.69, 40.40005))?.route.segments[0]).not.toHaveProperty(
+      'edited',
+    );
+  });
+
+  it('stays when a waypoint of the segment changes', () => {
+    const edited = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+
+    const withWaypoint = setWaypoint(
+      edited,
+      { kind: 'calculated', segment: 0, index: 2 },
+      createWaypoint(waypointId('w1')),
+    );
+
+    expect(withWaypoint.segments[0]).toMatchObject({ edited: true });
+  });
+
+  it('goes away when the segment is routed again', () => {
+    const edited = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+
+    const moved = moveControlPoint(edited, B.id, at(-3.61, 40.51));
+    const [ends] = pendingSegments(moved);
+    if (ends === undefined) throw new Error('No segment needs routing');
+    const rerouted = setSegmentGeometry(moved, ends, [ends.from.position, ends.to.position]);
+
+    expect(rerouted.segments[0]).not.toHaveProperty('edited');
+  });
+});
+
+describe('touchesEditedSegment', () => {
+  it('is true for the control points at both ends of an edited segment', () => {
+    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+
+    expect(touchesEditedSegment(route, A.id)).toBe(true);
+    expect(touchesEditedSegment(route, B.id)).toBe(true);
+  });
+
+  it('is false for a control point whose segments were not edited', () => {
+    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+
+    expect(touchesEditedSegment(route, C.id)).toBe(false);
+    expect(touchesEditedSegment(routedRoute(), B.id)).toBe(false);
+  });
+
+  it('is false for a control point that does not exist', () => {
+    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+
+    expect(touchesEditedSegment(route, controlPointId('gone'))).toBe(false);
   });
 });
