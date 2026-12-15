@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Giste
 
 import { distanceInMetres } from './geo-distance';
-import type { GeoPoint } from './geo-point';
-import { isSamePosition, turnInDegrees } from './geo-turn';
+import { type GeoPoint, isSamePosition } from './geo-point';
+import { turnInDegrees } from './geo-turn';
 import type { Route, Segment } from './route';
 import type { RoutePoint } from './route-point';
 import type { RoutePointRef } from './route-waypoints';

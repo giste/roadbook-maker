@@ -19,6 +19,7 @@ import {
   ensureEndWaypoints,
   isEndControlPoint,
   removeWaypoint,
+  routePointAt,
   routeWaypoints,
   setWaypoint,
   waypointAt,
@@ -67,6 +68,32 @@ describe('isEndControlPoint', () => {
   it('is false for an unknown control point and for an empty route', () => {
     expect(isEndControlPoint(routedRoute(), controlPointId('x'))).toBe(false);
     expect(isEndControlPoint(EMPTY_ROUTE, A.id)).toBe(false);
+  });
+});
+
+describe('routePointAt', () => {
+  it('finds a control point', () => {
+    const route = routedRoute();
+
+    expect(routePointAt(route, { kind: 'controlPoint', id: B.id })).toBe(route.controlPoints[1]);
+  });
+
+  it('finds a calculated point', () => {
+    const route = routedRoute();
+
+    expect(routePointAt(route, { kind: 'calculated', segment: 1, index: 2 })).toBe(
+      route.segments[1]?.geometry?.[2],
+    );
+  });
+
+  it('finds nothing where there is no such point', () => {
+    const route = routedRoute();
+    const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
+
+    expect(routePointAt(route, { kind: 'controlPoint', id: controlPointId('x') })).toBeUndefined();
+    expect(routePointAt(route, { kind: 'calculated', segment: 5, index: 1 })).toBeUndefined();
+    expect(routePointAt(route, { kind: 'calculated', segment: 1, index: 9 })).toBeUndefined();
+    expect(routePointAt(pending, { kind: 'calculated', segment: 0, index: 1 })).toBeUndefined();
   });
 });
 

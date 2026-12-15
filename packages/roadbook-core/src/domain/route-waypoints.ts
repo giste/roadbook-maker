@@ -42,14 +42,25 @@ export function isEndControlPoint(route: Route, id: ControlPointId): boolean {
 }
 
 /**
+ * The point `at` of `route`: its position and its waypoint, if it is one. A control point is
+ * given as it is, which also has its id.
+ *
+ * @returns The point, or `undefined` if there is no such point: an unknown control point, a
+ *   segment that does not exist or needs routing, or an index outside its line.
+ */
+export function routePointAt(route: Route, at: RoutePointRef): RoutePoint | undefined {
+  if (at.kind === 'controlPoint') {
+    return route.controlPoints.find((point) => point.id === at.id);
+  }
+  return route.segments[at.segment]?.geometry?.[at.index];
+}
+
+/**
  * The waypoint on the point `at` of `route`, or `undefined` if that point is not a waypoint
  * or there is no such point.
  */
 export function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
-  if (at.kind === 'controlPoint') {
-    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
-  }
-  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
+  return routePointAt(route, at)?.waypoint;
 }
 
 /**
