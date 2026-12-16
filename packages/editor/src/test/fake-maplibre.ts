@@ -77,6 +77,11 @@ export class FakeMapLibreMap {
     return this;
   }
 
+  off(type: string, listener: (event: unknown) => void): this {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((other) => other !== listener);
+    return this;
+  }
+
   addSource(id: string, source: { data: unknown }): this {
     this.sources.set(id, new FakeGeoJSONSource(source.data));
     return this;

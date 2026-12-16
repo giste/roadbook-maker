@@ -11,7 +11,8 @@ import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/f
 import { renderWithProviders } from '../../test/render';
 import { type BaseMap, DEFAULT_BASE_MAP } from './base-maps';
 import type { MapLine, MapMarker, MapPoint } from './map-types';
-import { FOCUS_MAX_ZOOM, MAP_CLICK_DELAY_MS, MapView } from './map-view';
+import { FOCUS_MAX_ZOOM, MapView } from './map-view';
+import { MAP_CLICK_DELAY_MS } from './use-map-interactions';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],
@@ -194,6 +195,7 @@ describe('MapView', () => {
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
     );
 
+    loadMap();
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
     vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 
@@ -206,6 +208,7 @@ describe('MapView', () => {
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
     );
 
+    loadMap();
     FakeMapLibreMap.instances[0]?.fire(
       'click',
       clickEvent({ lng: 356.3, lat: 40.4 }, { lng: -3.7, lat: 40.4 }),
@@ -222,6 +225,7 @@ describe('MapView', () => {
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={first} />,
     );
 
+    loadMap();
     rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={second} />);
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
     vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
@@ -237,6 +241,7 @@ describe('MapView', () => {
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
     );
 
+    loadMap();
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: -3.7, lat: 40.4 }));
 
     expect(onMapClick).not.toHaveBeenCalled();
@@ -298,6 +303,7 @@ describe('MapView', () => {
       <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} onMapClick={onMapClick} />,
     );
 
+    loadMap();
     FakeMapLibreMap.instances[0]?.fire('click', clickEvent({ lng: 0, lat: 95 }));
     vi.advanceTimersByTime(MAP_CLICK_DELAY_MS);
 

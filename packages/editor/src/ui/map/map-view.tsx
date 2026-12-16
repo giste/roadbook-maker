@@ -9,7 +9,6 @@ import {
   type LngLat,
   type LngLatBoundsLike,
   MapLibreMap,
-  type MapMouseEvent,
   NavigationControl,
 } from 'maplibre-gl';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
@@ -21,16 +20,14 @@ import { type BaseMap, type MapColorScheme, styleUrlFor } from './base-maps';
 import {
   addOverlayLayers,
   LINES_SOURCE,
-  lineAt,
   linesData,
   overlayColors,
-  pointAt,
   POINTS_SOURCE,
   pointsData,
-  pointsDataWithMoved,
 } from './map-overlays';
 import type { MapLine, MapMarker, MapPoint } from './map-types';
-import { isOnMarker, useMapMarkers } from './use-map-markers';
+import { useMapInteractions } from './use-map-interactions';
+import { useMapMarkers } from './use-map-markers';
 
 /** Props of {@link MapView}. */
 export interface MapViewProps {
@@ -100,13 +97,6 @@ export interface MapViewProps {
   readonly onPointDragEnd?: (id: string, position: GeoPoint) => void;
 }
 
-/**
- * How long a click on the map waits, in milliseconds, before it is reported with
- * `onMapClick`. A double-click starts with two clicks: if it comes within this time, they
- * are dropped, so a double-click only zooms.
- */
-export const MAP_CLICK_DELAY_MS = 300;
-
 /** The space left around an area the map shows, in pixels. */
 const BOUNDS_PADDING = 20;
 
@@ -115,24 +105,6 @@ const BOUNDS_PADDING = 20;
  * shown with the roads around it.
  */
 export const FOCUS_MAX_ZOOM = 15;
-
-/**
- * How far the mouse must move, in pixels, with the button down on a point, before the point
- * is dragged. Less is a click, as MapLibre's own click tolerance, so a click never moves it.
- */
-const POINT_DRAG_PIXELS = 3;
-
-/** The cursor while a point is dragged, as while the map is: a closed hand. */
-const CURSOR_WHILE_DRAGGING = 'grabbing';
-
-/**
- * The cursor over a point that can be clicked: a hand, as over a link. Points are found as
- * clicks find them, with the same tolerance, so the cursor changes exactly where a click hits.
- */
-const CURSOR_OVER_POINT = 'pointer';
-
-/** The cursor over a line that can be double-clicked: an arrow with a +, to add a point. */
-const CURSOR_OVER_LINE = 'copy';
 
 /**
  * An interactive MapLibre map that fills its parent element.
@@ -145,7 +117,7 @@ const CURSOR_OVER_LINE = 'copy';
  * in the app's language. Changing the language creates the map again.
  *
  * A click on the map calls `onMapClick` with the clicked position after
- * {@link MAP_CLICK_DELAY_MS}, unless it is part of a double-click, which only zooms; a click
+ * `MAP_CLICK_DELAY_MS` (`use-map-interactions.ts`), unless it is part of a double-click, which only zooms; a click
  * on a marker does not call it. `markers` are drawn once the map has loaded, as circles with their label, the
  * selected one highlighted. Clicking a marker calls `onMarkerClick`; clicking a point,
  * where they are shown, calls `onPointClick` instead of `onMapClick`. Double-clicking a
@@ -220,45 +192,6 @@ export function MapView({
     return position.value;
   }
 
-  // Effect events always see the latest props, but are not dependencies of the effects, so
-  // new callbacks on each render do not create the map or the markers again.
-  const handleClick = useEffectEvent((lngLat: LngLat) => {
-    const position = toGeoPoint(lngLat);
-    if (position !== null) onMapClick?.(position);
-  });
-  const handlePointClick = useEffectEvent((id: string) => {
-    onPointClick?.(id);
-  });
-  const handlePointDoubleClick = useEffectEvent((id: string) => {
-    onPointDoubleClick?.(id);
-  });
-  const handleLineDoubleClick = useEffectEvent((id: string, lngLat: LngLat) => {
-    const position = toGeoPoint(lngLat);
-    if (position !== null) onLineDoubleClick?.(id, position);
-  });
-  const handlePointDragEnd = useEffectEvent((id: string, lngLat: LngLat) => {
-    const position = toGeoPoint(lngLat);
-    if (position !== null) onPointDragEnd?.(id, position);
-  });
-  // Whether a point under the mouse can be dragged now.
-  const canDragPoints = useEffectEvent(() => onPointDragEnd !== undefined);
-  // The points as they are given, with `movedId` at `lngLat` while it is dragged, or as given
-  // if absent, once it is dropped.
-  const currentPointsData = useEffectEvent((moved?: { id: string; lngLat: LngLat }) =>
-    moved === undefined
-      ? pointsData(points ?? [], selectedPointId)
-      : pointsDataWithMoved(points ?? [], selectedPointId, moved.id, moved.lngLat),
-  );
-  // The cursor for the mouse at `event`: over a point or a line only when they react to it.
-  // An empty string leaves the map's own cursor, from map-view.css.
-  const cursorAt = useEffectEvent((map: MapLibreMap, event: MapMouseEvent) => {
-    const overPoint = onPointClick !== undefined || onPointDragEnd !== undefined;
-    if (overPoint && pointAt(map, event) !== undefined) return CURSOR_OVER_POINT;
-    if (onLineDoubleClick !== undefined && lineAt(map, event) !== undefined) {
-      return CURSOR_OVER_LINE;
-    }
-    return '';
-  });
   // The style to create the map with. An effect event, so a new style is not a reason to
   // create the map again: the effect below switches it instead.
   const currentStyle = useEffectEvent(() => ({ styleUrl, styleKey }));
@@ -293,93 +226,7 @@ export function MapView({
       styleLoadingRef.current = false;
       setStyleLoads((count) => count + 1);
     });
-    // The clicks on the map waiting for MAP_CLICK_DELAY_MS, in case a double-click follows.
-    const pendingClicks = new Set<ReturnType<typeof setTimeout>>();
-    const dropPendingClicks = () => {
-      for (const timer of pendingClicks) clearTimeout(timer);
-      pendingClicks.clear();
-    };
-    map.on('click', (event) => {
-      // A click on a marker reaches the map too, also when a dragged marker is dropped.
-      if (isOnMarker(event.originalEvent.target)) return;
-      // A click on a point selects it, so it adds nothing to the map.
-      const pointId = pointAt(map, event);
-      if (pointId !== undefined) {
-        handlePointClick(pointId);
-        return;
-      }
-      const { lngLat } = event;
-      const timer = setTimeout(() => {
-        pendingClicks.delete(timer);
-        handleClick(lngLat);
-      }, MAP_CLICK_DELAY_MS);
-      pendingClicks.add(timer);
-    });
-    // The point the user pressed the mouse button on, while it is down: where it was pressed,
-    // and whether it has moved past POINT_DRAG_PIXELS, which makes it a drag.
-    let pointDrag: { id: string; x: number; y: number; dragging: boolean } | null = null;
-    map.on('mousedown', (event) => {
-      if (!canDragPoints()) return;
-      const id = pointAt(map, event);
-      if (id === undefined) return;
-      // Stops MapLibre from panning the map while the point is dragged.
-      event.preventDefault();
-      pointDrag = { id, x: event.point.x, y: event.point.y, dragging: false };
-    });
-    // A cheap query around the mouse, as for clicks, on every move over the map.
-    map.on('mousemove', (event) => {
-      const drag = pointDrag;
-      if (drag === null) {
-        map.getCanvas().style.cursor = cursorAt(map, event);
-        return;
-      }
-      const moved = Math.hypot(event.point.x - drag.x, event.point.y - drag.y);
-      if (!drag.dragging && moved < POINT_DRAG_PIXELS) return;
-      drag.dragging = true;
-      map.getCanvas().style.cursor = CURSOR_WHILE_DRAGGING;
-      const data = currentPointsData({ id: drag.id, lngLat: event.lngLat });
-      void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(data);
-    });
-    map.on('mouseup', (event) => {
-      const drag = pointDrag;
-      pointDrag = null;
-      if (drag?.dragging !== true) return;
-      map.getCanvas().style.cursor = cursorAt(map, event);
-      // Back to the points as given, in case the parent keeps the point where it was.
-      void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(currentPointsData());
-      handlePointDragEnd(drag.id, event.lngLat);
-    });
-    // A point dropped off the map, where the map gets no mouseup, goes back where it was.
-    map.on('mouseout', () => {
-      if (pointDrag?.dragging === true) {
-        void map.getSource<GeoJSONSource>(POINTS_SOURCE)?.setData(currentPointsData());
-      }
-      pointDrag = null;
-    });
-    map.on('dblclick', (event) => {
-      // The two clicks of a double-click are not map clicks.
-      dropPendingClicks();
-      // On a marker, a point or a line, a double-click is for them: preventDefault() stops
-      // MapLibre from zooming in. The marker's own listener reports it. Points are drawn
-      // over the lines, so they come first.
-      if (isOnMarker(event.originalEvent.target)) {
-        event.preventDefault();
-        return;
-      }
-      const pointId = pointAt(map, event);
-      if (pointId !== undefined) {
-        event.preventDefault();
-        handlePointDoubleClick(pointId);
-        return;
-      }
-      const lineId = lineAt(map, event);
-      if (lineId === undefined) return;
-      event.preventDefault();
-      handleLineDoubleClick(lineId, event.lngLat);
-    });
-
     return () => {
-      dropPendingClicks();
       setLoadedMap(null);
       map.remove();
     };
@@ -426,6 +273,32 @@ export function MapView({
     void linesSource.setData(linesData(currentLines));
     void pointsSource.setData(pointsData(currentPoints, selectedPointId));
   }, [loadedMap, styleLoads, lines, points, selectedPointId]);
+
+  useMapInteractions(loadedMap, points, selectedPointId, {
+    onMapClick:
+      onMapClick === undefined
+        ? undefined
+        : (lngLat) => {
+            const position = toGeoPoint(lngLat);
+            if (position !== null) onMapClick(position);
+          },
+    onPointClick,
+    onPointDoubleClick,
+    onLineDoubleClick:
+      onLineDoubleClick === undefined
+        ? undefined
+        : (id, lngLat) => {
+            const position = toGeoPoint(lngLat);
+            if (position !== null) onLineDoubleClick(id, position);
+          },
+    onPointDragEnd:
+      onPointDragEnd === undefined
+        ? undefined
+        : (id, lngLat) => {
+            const position = toGeoPoint(lngLat);
+            if (position !== null) onPointDragEnd(id, position);
+          },
+  });
 
   useMapMarkers(loadedMap, markers, selectedMarkerId, {
     onDragEnd:
