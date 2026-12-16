@@ -4,7 +4,7 @@
 import type { ControlPoint, ControlPointId } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
-import type { GeoPoint } from './geo-point';
+import { type GeoPoint, isSamePosition } from './geo-point';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, markForReview, type PlacedWaypoint, type WaypointId } from './waypoint';
 
@@ -178,7 +178,7 @@ export function pendingSegments(route: Route): SegmentEnds[] {
 
 /** Tells whether two control points are the same point at the same position. */
 function samePoint(a: ControlPoint | undefined, b: ControlPoint): boolean {
-  return a?.id === b.id && a.position.lon === b.position.lon && a.position.lat === b.position.lat;
+  return a?.id === b.id && isSamePosition(a.position, b.position);
 }
 
 /**

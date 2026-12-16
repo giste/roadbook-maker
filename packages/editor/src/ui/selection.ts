@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { ControlPointId, GeoPoint, Route, RoutePoint } from '@roadbook-maker/core';
+import {
+  type ControlPointId,
+  type GeoPoint,
+  isSamePosition,
+  type Route,
+  type RoutePoint,
+  routePointAt,
+} from '@roadbook-maker/core';
 
 /**
  * What the user has selected on the map, or `null` for nothing. `kind` says what it is, so
@@ -34,8 +41,7 @@ export function routePointMapId(segment: number, index: number): string {
  */
 export function selectedRoutePoint(route: Route, selection: Selection): RoutePoint | undefined {
   if (selection?.kind !== 'routePoint') return undefined;
-  const point = route.segments[selection.segment]?.geometry?.[selection.index];
-  const samePosition =
-    point?.position.lon === selection.position.lon && point.position.lat === selection.position.lat;
-  return samePosition ? point : undefined;
+  const { segment, index, position } = selection;
+  const point = routePointAt(route, { kind: 'calculated', segment, index });
+  return point !== undefined && isSamePosition(point.position, position) ? point : undefined;
 }

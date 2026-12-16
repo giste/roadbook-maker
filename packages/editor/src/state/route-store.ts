@@ -23,6 +23,7 @@ import {
   type Result,
   type RoadbookFileError,
   type Route,
+  routePointAt,
   type RoutePointRef,
   type SegmentEnds,
   setSegmentGeometry,
@@ -160,10 +161,7 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
         if (inserted === undefined) return undefined;
         const { route, at } = inserted;
         set({ route });
-        const point =
-          at.kind === 'controlPoint'
-            ? route.controlPoints.find((candidate) => candidate.id === at.id)
-            : route.segments[at.segment]?.geometry?.[at.index];
+        const point = routePointAt(route, at);
         return point === undefined ? undefined : { at, position: point.position };
       },
 

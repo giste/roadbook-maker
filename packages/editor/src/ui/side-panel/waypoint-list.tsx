@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { Table, Text, Title, UnstyledButton } from '@mantine/core';
-import type { WaypointDetails } from '@roadbook-maker/core';
+import { isSamePosition, type WaypointDetails } from '@roadbook-maker/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
@@ -32,8 +32,7 @@ function isSelected({ at, position }: WaypointDetails, selection: Selection): bo
       at.kind === 'calculated' &&
       at.segment === selection.segment &&
       at.index === selection.index &&
-      position.lon === selection.position.lon &&
-      position.lat === selection.position.lat
+      isSamePosition(position, selection.position)
     );
   }
   return false;
