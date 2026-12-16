@@ -44,11 +44,13 @@ export {
   type RoutedSegment,
   type Segment,
   type SegmentEnds,
-  setSegmentGeometry,
   touchesEditedSegment,
+} from './domain/route';
+export {
+  setSegmentGeometry,
   WAYPOINT_MATCH_METRES,
   type WaypointProposals,
-} from './domain/route';
+} from './domain/segment-geometry';
 export {
   createWaypoint,
   markForReview,

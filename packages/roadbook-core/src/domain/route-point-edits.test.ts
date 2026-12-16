@@ -11,9 +11,9 @@ import {
   moveControlPoint,
   pendingSegments,
   type Route,
-  setSegmentGeometry,
   touchesEditedSegment,
 } from './route';
+import { setSegmentGeometry } from './segment-geometry';
 import { deleteRoutePoint, insertRoutePoint, moveRoutePoint } from './route-point-edits';
 import { setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';

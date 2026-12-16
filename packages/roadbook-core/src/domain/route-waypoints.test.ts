@@ -11,8 +11,8 @@ import {
   removeControlPoint,
   pendingSegments,
   type Route,
-  setSegmentGeometry,
 } from './route';
+import { setSegmentGeometry } from './segment-geometry';
 import {
   confirmWaypoint,
   droppedWaypoints,

@@ -6,13 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { type ControlPoint, controlPointId } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, geoPoint } from './geo-point';
-import {
-  addControlPoint,
-  EMPTY_ROUTE,
-  pendingSegments,
-  type Route,
-  setSegmentGeometry,
-} from './route';
+import { addControlPoint, EMPTY_ROUTE, pendingSegments, type Route } from './route';
+import { setSegmentGeometry } from './segment-geometry';
 import { setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 import { waypointDetails } from './waypoint-details';
