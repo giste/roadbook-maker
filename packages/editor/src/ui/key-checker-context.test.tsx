@@ -22,7 +22,7 @@ describe('useKeyChecker', () => {
 
   it('throws when there is no KeyCheckerProvider', () => {
     expect(() => renderHook(() => useKeyChecker())).toThrow(
-      'useKeyChecker() must be used inside a KeyCheckerProvider',
+      'useKeyChecker() must be used inside <KeyCheckerProvider>',
     );
   });
 });

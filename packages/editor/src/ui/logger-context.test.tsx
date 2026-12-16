@@ -22,7 +22,7 @@ describe('useLogger', () => {
 
   it('throws when there is no LoggerProvider', () => {
     expect(() => renderHook(() => useLogger())).toThrow(
-      'useLogger() must be used inside a LoggerProvider',
+      'useLogger() must be used inside <LoggerProvider>',
     );
   });
 });

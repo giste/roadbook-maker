@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Giste
 
 import type { Logger } from '@giste/logger';
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode } from 'react';
+
+import { useRequiredContext } from '../state/use-required-context';
 
 /** The logger given to every component below a {@link LoggerProvider}. */
 const LoggerContext = createContext<Logger | null>(null);
@@ -28,9 +30,5 @@ export function LoggerProvider({ logger, children }: LoggerProviderProps) {
  * @throws Error if there is no `LoggerProvider` above: a programming error.
  */
 export function useLogger(): Logger {
-  const logger = use(LoggerContext);
-  if (logger === null) {
-    throw new Error('useLogger() must be used inside a LoggerProvider');
-  }
-  return logger;
+  return useRequiredContext(LoggerContext, 'useLogger', 'LoggerProvider');
 }

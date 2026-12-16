@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Giste
 
 import type { Result } from '@roadbook-maker/core';
-import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useMemo, useState } from 'react';
 
 import type { ApiKeyStorage, KeyStorageError } from '../ports/api-key-storage';
 import { ROUTING_PROVIDER_IDS, type RoutingProviderId } from '../routing/routing-providers';
+import { useRequiredContext } from '../state/use-required-context';
 
 /** What {@link useApiKey} returns: one provider's key, and functions to change it. */
 export interface ApiKeyContextValue {
@@ -104,11 +105,7 @@ export function ApiKeyProvider({ storage, children }: ApiKeyProviderProps) {
  * @throws Error if there is no `ApiKeyProvider` above: a programming error.
  */
 export function useApiKey(providerId: RoutingProviderId): ApiKeyContextValue {
-  const all = use(ApiKeyContext);
-  if (all === null) {
-    throw new Error('useApiKey() must be used inside an ApiKeyProvider');
-  }
-  const { keys, save, clear } = all;
+  const { keys, save, clear } = useRequiredContext(ApiKeyContext, 'useApiKey', 'ApiKeyProvider');
   const key = keys[providerId];
   return useMemo(
     () => ({

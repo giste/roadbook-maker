@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { type StoreApi, useStore } from 'zustand';
 
 import type { SettingsState } from './settings-store';
+import { useRequiredContext } from './use-required-context';
 
 /** The settings store given to every component below a {@link SettingsStoreProvider}. */
 const SettingsStoreContext = createContext<StoreApi<SettingsState> | null>(null);
@@ -44,9 +45,10 @@ export function useSettingsStore<T>(selector: (state: SettingsState) => T): T {
  * @throws Error if there is no `SettingsStoreProvider` above: a programming error.
  */
 export function useSettingsStoreApi(): StoreApi<SettingsState> {
-  const store = use(SettingsStoreContext);
-  if (store === null) {
-    throw new Error('The settings store must be used inside a SettingsStoreProvider');
-  }
+  const store = useRequiredContext(
+    SettingsStoreContext,
+    'useSettingsStoreApi',
+    'SettingsStoreProvider',
+  );
   return store;
 }

@@ -22,7 +22,7 @@ describe('useRoadbookFiles', () => {
 
   it('throws when there is no RoadbookFilesProvider', () => {
     expect(() => renderHook(() => useRoadbookFiles())).toThrow(
-      'useRoadbookFiles() must be used inside a RoadbookFilesProvider',
+      'useRoadbookFiles() must be used inside <RoadbookFilesProvider>',
     );
   });
 });

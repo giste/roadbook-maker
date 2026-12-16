@@ -104,7 +104,7 @@ describe('useApiKey', () => {
 
   it('throws when there is no ApiKeyProvider', () => {
     expect(() => renderHook(() => useApiKey('openRouteService'))).toThrow(
-      'useApiKey() must be used inside an ApiKeyProvider',
+      'useApiKey() must be used inside <ApiKeyProvider>',
     );
   });
 });
