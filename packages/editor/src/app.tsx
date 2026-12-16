@@ -5,53 +5,24 @@ import './app.css';
 
 import { AppShell, ScrollArea, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import {
-  controlPointId,
-  type ControlPointId,
-  type GeoPoint,
-  type Route,
-  routePointAt,
-  type RoutePointRef,
-  touchesEditedSegment,
-  type WaypointDetails,
-  waypointDetails,
-} from '@roadbook-maker/core';
+import { type Route, type WaypointDetails, waypointDetails } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
 import { useRouteStore } from './state/route-store-context';
-import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { MapView } from './ui/map/map-view';
-import { useMapColorScheme } from './ui/map/use-map-color-scheme';
-import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
 import { AppHeader } from './ui/app-header';
+import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
 import type { OpenRoadbookError } from './ui/roadbook-file/roadbook-file-actions';
-import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
-import { useConfirmation } from './ui/use-confirmation';
-import { useRouteSelection } from './ui/use-route-selection';
-import { usePointRemoval } from './ui/route/use-point-removal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
-import {
-  calculatedMapPoints,
-  controlPointMarkers,
-  routeMapBounds,
-  segmentLines,
-} from './ui/route/route-map-presenter';
+import { RouteMap } from './ui/route/route-map';
+import { routeMapBounds } from './ui/route/route-map-presenter';
+import { usePointRemoval } from './ui/route/use-point-removal';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
-import type { SelectedPoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { WaypointList } from './ui/side-panel/waypoint-list';
-
-/**
- * The area shown when the editor opens: mainland Spain and the Balearic Islands,
- * where the app is mostly used (AGENTS.md §1.1).
- */
-const INITIAL_BOUNDS: LngLatBoundsLike = [
-  [-9.5, 35.9],
-  [4.4, 43.9],
-];
+import { useRouteSelection } from './ui/use-route-selection';
 
 /**
  * The height of the title bar: pixels at the browser's default font size. Mantine
@@ -71,56 +42,28 @@ const SIDE_PANEL_WIDTH = 360;
  * The first and last control points are always waypoints (automatic ones, which move to
  * the new end when a point is added or removed).
  *
- * A click on the map adds a control point at the end of the route, drawn as a marker, and
- * clears the selection; dragging a marker moves its point (after asking, if a segment next to
- * it has changes made by hand, which routing it again discards), and dragging a calculated point
- * moves it, keeping its segment's line otherwise. Clicking a marker selects its
- * point, or clears the selection if it was selected; clicking a calculated point of the
- * route does the same for it. Double-clicking either makes it a waypoint, or a plain point
- * again, and selects it. Double-clicking a routed line elsewhere inserts a point there, or
- * takes the point already there, and selects it. Picking a waypoint in the side panel's
- * list selects its point too. Escape clears the selection too. The side panel shows the
+ * What the user does on the map is in {@link RouteMap}. Picking a waypoint in the side
+ * panel's list selects its point too. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
  * made or accepted, or if the route next to it has changes made by hand.
  */
 export function App() {
   // The route and its actions come from the route store (src/state/route-store.ts). App
-  // keeps only the UI state: the selection and the point waiting for confirmation.
-  // Routing a segment keeps the same `controlPoints` array, so the markers are not drawn
-  // again for it.
+  // keeps only the UI state that its parts share: the selection, and the opened file's.
   const route = useRouteStore((state) => state.route);
   const { controlPoints } = route;
   const droppedCount = useRouteStore((state) => state.droppedCount);
-  const addControlPoint = useRouteStore((state) => state.addControlPoint);
-  const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
-  const moveRoutePoint = useRouteStore((state) => state.moveRoutePoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
-  const insertRoutePoint = useRouteStore((state) => state.insertRoutePoint);
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
-  const toggleWaypoint = useRouteStore((state) => state.toggleWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
   const acceptWaypoint = useRouteStore((state) => state.acceptWaypoint);
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
-  const {
-    selection,
-    selectedAt,
-    selectedMarkerId,
-    selectedPointId,
-    select,
-    clearSelection,
-    toggleSelection,
-    followMovedPoint,
-  } = useRouteSelection(route);
-  // Light or dark, from the map theme setting.
-  const mapColorScheme = useMapColorScheme();
+  const routeSelection = useRouteSelection(route);
+  const { selection, selectedAt, select, clearSelection } = routeSelection;
 
   // Removing a point asks first when the user would lose work; the selection goes with it.
   const { removeOrAsk, dialog: removalDialog } = usePointRemoval(clearSelection);
-  // A control point move waiting for the user's answer.
-  const move = useConfirmation<{ id: ControlPointId; position: GeoPoint }>(({ id, position }) => {
-    moveControlPoint(id, position);
-  });
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
@@ -128,18 +71,8 @@ export function App() {
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown at the top of the side panel.
   const routingFailures = useSegmentRouting(route, applyRouting);
-  // What the map draws, from the route's presenter. useMemo keeps the same lists until
-  // their part of the route changes, so the map does not draw them again on every render.
-  const markers = useMemo(() => controlPointMarkers(controlPoints), [controlPoints]);
-  const lines = useMemo(
-    () => segmentLines(controlPoints, route.segments),
-    [controlPoints, route.segments],
-  );
-  const calculatedPoints = useMemo(
-    () => calculatedMapPoints(controlPoints, route.segments),
-    [controlPoints, route.segments],
-  );
   const waypoints = useMemo(() => waypointDetails(route), [route]);
+
   function removeSelected() {
     if (selectedAt === undefined) return;
     removeOrAsk(selectedAt);
@@ -153,62 +86,6 @@ export function App() {
     ['Backspace', removeSelected],
   ]);
 
-  function handleMapClick(position: GeoPoint) {
-    addControlPoint(position);
-    clearSelection();
-  }
-
-  /** The point of the marker `id`, and where it is; `undefined` if it is not in the route. */
-  function markerPoint(id: string): SelectedPoint | undefined {
-    // The markers are the control points, so their ids are control point ids.
-    const at: RoutePointRef = { control: controlPointId(id), offset: 0 };
-    const point = routePointAt(route, at);
-    return point === undefined ? undefined : { at, position: point.position };
-  }
-
-  /** The calculated point `id` of the map, and where it is; `undefined` if there is none. */
-  function calculatedPoint(id: string): SelectedPoint | undefined {
-    const point = calculatedPoints.find((candidate) => candidate.id === id);
-    if (point === undefined) return undefined;
-    return { at: point.at, position: point.position };
-  }
-
-  function handleMarkerClick(id: string) {
-    const point = markerPoint(id);
-    if (point !== undefined) toggleSelection(point);
-  }
-
-  function handlePointClick(id: string) {
-    const point = calculatedPoint(id);
-    if (point !== undefined) toggleSelection(point);
-  }
-
-  // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
-  // just selected the point and cleared the selection again.
-  function toggleWaypointAndSelect(point: SelectedPoint | undefined) {
-    if (point === undefined) return;
-    toggleWaypoint(point.at);
-    select(point);
-  }
-
-  function handleMarkerDoubleClick(id: string) {
-    toggleWaypointAndSelect(markerPoint(id));
-  }
-
-  function handlePointDoubleClick(id: string) {
-    toggleWaypointAndSelect(calculatedPoint(id));
-  }
-
-  // A double-click on a line, away from its points, inserts a point there and selects it, so
-  // it can be dragged, or double-clicked to make it a waypoint. Near a point, it selects that
-  // point instead.
-  function handleLineDoubleClick(id: string, position: GeoPoint) {
-    const line = lines.find((candidate) => candidate.id === id);
-    if (line === undefined) return;
-    const placed = insertRoutePoint(line.segment, position);
-    if (placed !== undefined) select(placed);
-  }
-
   // Picking a waypoint in the list selects its point, as a click on the map does.
   function handleWaypointSelect({ at, position }: WaypointDetails) {
     select({ at, position });
@@ -221,24 +98,6 @@ export function App() {
     setOpenError(null);
     const bounds = routeMapBounds(opened);
     if (bounds !== undefined) setFocusBounds(bounds);
-  }
-
-  // A dropped marker moves its control point, after asking if that discards changes made by
-  // hand to a segment next to it. Until then the marker stays where it was.
-  function handleMarkerDragEnd(id: string, position: GeoPoint) {
-    // The markers are the control points, so their ids are control point ids.
-    const pointId = controlPointId(id);
-    if (touchesEditedSegment(route, pointId)) move.ask({ id: pointId, position });
-    else moveControlPoint(pointId, position);
-  }
-
-  // A dropped calculated point moves, and its segment stays routed. If it was selected, it
-  // stays selected: the selection follows it to its new position.
-  function handlePointDragEnd(id: string, position: GeoPoint) {
-    const point = calculatedPoint(id);
-    if (point === undefined) return;
-    moveRoutePoint(point.at, position);
-    followMovedPoint(point.at, point.position, position);
   }
 
   return (
@@ -291,28 +150,9 @@ export function App() {
       {/* The main area is the whole window height, and AppShell pads it below the
           header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
-        <MapView
-          baseMap={DEFAULT_BASE_MAP}
-          colorScheme={mapColorScheme}
-          initialBounds={INITIAL_BOUNDS}
-          focusBounds={focusBounds}
-          markers={markers}
-          lines={lines}
-          points={calculatedPoints}
-          selectedMarkerId={selectedMarkerId}
-          selectedPointId={selectedPointId}
-          onMapClick={handleMapClick}
-          onMarkerDragEnd={handleMarkerDragEnd}
-          onMarkerClick={handleMarkerClick}
-          onPointClick={handlePointClick}
-          onMarkerDoubleClick={handleMarkerDoubleClick}
-          onPointDoubleClick={handlePointDoubleClick}
-          onLineDoubleClick={handleLineDoubleClick}
-          onPointDragEnd={handlePointDragEnd}
-        />
+        <RouteMap selection={routeSelection} focusBounds={focusBounds} />
       </AppShell.Main>
       <ConfirmRemovePointModal {...removalDialog} />
-      <ConfirmMovePointModal opened={move.opened} onConfirm={move.confirm} onCancel={move.cancel} />
     </AppShell>
   );
 }
