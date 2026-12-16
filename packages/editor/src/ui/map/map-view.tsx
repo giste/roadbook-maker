@@ -10,7 +10,6 @@ import {
   type LngLatBoundsLike,
   MapLibreMap,
   type MapMouseEvent,
-  Marker,
   NavigationControl,
 } from 'maplibre-gl';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
@@ -30,7 +29,8 @@ import {
   pointsData,
   pointsDataWithMoved,
 } from './map-overlays';
-import type { MapLine, MapMarker, MapPoint, MapVariant } from './map-types';
+import type { MapLine, MapMarker, MapPoint } from './map-types';
+import { isOnMarker, useMapMarkers } from './use-map-markers';
 
 /** Props of {@link MapView}. */
 export interface MapViewProps {
@@ -134,39 +134,6 @@ const CURSOR_OVER_POINT = 'pointer';
 /** The cursor over a line that can be double-clicked: an arrow with a +, to add a point. */
 const CURSOR_OVER_LINE = 'copy';
 
-/** The class MapLibre gives every marker element. */
-const MARKER_CLASS = 'maplibregl-marker';
-
-/** The classes of a marker's element, styled in `map-view.css`. */
-const MARKER_ELEMENT_CLASS = 'map-marker';
-const SELECTED_MARKER_ELEMENT_CLASS = 'map-marker--selected';
-const EMPHASIZED_MARKER_ELEMENT_CLASS = 'map-marker--emphasized';
-const VARIANT_MARKER_ELEMENT_CLASSES: Record<MapVariant, string> = {
-  tentative: 'map-marker--tentative',
-  attention: 'map-marker--attention',
-};
-
-/**
- * Creates the element of a marker: a circle (or a rounded square, if emphasized, drawn in
- * its `variant`) with `label` inside.
- */
-function createMarkerElement(
-  label: string | undefined,
-  selected: boolean,
-  emphasized: boolean,
-  variant: MapVariant | undefined,
-): HTMLElement {
-  const element = document.createElement('div');
-  element.classList.add(MARKER_ELEMENT_CLASS);
-  if (selected) element.classList.add(SELECTED_MARKER_ELEMENT_CLASS);
-  if (emphasized) element.classList.add(EMPHASIZED_MARKER_ELEMENT_CLASS);
-  if (emphasized && variant !== undefined) {
-    element.classList.add(VARIANT_MARKER_ELEMENT_CLASSES[variant]);
-  }
-  element.textContent = label ?? '';
-  return element;
-}
-
 /**
  * An interactive MapLibre map that fills its parent element.
  *
@@ -238,7 +205,6 @@ export function MapView({
     }),
     [t],
   );
-  const draggable = onMarkerDragEnd !== undefined;
 
   /** Turns a MapLibre position into a GeoPoint, or logs why it cannot and returns null. */
   function toGeoPoint(lngLat: LngLat): GeoPoint | null {
@@ -260,18 +226,8 @@ export function MapView({
     const position = toGeoPoint(lngLat);
     if (position !== null) onMapClick?.(position);
   });
-  const handleDragEnd = useEffectEvent((id: string, lngLat: LngLat) => {
-    const position = toGeoPoint(lngLat);
-    if (position !== null) onMarkerDragEnd?.(id, position);
-  });
-  const handleMarkerClick = useEffectEvent((id: string) => {
-    onMarkerClick?.(id);
-  });
   const handlePointClick = useEffectEvent((id: string) => {
     onPointClick?.(id);
-  });
-  const handleMarkerDoubleClick = useEffectEvent((id: string) => {
-    onMarkerDoubleClick?.(id);
   });
   const handlePointDoubleClick = useEffectEvent((id: string) => {
     onPointDoubleClick?.(id);
@@ -345,8 +301,7 @@ export function MapView({
     };
     map.on('click', (event) => {
       // A click on a marker reaches the map too, also when a dragged marker is dropped.
-      const target = event.originalEvent.target;
-      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) return;
+      if (isOnMarker(event.originalEvent.target)) return;
       // A click on a point selects it, so it adds nothing to the map.
       const pointId = pointAt(map, event);
       if (pointId !== undefined) {
@@ -407,8 +362,7 @@ export function MapView({
       // On a marker, a point or a line, a double-click is for them: preventDefault() stops
       // MapLibre from zooming in. The marker's own listener reports it. Points are drawn
       // over the lines, so they come first.
-      const target = event.originalEvent.target;
-      if (target instanceof Element && target.closest(`.${MARKER_CLASS}`) !== null) {
+      if (isOnMarker(event.originalEvent.target)) {
         event.preventDefault();
         return;
       }
@@ -473,40 +427,17 @@ export function MapView({
     void pointsSource.setData(pointsData(currentPoints, selectedPointId));
   }, [loadedMap, styleLoads, lines, points, selectedPointId]);
 
-  // Draws the markers. When they change, or the map is created again, the cleanup removes
-  // the old markers and the effect draws them all again: simple, and cheap for tens of them.
-  useEffect(() => {
-    if (loadedMap === null || markers === undefined) return;
-    const placed = markers.map(({ id, position, label, emphasized, variant }) => {
-      const element = createMarkerElement(
-        label,
-        id === selectedMarkerId,
-        emphasized ?? false,
-        variant,
-      );
-      const marker = new Marker({ element, draggable })
-        .setLngLat([position.lon, position.lat])
-        .addTo(loadedMap);
-      marker.on('dragend', () => {
-        const dropped = marker.getLngLat();
-        // Back where it is given, in case the parent keeps the point where it was, as for
-        // points. A parent that moves it gives it its new position, which draws it again.
-        marker.setLngLat([position.lon, position.lat]);
-        handleDragEnd(id, dropped);
-      });
-      // MapLibre does not fire it after a drag.
-      marker.on('click', () => {
-        handleMarkerClick(id);
-      });
-      element.addEventListener('dblclick', () => {
-        handleMarkerDoubleClick(id);
-      });
-      return marker;
-    });
-    return () => {
-      for (const marker of placed) marker.remove();
-    };
-  }, [loadedMap, markers, draggable, selectedMarkerId]);
+  useMapMarkers(loadedMap, markers, selectedMarkerId, {
+    onDragEnd:
+      onMarkerDragEnd === undefined
+        ? undefined
+        : (id, lngLat) => {
+            const position = toGeoPoint(lngLat);
+            if (position !== null) onMarkerDragEnd(id, position);
+          },
+    onClick: onMarkerClick,
+    onDoubleClick: onMarkerDoubleClick,
+  });
 
   // The scheme also picks the markers' colors, in map-view.css.
   return (
