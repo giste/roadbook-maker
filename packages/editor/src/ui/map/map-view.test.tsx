@@ -10,14 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeMapLibreMap, FakeMarker, FakeNavigationControl } from '../../test/fake-maplibre';
 import { renderWithProviders } from '../../test/render';
 import { type BaseMap, DEFAULT_BASE_MAP } from './base-maps';
-import {
-  type MapLine,
-  type MapMarker,
-  type MapPoint,
-  FOCUS_MAX_ZOOM,
-  MAP_CLICK_DELAY_MS,
-  MapView,
-} from './map-view';
+import type { MapLine, MapMarker, MapPoint } from './map-types';
+import { FOCUS_MAX_ZOOM, MAP_CLICK_DELAY_MS, MapView } from './map-view';
 
 const BOUNDS: LngLatBoundsLike = [
   [-10, 35],

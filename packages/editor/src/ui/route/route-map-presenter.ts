@@ -20,7 +20,7 @@ import {
 } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 
-import type { MapLine, MapMarker, MapPoint, MapVariant } from '../map/map-view';
+import type { MapLine, MapMarker, MapPoint, MapVariant } from '../map/map-types';
 import { routePointMapId } from '../selection';
 
 /** A segment's line on the map, with the segment's index, to find it when it is clicked. */
