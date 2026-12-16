@@ -4,30 +4,17 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './map-view.css';
 
-import {
-  type GeoJSONSource,
-  type LngLat,
-  type LngLatBoundsLike,
-  MapLibreMap,
-  NavigationControl,
-} from 'maplibre-gl';
+import { type LngLat, type LngLatBoundsLike, MapLibreMap, NavigationControl } from 'maplibre-gl';
 import { geoPoint, type GeoPoint } from '@roadbook-maker/core';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
 import { type BaseMap, type MapColorScheme, styleUrlFor } from './base-maps';
-import {
-  addOverlayLayers,
-  LINES_SOURCE,
-  linesData,
-  overlayColors,
-  POINTS_SOURCE,
-  pointsData,
-} from './map-overlays';
 import type { MapLine, MapMarker, MapPoint } from './map-types';
 import { useMapInteractions } from './use-map-interactions';
 import { useMapMarkers } from './use-map-markers';
+import { useMapOverlays } from './use-map-overlays';
 
 /** Props of {@link MapView}. */
 export interface MapViewProps {
@@ -195,8 +182,6 @@ export function MapView({
   // The style to create the map with. An effect event, so a new style is not a reason to
   // create the map again: the effect below switches it instead.
   const currentStyle = useEffectEvent(() => ({ styleUrl, styleKey }));
-  // The colors to draw the lines and points with, when they are added to a style.
-  const currentOverlayColors = useEffectEvent(() => overlayColors(colorScheme));
 
   useEffect(() => {
     const container = containerRef.current;
@@ -250,29 +235,14 @@ export function MapView({
     loadedMap.fitBounds(focusBounds, { padding: BOUNDS_PADDING, maxZoom: FOCUS_MAX_ZOOM });
   }, [loadedMap, focusBounds]);
 
-  // Draws the lines and the points: adds their sources and layers the first time, and gives
-  // the sources the new data afterwards. A map created again has none, so they are added
-  // to it. One effect for both, so the points are always added after the lines, over them.
-  useEffect(() => {
-    // While a new style loads, nothing can be added to it: `style.load` runs this again.
-    if (loadedMap === null || styleLoadingRef.current) return;
-    const currentLines = lines ?? [];
-    const currentPoints = points ?? [];
-    const linesSource = loadedMap.getSource<GeoJSONSource>(LINES_SOURCE);
-    const pointsSource = loadedMap.getSource<GeoJSONSource>(POINTS_SOURCE);
-    if (linesSource === undefined || pointsSource === undefined) {
-      addOverlayLayers(
-        loadedMap,
-        currentLines,
-        currentPoints,
-        selectedPointId,
-        currentOverlayColors(),
-      );
-      return;
-    }
-    void linesSource.setData(linesData(currentLines));
-    void pointsSource.setData(pointsData(currentPoints, selectedPointId));
-  }, [loadedMap, styleLoads, lines, points, selectedPointId]);
+  useMapOverlays(
+    loadedMap,
+    { loads: styleLoads, loading: styleLoadingRef },
+    colorScheme,
+    lines,
+    points,
+    selectedPointId,
+  );
 
   useMapInteractions(loadedMap, points, selectedPointId, {
     onMapClick:
