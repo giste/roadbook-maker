@@ -10,7 +10,9 @@ import { createWaypoint, type Waypoint, waypointId } from './waypoint';
 import {
   addControlPoint,
   EMPTY_ROUTE,
+  innerPoints,
   isInnerIndex,
+  linePositions,
   moveControlPoint,
   pendingSegments,
   removeControlPoint,
@@ -53,6 +55,25 @@ function routedRoute(...points: ControlPoint[]): Route {
 describe('EMPTY_ROUTE', () => {
   it('has no points and no segments', () => {
     expect(EMPTY_ROUTE).toEqual({ controlPoints: [], segments: [] });
+  });
+});
+
+describe('linePositions and innerPoints', () => {
+  it('give the whole line and the points between its ends of a routed segment', () => {
+    const [segment] = routedRoute(A, B).segments;
+    if (segment === undefined) throw new Error('The route has no segment');
+    const [, middle] = lineBetween(A, B);
+
+    expect(linePositions(segment)).toEqual(lineBetween(A, B));
+    expect(innerPoints(segment)).toEqual([{ position: middle }]);
+  });
+
+  it('give nothing for a segment that needs routing', () => {
+    const [segment] = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B).segments;
+    if (segment === undefined) throw new Error('The route has no segment');
+
+    expect(linePositions(segment)).toEqual([]);
+    expect(innerPoints(segment)).toEqual([]);
   });
 });
 

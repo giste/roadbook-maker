@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { Route } from './route';
+import { linePositions, type Route } from './route';
 
 /** A box on the map, its edges in degrees: longitudes `west` to `east`, latitudes `south` to `north`. */
 export interface GeoBounds {
@@ -26,9 +26,7 @@ export interface GeoBounds {
 export function routeBounds(route: Route): GeoBounds | undefined {
   const positions = [
     ...route.controlPoints.map(({ position }) => position),
-    ...route.segments.flatMap(({ geometry }) =>
-      geometry === null ? [] : geometry.map(({ position }) => position),
-    ),
+    ...route.segments.flatMap(linePositions),
   ];
   if (positions.length === 0) return undefined;
   const lons = positions.map(({ lon }) => lon);

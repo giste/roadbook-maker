@@ -35,6 +35,8 @@ export {
 export {
   addControlPoint,
   EMPTY_ROUTE,
+  innerPoints,
+  linePositions,
   moveControlPoint,
   pendingSegments,
   POINT_SNAP_METRES,

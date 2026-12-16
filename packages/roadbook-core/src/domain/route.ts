@@ -63,6 +63,23 @@ export interface SegmentEnds {
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
 /**
+ * The positions of a segment's line, from end to end, as the router gave them, or as the
+ * user edited them; none while the segment needs routing.
+ */
+export function linePositions(segment: Segment): readonly GeoPoint[] {
+  return segment.geometry === null ? [] : segment.geometry.map(({ position }) => position);
+}
+
+/**
+ * The inner points of a segment's line, in order: those between its ends, the only ones
+ * that can be waypoints (the ends meet the control points). None while the segment needs
+ * routing. Point `i` here is the point at offset `i + 1` of a `RoutePointRef`.
+ */
+export function innerPoints(segment: Segment): readonly RoutePoint[] {
+  return segment.geometry === null ? [] : segment.geometry.slice(1, -1);
+}
+
+/**
  * Whether `index` is an inner point of `line`: neither its first nor its last point, which
  * meet the control points at the ends of its segment.
  */
@@ -93,9 +110,9 @@ function pendingSegment(waypoints: readonly PlacedWaypoint[] = []): PendingSegme
  */
 export function segmentWaypoints(segment: Segment): readonly PlacedWaypoint[] {
   if (segment.geometry === null) return segment.keptWaypoints;
-  return segment.geometry
-    .slice(1, -1)
-    .flatMap(({ waypoint, position }) => (waypoint === undefined ? [] : [{ waypoint, position }]));
+  return innerPoints(segment).flatMap(({ waypoint, position }) =>
+    waypoint === undefined ? [] : [{ waypoint, position }],
+  );
 }
 
 /**

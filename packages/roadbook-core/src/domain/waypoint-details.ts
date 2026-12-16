@@ -4,8 +4,7 @@
 import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, isSamePosition } from './geo-point';
 import { turnInDegrees } from './geo-turn';
-import { isInnerIndex, type Route, type Segment } from './route';
-import type { RoutePoint } from './route-point';
+import { innerPoints, linePositions, type Route, type Segment } from './route';
 import type { RoutePointRef } from './route-waypoints';
 import type { Waypoint } from './waypoint';
 
@@ -99,28 +98,31 @@ export function waypointDetails(route: Route): WaypointDetails[] {
       );
     }
     if (segment === undefined) return;
-    const { geometry } = segment;
-    if (geometry === null) {
+    if (segment.geometry === null) {
       walked = undefined;
       sincePrevious = undefined;
       return;
     }
+    const positions = linePositions(segment);
+    const inner = innerPoints(segment);
     // From the second point: each adds its distance from the point before it. The last
     // point meets the next control point, which records its own waypoint.
-    for (let index = 1; index < geometry.length; index++) {
-      const from = geometry[index - 1];
-      const point = geometry[index];
+    for (let index = 1; index < positions.length; index++) {
+      const from = positions[index - 1];
+      const position = positions[index];
       // Both exist inside the loop's range; the check narrows them for the compiler.
-      if (from === undefined || point === undefined) continue;
-      const distance = distanceInMetres(from.position, point.position);
+      if (from === undefined || position === undefined) continue;
+      const distance = distanceInMetres(from, position);
       if (walked !== undefined) walked += distance;
       if (sincePrevious !== undefined) sincePrevious += distance;
-      if (isInnerIndex(geometry, index) && point.waypoint !== undefined) {
+      // Point `index` of the line is inner point `index - 1`; the last point is none.
+      const waypoint = inner[index - 1]?.waypoint;
+      if (waypoint !== undefined) {
         recordWaypoint(
-          point.waypoint,
+          waypoint,
           { control: controlPoint.id, offset: index },
-          point.position,
-          turnBetween(geometry.slice(0, index + 1), geometry.slice(index)),
+          position,
+          turnBetween(positions.slice(0, index + 1), positions.slice(index)),
         );
       }
     }
@@ -138,7 +140,7 @@ function turnBetweenSegments(
 ): number | undefined {
   if (before === undefined || after === undefined) return 0;
   if (before.geometry === null || after.geometry === null) return undefined;
-  return turnBetween(before.geometry, after.geometry);
+  return turnBetween(linePositions(before), linePositions(after));
 }
 
 /**
@@ -147,14 +149,14 @@ function turnBetweenSegments(
  * off the road. Points at that same position give no direction, so it looks past them; if
  * there are no others, the turn is 0.
  */
-function turnBetween(wayIn: readonly RoutePoint[], wayOut: readonly RoutePoint[]): number {
-  const current = wayIn.at(-1)?.position;
+function turnBetween(wayIn: readonly GeoPoint[], wayOut: readonly GeoPoint[]): number {
+  const current = wayIn.at(-1);
   if (current === undefined) return 0;
-  const isElsewhere = ({ position }: RoutePoint) => !isSamePosition(position, current);
+  const isElsewhere = (position: GeoPoint) => !isSamePosition(position, current);
   const previous = wayIn.findLast(isElsewhere);
   const next = wayOut.find(isElsewhere);
   if (previous === undefined || next === undefined) return 0;
-  return turnInDegrees(previous.position, current, next.position);
+  return turnInDegrees(previous, current, next);
 }
 
 /**

@@ -9,6 +9,8 @@
 
 import {
   type ControlPoint,
+  innerPoints,
+  linePositions,
   type Route,
   routeBounds,
   type RoutePointRef,
@@ -78,7 +80,7 @@ export function segmentLines(
     const id = `${from.id}>${to.id}`;
     return segment.geometry === null
       ? [{ id, segment: index, coordinates: [from.position, to.position], dashed: true }]
-      : [{ id, segment: index, coordinates: segment.geometry.map((point) => point.position) }];
+      : [{ id, segment: index, coordinates: linePositions(segment) }];
   });
 }
 
@@ -96,10 +98,10 @@ export function calculatedMapPoints(
     // Segment i starts at control point i, which exists by the route's rule.
     const control = controlPoints[segmentIndex]?.id;
     if (control === undefined) return [];
-    return (segment.geometry ?? []).flatMap(({ position, waypoint }, offset, line) => {
-      if (offset === 0 || offset === line.length - 1) return [];
-      const at = { control, offset };
-      return [{ id: routePointMapId(at), at, position, ...waypointLook(waypoint) }];
+    // Inner point i is at offset i + 1: offset 0 is the control point.
+    return innerPoints(segment).map(({ position, waypoint }, i) => {
+      const at = { control, offset: i + 1 };
+      return { id: routePointMapId(at), at, position, ...waypointLook(waypoint) };
     });
   });
 }
