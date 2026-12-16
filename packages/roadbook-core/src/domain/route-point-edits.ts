@@ -5,7 +5,7 @@ import type { ControlPoint } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import type { GeoPoint } from './geo-point';
-import { POINT_SNAP_METRES, type Route } from './route';
+import { isInnerIndex, POINT_SNAP_METRES, replaceSegment, type Route } from './route';
 import type { RoutePointRef } from './route-waypoints';
 import { markForReview } from './waypoint';
 
@@ -32,19 +32,12 @@ export function moveRoutePoint(
 ): Route {
   const geometry = route.segments[segment]?.geometry;
   const point = geometry?.[index];
-  if (geometry == null || point === undefined) return route;
-  const isInner = index > 0 && index < geometry.length - 1;
-  if (!isInner) return route;
+  if (geometry == null || point === undefined || !isInnerIndex(geometry, index)) return route;
 
   const { waypoint } = point;
   const moved =
     waypoint === undefined ? { position } : { position, waypoint: markForReview(waypoint) };
-  return {
-    ...route,
-    segments: route.segments.map((s, i) =>
-      i === segment ? { geometry: geometry.with(index, moved), edited: true } : s,
-    ),
-  };
+  return replaceSegment(route, segment, { geometry: geometry.with(index, moved), edited: true });
 }
 
 /**
@@ -62,16 +55,8 @@ export function moveRoutePoint(
  */
 export function deleteRoutePoint(route: Route, segment: number, index: number): Route {
   const geometry = route.segments[segment]?.geometry;
-  if (geometry == null) return route;
-  const isInner = index > 0 && index < geometry.length - 1;
-  if (!isInner) return route;
-
-  return {
-    ...route,
-    segments: route.segments.map((s, i) =>
-      i === segment ? { geometry: geometry.toSpliced(index, 1), edited: true } : s,
-    ),
-  };
+  if (geometry == null || !isInnerIndex(geometry, index)) return route;
+  return replaceSegment(route, segment, { geometry: geometry.toSpliced(index, 1), edited: true });
 }
 
 /** A route after {@link insertRoutePoint}, and the point the user pointed at. */
@@ -119,17 +104,10 @@ export function insertRoutePoint(
   if (snapped !== undefined) return { route, at: pointRef(route, segment, snapped) };
 
   return {
-    route: {
-      ...route,
-      segments: route.segments.map((s, i) =>
-        i === segment
-          ? {
-              geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
-              edited: true,
-            }
-          : s,
-      ),
-    },
+    route: replaceSegment(route, segment, {
+      geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
+      edited: true,
+    }),
     at: { kind: 'calculated', segment, index: index + 1 },
   };
 }

@@ -65,6 +65,22 @@ export interface SegmentEnds {
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
 /**
+ * Whether `index` is an inner point of `line`: neither its first nor its last point, which
+ * meet the control points at the ends of its segment.
+ */
+export function isInnerIndex(line: readonly unknown[], index: number): boolean {
+  return index > 0 && index < line.length - 1;
+}
+
+/**
+ * A copy of `route` whose segment at `index` is `segment`. The other segments are the same
+ * objects. If there is no segment at `index`, the copy has the same segments.
+ */
+export function replaceSegment(route: Route, index: number, segment: Segment): Route {
+  return { ...route, segments: route.segments.map((s, i) => (i === index ? segment : s)) };
+}
+
+/**
  * A new segment that needs routing, keeping the waypoints of `waypoints` that are not
  * proposed. A new object each time, so each segment is its own.
  */
@@ -308,8 +324,9 @@ function addProposedWaypoints(
 ): void {
   for (const index of indexes) {
     const point = points[index];
-    const isInner = index > 0 && index < points.length - 1;
-    if (!isInner || point === undefined || point.waypoint !== undefined) continue;
+    if (!isInnerIndex(points, index) || point === undefined || point.waypoint !== undefined) {
+      continue;
+    }
     if (hasWaypointNear(points, others, point.position)) continue;
     points[index] = { ...point, waypoint: createWaypoint(newId(), { status: 'proposed' }) };
   }
@@ -364,9 +381,5 @@ export function setSegmentGeometry(
     const notInserted = unplaced.map((placed) => placed.position);
     addProposedWaypoints(points, [...endWaypoints, ...notInserted], proposals);
   }
-  const line = insertKeptWaypoints(points, unplaced);
-  return {
-    controlPoints,
-    segments: segments.map((s, i) => (i === index ? { geometry: line } : s)),
-  };
+  return replaceSegment(route, index, { geometry: insertKeptWaypoints(points, unplaced) });
 }

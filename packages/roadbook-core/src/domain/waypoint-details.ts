@@ -4,7 +4,7 @@
 import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, isSamePosition } from './geo-point';
 import { turnInDegrees } from './geo-turn';
-import type { Route, Segment } from './route';
+import { isInnerIndex, type Route, type Segment } from './route';
 import type { RoutePoint } from './route-point';
 import type { RoutePointRef } from './route-waypoints';
 import type { Waypoint } from './waypoint';
@@ -115,8 +115,7 @@ export function waypointDetails(route: Route): WaypointDetails[] {
       const distance = distanceInMetres(from.position, point.position);
       if (walked !== undefined) walked += distance;
       if (sincePrevious !== undefined) sincePrevious += distance;
-      const isInner = index < geometry.length - 1;
-      if (isInner && point.waypoint !== undefined) {
+      if (isInnerIndex(geometry, index) && point.waypoint !== undefined) {
         recordWaypoint(
           point.waypoint,
           { kind: 'calculated', segment: i, index },

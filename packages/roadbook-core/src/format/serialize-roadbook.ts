@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { GeoPoint } from '../domain/geo-point';
-import type { Route, Segment } from '../domain/route';
+import { isInnerIndex, type Route, type Segment } from '../domain/route';
 import type { Waypoint } from '../domain/waypoint';
 import { waypointDetails } from '../domain/waypoint-details';
 import type {
@@ -67,7 +67,7 @@ function toSegment(segment: Segment): RoutedSegmentV1 | PendingSegmentV1 {
     geometry: geometry.map(({ position }) => toPosition(position)),
     // Only the inner points: the ends meet the control points, which hold their waypoints.
     waypoints: geometry.flatMap(({ waypoint }, index) =>
-      waypoint === undefined || index === 0 || index === geometry.length - 1
+      waypoint === undefined || !isInnerIndex(geometry, index)
         ? []
         : [{ index, waypoint: toWaypoint(waypoint) }],
     ),

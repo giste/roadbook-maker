@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import { type Route, type Segment, segmentWaypoints } from './route';
+import { isInnerIndex, replaceSegment, type Route, type Segment, segmentWaypoints } from './route';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
@@ -87,15 +87,11 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
   const segment = route.segments[at.segment];
   const geometry = segment?.geometry;
   if (segment === undefined || geometry == null) return route;
-  const isInner = at.index > 0 && at.index < geometry.length - 1;
   const point = geometry[at.index];
-  if (!isInner || point === undefined || point.waypoint !== undefined) return route;
-  return {
-    ...route,
-    segments: route.segments.map((s) =>
-      s === segment ? withPoint(segment, at.index, { ...point, waypoint }) : s,
-    ),
-  };
+  if (!isInnerIndex(geometry, at.index) || point === undefined || point.waypoint !== undefined) {
+    return route;
+  }
+  return replaceSegment(route, at.segment, withPoint(segment, at.index, { ...point, waypoint }));
 }
 
 /**
@@ -121,12 +117,7 @@ function changePointOfWaypoint(
     const index = segment.geometry?.findIndex((p) => p.waypoint?.id === id) ?? -1;
     const point = segment.geometry?.[index];
     if (point === undefined) continue;
-    return {
-      ...route,
-      segments: route.segments.map((s, i) =>
-        i === segmentIndex ? withPoint(segment, index, change(point)) : s,
-      ),
-    };
+    return replaceSegment(route, segmentIndex, withPoint(segment, index, change(point)));
   }
   return route;
 }
