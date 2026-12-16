@@ -192,7 +192,7 @@ describe('moveRoutePoint', () => {
     store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
     const target = at(-3.66, 40.46);
 
-    store.getState().moveRoutePoint(0, 1, target);
+    store.getState().moveRoutePoint({ kind: 'calculated', segment: 0, index: 1 }, target);
 
     const { route } = store.getState();
     expect(route.segments[0]?.geometry?.[1]).toMatchObject({
@@ -209,7 +209,7 @@ describe('deleteRoutePoint', () => {
     routeFirstSegment(store, [at(-3.65, 40.45)]);
     store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
 
-    store.getState().deleteRoutePoint(0, 1);
+    store.getState().deleteRoutePoint({ kind: 'calculated', segment: 0, index: 1 });
 
     const { route } = store.getState();
     expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, B]);

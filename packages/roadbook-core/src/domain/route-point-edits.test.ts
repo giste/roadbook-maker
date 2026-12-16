@@ -15,7 +15,7 @@ import {
 } from './route';
 import { setSegmentGeometry } from './segment-geometry';
 import { deleteRoutePoint, insertRoutePoint, moveRoutePoint } from './route-point-edits';
-import { setWaypoint } from './route-waypoints';
+import { type RoutePointRef, setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
@@ -30,6 +30,11 @@ const B: ControlPoint = { id: controlPointId('b'), position: at(-3.6, 40.5) };
 const C: ControlPoint = { id: controlPointId('c'), position: at(-3.5, 40.6) };
 
 const NEW_PLACE = at(-3.65, 40.48);
+
+/** The calculated point at `index` of segment `segment`'s line. */
+function pointAt(segment: number, index: number): RoutePointRef {
+  return { kind: 'calculated', segment, index };
+}
 
 /** A route through A, B and C, each segment with a line of four points: two inner ones. */
 function routedRoute(): Route {
@@ -46,7 +51,7 @@ describe('moveRoutePoint', () => {
   it('moves an inner point and keeps the rest of the line', () => {
     const route = routedRoute();
 
-    const moved = moveRoutePoint(route, 0, 1, NEW_PLACE);
+    const moved = moveRoutePoint(route, pointAt(0, 1), NEW_PLACE);
 
     const before = route.segments[0]?.geometry;
     const after = moved.segments[0]?.geometry;
@@ -57,7 +62,7 @@ describe('moveRoutePoint', () => {
   it('keeps the segment routed and leaves the other segments as they were', () => {
     const route = routedRoute();
 
-    const moved = moveRoutePoint(route, 0, 1, NEW_PLACE);
+    const moved = moveRoutePoint(route, pointAt(0, 1), NEW_PLACE);
 
     expect(pendingSegments(moved)).toEqual([]);
     expect(moved.segments[1]).toBe(route.segments[1]);
@@ -72,7 +77,7 @@ describe('moveRoutePoint', () => {
       waypoint,
     );
 
-    const moved = moveRoutePoint(route, 0, 2, NEW_PLACE);
+    const moved = moveRoutePoint(route, pointAt(0, 2), NEW_PLACE);
 
     expect(moved.segments[0]?.geometry?.[2]).toEqual({
       position: NEW_PLACE,
@@ -88,13 +93,19 @@ describe('moveRoutePoint', () => {
   ])('returns the same route for %s', (_, segment, index) => {
     const route = routedRoute();
 
-    expect(moveRoutePoint(route, segment, index, NEW_PLACE)).toBe(route);
+    expect(moveRoutePoint(route, pointAt(segment, index), NEW_PLACE)).toBe(route);
+  });
+
+  it('returns the same route for a control point', () => {
+    const route = routedRoute();
+
+    expect(moveRoutePoint(route, { kind: 'controlPoint', id: B.id }, NEW_PLACE)).toBe(route);
   });
 
   it('returns the same route for a segment that needs routing', () => {
     const route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
-    expect(moveRoutePoint(route, 0, 1, NEW_PLACE)).toBe(route);
+    expect(moveRoutePoint(route, pointAt(0, 1), NEW_PLACE)).toBe(route);
   });
 });
 
@@ -102,7 +113,7 @@ describe('deleteRoutePoint', () => {
   it('deletes an inner point and keeps the rest of the line', () => {
     const route = routedRoute();
 
-    const deleted = deleteRoutePoint(route, 0, 1);
+    const deleted = deleteRoutePoint(route, pointAt(0, 1));
 
     const before = route.segments[0]?.geometry;
     expect(deleted.segments[0]?.geometry).toEqual(before?.filter((_, i) => i !== 1));
@@ -111,7 +122,7 @@ describe('deleteRoutePoint', () => {
   it('keeps the segment routed and leaves the other segments as they were', () => {
     const route = routedRoute();
 
-    const deleted = deleteRoutePoint(route, 0, 1);
+    const deleted = deleteRoutePoint(route, pointAt(0, 1));
 
     expect(pendingSegments(deleted)).toEqual([]);
     expect(deleted.segments[1]).toBe(route.segments[1]);
@@ -125,7 +136,7 @@ describe('deleteRoutePoint', () => {
       createWaypoint(waypointId('w1')),
     );
 
-    const deleted = deleteRoutePoint(route, 0, 2);
+    const deleted = deleteRoutePoint(route, pointAt(0, 2));
 
     expect(deleted.segments[0]?.geometry?.some((point) => point.waypoint !== undefined)).toBe(
       false,
@@ -140,13 +151,19 @@ describe('deleteRoutePoint', () => {
   ])('returns the same route for %s', (_, segment, index) => {
     const route = routedRoute();
 
-    expect(deleteRoutePoint(route, segment, index)).toBe(route);
+    expect(deleteRoutePoint(route, pointAt(segment, index))).toBe(route);
+  });
+
+  it('returns the same route for a control point', () => {
+    const route = routedRoute();
+
+    expect(deleteRoutePoint(route, { kind: 'controlPoint', id: B.id })).toBe(route);
   });
 
   it('returns the same route for a segment that needs routing', () => {
     const route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
-    expect(deleteRoutePoint(route, 0, 1)).toBe(route);
+    expect(deleteRoutePoint(route, pointAt(0, 1))).toBe(route);
   });
 });
 
@@ -213,8 +230,8 @@ describe('the edited flag', () => {
     const route = routedRoute();
 
     const edits = [
-      moveRoutePoint(route, 0, 1, NEW_PLACE),
-      deleteRoutePoint(route, 0, 1),
+      moveRoutePoint(route, pointAt(0, 1), NEW_PLACE),
+      deleteRoutePoint(route, pointAt(0, 1)),
       insertRoutePoint(route, 0, at(-3.695, 40.4001))?.route,
     ];
 
@@ -234,7 +251,7 @@ describe('the edited flag', () => {
   });
 
   it('stays when a waypoint of the segment changes', () => {
-    const edited = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+    const edited = moveRoutePoint(routedRoute(), pointAt(0, 1), NEW_PLACE);
 
     const withWaypoint = setWaypoint(
       edited,
@@ -246,7 +263,7 @@ describe('the edited flag', () => {
   });
 
   it('goes away when the segment is routed again', () => {
-    const edited = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+    const edited = moveRoutePoint(routedRoute(), pointAt(0, 1), NEW_PLACE);
 
     const moved = moveControlPoint(edited, B.id, at(-3.61, 40.51));
     const [ends] = pendingSegments(moved);
@@ -259,21 +276,21 @@ describe('the edited flag', () => {
 
 describe('touchesEditedSegment', () => {
   it('is true for the control points at both ends of an edited segment', () => {
-    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+    const route = moveRoutePoint(routedRoute(), pointAt(0, 1), NEW_PLACE);
 
     expect(touchesEditedSegment(route, A.id)).toBe(true);
     expect(touchesEditedSegment(route, B.id)).toBe(true);
   });
 
   it('is false for a control point whose segments were not edited', () => {
-    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+    const route = moveRoutePoint(routedRoute(), pointAt(0, 1), NEW_PLACE);
 
     expect(touchesEditedSegment(route, C.id)).toBe(false);
     expect(touchesEditedSegment(routedRoute(), B.id)).toBe(false);
   });
 
   it('is false for a control point that does not exist', () => {
-    const route = moveRoutePoint(routedRoute(), 0, 1, NEW_PLACE);
+    const route = moveRoutePoint(routedRoute(), pointAt(0, 1), NEW_PLACE);
 
     expect(touchesEditedSegment(route, controlPointId('gone'))).toBe(false);
   });

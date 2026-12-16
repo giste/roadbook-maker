@@ -160,9 +160,7 @@ export function App() {
 
   function removeSelected() {
     if (selectedAt?.kind === 'controlPoint') handleRemoveControlPoint(selectedAt.id);
-    if (selectedAt?.kind === 'calculated') {
-      handleRemoveRoutePoint(selectedAt.segment, selectedAt.index);
-    }
+    if (selectedAt?.kind === 'calculated') handleRemoveRoutePoint(selectedAt);
   }
 
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
@@ -264,12 +262,12 @@ export function App() {
    * Removes a calculated point, after asking if it is a waypoint, which goes with it. A
    * proposed waypoint goes without asking: the user never accepted it.
    */
-  function handleRemoveRoutePoint(segment: number, index: number) {
-    const waypoint = route.segments[segment]?.geometry?.[index]?.waypoint;
-    removeOrAsk(
-      { kind: 'calculated', segment, index },
-      { waypoint: waypoint !== undefined && waypoint.status !== 'proposed', edits: false },
-    );
+  function handleRemoveRoutePoint(at: RoutePointRef) {
+    const waypoint = routePointAt(route, at)?.waypoint;
+    removeOrAsk(at, {
+      waypoint: waypoint !== undefined && waypoint.status !== 'proposed',
+      edits: false,
+    });
   }
 
   /** Removes the point now if it loses nothing the user made, or asks first. */
@@ -284,7 +282,7 @@ export function App() {
 
   function removeNow(at: RoutePointRef) {
     if (at.kind === 'controlPoint') removeControlPoint(at.id);
-    else deleteRoutePoint(at.segment, at.index);
+    else deleteRoutePoint(at);
     setSelection(null);
   }
 
@@ -310,9 +308,9 @@ export function App() {
   // stays selected: the selection follows it to its new position.
   function handlePointDragEnd(id: string, position: GeoPoint) {
     const point = calculatedPoint(id);
-    if (point?.at.kind !== 'calculated') return;
+    if (point === undefined) return;
     const { at } = point;
-    moveRoutePoint(at.segment, at.index, position);
+    moveRoutePoint(at, position);
     setSelection((current) =>
       isSelected(current, at, point.position) ? { at, position } : current,
     );

@@ -128,7 +128,7 @@ describe('SidePanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
-    expect(onRemoveRoutePoint).toHaveBeenCalledWith(0, 1);
+    expect(onRemoveRoutePoint).toHaveBeenCalledWith(MIDDLE_REF);
     expect(onRemoveControlPoint).not.toHaveBeenCalled();
   });
 

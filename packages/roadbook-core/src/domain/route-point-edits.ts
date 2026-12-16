@@ -6,8 +6,28 @@ import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import type { GeoPoint } from './geo-point';
 import { isInnerIndex, POINT_SNAP_METRES, replaceSegment, type Route } from './route';
+import type { RoutePoint } from './route-point';
 import type { RoutePointRef } from './route-waypoints';
 import { markForReview } from './waypoint';
+
+/** The routed line that holds the calculated point `at`, and where. */
+interface InnerPoint {
+  readonly segment: number;
+  readonly geometry: readonly RoutePoint[];
+  readonly index: number;
+}
+
+/**
+ * The line and place of `at`, if it is an inner point of a routed segment's line;
+ * `undefined` for a control point, a line end, or a point that does not exist.
+ */
+function innerPointAt(route: Route, at: RoutePointRef): InnerPoint | undefined {
+  if (at.kind === 'controlPoint') return undefined;
+  const { segment, index } = at;
+  const geometry = route.segments[segment]?.geometry;
+  if (geometry == null || !isInnerIndex(geometry, index)) return undefined;
+  return { segment, geometry, index };
+}
 
 /**
  * Moves a calculated point of a routed segment's line, for example to follow a roundabout
@@ -18,21 +38,16 @@ import { markForReview } from './waypoint';
  * Only inner points can move: the ends of the line meet the control points, which move with
  * `moveControlPoint`.
  *
- * @param segment - The index of the segment.
- * @param index - The index of the point in the segment's line.
+ * @param at - The point.
  * @param position - The new position.
  * @returns A new route, or `route` itself if there is no such inner point. Only the touched
  *   segment is a new object.
  */
-export function moveRoutePoint(
-  route: Route,
-  segment: number,
-  index: number,
-  position: GeoPoint,
-): Route {
-  const geometry = route.segments[segment]?.geometry;
-  const point = geometry?.[index];
-  if (geometry == null || point === undefined || !isInnerIndex(geometry, index)) return route;
+export function moveRoutePoint(route: Route, at: RoutePointRef, position: GeoPoint): Route {
+  const inner = innerPointAt(route, at);
+  const point = inner?.geometry[inner.index];
+  if (inner === undefined || point === undefined) return route;
+  const { segment, geometry, index } = inner;
 
   const { waypoint } = point;
   const moved =
@@ -48,14 +63,14 @@ export function moveRoutePoint(
  * Only inner points can be deleted: the ends of the line meet the control points, which are
  * removed with `removeControlPoint`.
  *
- * @param segment - The index of the segment.
- * @param index - The index of the point in the segment's line.
+ * @param at - The point.
  * @returns A new route, or `route` itself if there is no such inner point. Only the touched
  *   segment is a new object.
  */
-export function deleteRoutePoint(route: Route, segment: number, index: number): Route {
-  const geometry = route.segments[segment]?.geometry;
-  if (geometry == null || !isInnerIndex(geometry, index)) return route;
+export function deleteRoutePoint(route: Route, at: RoutePointRef): Route {
+  const inner = innerPointAt(route, at);
+  if (inner === undefined) return route;
+  const { segment, geometry, index } = inner;
   return replaceSegment(route, segment, { geometry: geometry.toSpliced(index, 1), edited: true });
 }
 

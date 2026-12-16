@@ -34,8 +34,8 @@ export interface SidePanelProps {
   readonly selection: Selection;
   /** Called to remove a control point. */
   readonly onRemoveControlPoint: (id: ControlPointId) => void;
-  /** Called to remove a calculated point, by its segment and its place in that line. */
-  readonly onRemoveRoutePoint: (segment: number, index: number) => void;
+  /** Called to remove a calculated point. */
+  readonly onRemoveRoutePoint: (at: RoutePointRef) => void;
   /** Called to clear the selection. */
   readonly onClearSelection: () => void;
   /** Called to mark a point as a waypoint. */
@@ -102,7 +102,7 @@ export function SidePanel({
     );
   }
 
-  const { segment, index } = at;
+  const { segment } = at;
   return (
     <Stack>
       {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
@@ -127,7 +127,7 @@ export function SidePanel({
           icon={IconTrash}
           color="secondary"
           onClick={() => {
-            onRemoveRoutePoint(segment, index);
+            onRemoveRoutePoint(at);
           }}
         />
       </Group>

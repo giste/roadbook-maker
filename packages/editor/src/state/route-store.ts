@@ -60,9 +60,9 @@ export interface RouteState {
    * Moves a calculated point of a routed segment's line. The segment stays routed. If the
    * point is a waypoint, its waypoint moves with it, to review.
    */
-  readonly moveRoutePoint: (segment: number, index: number, position: GeoPoint) => void;
+  readonly moveRoutePoint: (at: RoutePointRef, position: GeoPoint) => void;
   /** Deletes a calculated point of a routed segment's line, and its waypoint with it. */
-  readonly deleteRoutePoint: (segment: number, index: number) => void;
+  readonly deleteRoutePoint: (at: RoutePointRef) => void;
   /**
    * Inserts a calculated point on a routed segment's line, at the place nearest to
    * `position`, unless a point is already there.
@@ -148,12 +148,12 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
         updateRoute((route) => withEndWaypoints(removeControlPoint(route, id)));
       },
 
-      moveRoutePoint: (segment, index, position) => {
-        updateRoute((route) => moveRoutePoint(route, segment, index, position));
+      moveRoutePoint: (at, position) => {
+        updateRoute((route) => moveRoutePoint(route, at, position));
       },
 
-      deleteRoutePoint: (segment, index) => {
-        updateRoute((route) => deleteRoutePoint(route, segment, index));
+      deleteRoutePoint: (at) => {
+        updateRoute((route) => deleteRoutePoint(route, at));
       },
 
       insertRoutePoint: (segment, position) => {
