@@ -3,7 +3,7 @@
 
 import './app.css';
 
-import { AppShell, Group, Image, ScrollArea, Stack, Title } from '@mantine/core';
+import { AppShell, ScrollArea, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import {
   controlPointId,
@@ -21,16 +21,13 @@ import {
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
-import { APP_NAME } from './app-info';
 import { useRouteStore } from './state/route-store-context';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
 import { MapView } from './ui/map/map-view';
 import { useMapColorScheme } from './ui/map/use-map-color-scheme';
 import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
-import {
-  type OpenRoadbookError,
-  RoadbookFileActions,
-} from './ui/roadbook-file/roadbook-file-actions';
+import { AppHeader } from './ui/app-header';
+import type { OpenRoadbookError } from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
 import { useConfirmation } from './ui/use-confirmation';
@@ -52,8 +49,6 @@ import {
 } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { WaypointList } from './ui/side-panel/waypoint-list';
-import { SettingsButton } from './ui/settings/settings-button';
-import wordmarkUrl from './ui/wordmark.svg';
 
 /**
  * The area shown when the editor opens: mainland Spain and the Balearic Islands,
@@ -72,9 +67,6 @@ const HEADER_HEIGHT = 56;
 
 /** Nothing lost: the starting value of what the remove dialog names. */
 const NO_LOSSES: PointRemovalLosses = { waypoint: false, edits: false };
-
-/** The height of the wordmark in the title bar, in pixels as above: the bar's, less a margin. */
-const WORDMARK_HEIGHT = 44;
 
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
@@ -299,17 +291,7 @@ export function App() {
       navbar={{ width: SIDE_PANEL_WIDTH, breakpoint: 0 }}
     >
       <AppShell.Header>
-        {/* The wordmark on the left, the file and settings buttons on the right. */}
-        <Group h="100%" px="md" justify="space-between">
-          {/* The wordmark is the app name: its alt text gives the heading its name. */}
-          <Title order={1}>
-            <Image src={wordmarkUrl} alt={APP_NAME} h={WORDMARK_HEIGHT} w="auto" />
-          </Title>
-          <Group gap="xs">
-            <RoadbookFileActions onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
-            <SettingsButton />
-          </Group>
-        </Group>
+        <AppHeader onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
       </AppShell.Header>
       <AppShell.Navbar p="md">
         {/* The selection on top, as tall as its content up to half the panel, scrolling
