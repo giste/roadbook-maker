@@ -98,7 +98,7 @@ describe('WaypointList', () => {
   });
 
   it('highlights the selected control point or calculated point', () => {
-    renderList({ kind: 'routePoint', segment: 0, index: 3, position: MIDDLE.position });
+    renderList({ at: MIDDLE.at, position: MIDDLE.position });
 
     const selected = screen
       .getAllByRole('row')
@@ -108,7 +108,7 @@ describe('WaypointList', () => {
   });
 
   it('highlights nothing for a calculated point that is no longer there', () => {
-    renderList({ kind: 'routePoint', segment: 0, index: 3, position: START.position });
+    renderList({ at: MIDDLE.at, position: START.position });
 
     expect(screen.queryByRole('row', { selected: true })).not.toBeInTheDocument();
   });

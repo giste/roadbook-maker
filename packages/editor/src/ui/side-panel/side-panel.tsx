@@ -22,7 +22,7 @@ import {
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { type Selection, selectedRoutePoint } from '../selection';
+import { type Selection, selectedPoint } from '../selection';
 import { IconAction } from '../icon-action';
 import { ToneAlert } from '../tone-alert';
 
@@ -66,73 +66,73 @@ export function SidePanel({
   const t = useTranslations('sidePanel');
   const { controlPoints } = route;
 
-  if (selection?.kind === 'controlPoint') {
-    const index = controlPoints.findIndex((point) => point.id === selection.id);
-    const point = controlPoints[index];
-    if (point !== undefined) {
-      return (
-        <ControlPointDetails
-          point={point}
-          number={index + 1}
-          total={controlPoints.length}
-          onRemove={() => {
-            onRemoveControlPoint(point.id);
-          }}
-          onClose={onClearSelection}
-          reviewNotice={<ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />}
-          waypointActions={
-            <WaypointActions
-              waypoint={point.waypoint}
-              required={index === 0 || index === controlPoints.length - 1}
-              onSet={() => {
-                onSetWaypoint({ kind: 'controlPoint', id: point.id });
-              }}
-              onRemove={onRemoveWaypoint}
-              onAccept={onAcceptWaypoint}
-            />
-          }
-        />
-      );
-    }
-  }
+  const hint = <Text c="dimmed">{t('hint')}</Text>;
+  const selected = selectedPoint(route, selection);
+  // Nothing selected, or a point that no longer exists.
+  if (selection === null || selected === undefined) return hint;
+  const { at } = selection;
 
-  const routePoint = selectedRoutePoint(route, selection);
-  if (selection?.kind === 'routePoint' && routePoint !== undefined) {
-    const { segment, index } = selection;
+  if (at.kind === 'controlPoint') {
+    const index = controlPoints.findIndex((point) => point.id === at.id);
+    const point = controlPoints[index];
+    // selectedPoint found it; the check narrows it for the compiler.
+    if (point === undefined) return hint;
     return (
-      <Stack>
-        {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
-        <DetailsHeader
-          title={t('routePoint', { from: selection.segment + 1, to: selection.segment + 2 })}
-          onClose={onClearSelection}
-        />
-        <Coordinates position={routePoint.position} />
-        <ReviewNotice waypoint={routePoint.waypoint} onMarkReviewed={onMarkReviewed} />
-        <Group gap="xs">
+      <ControlPointDetails
+        point={point}
+        number={index + 1}
+        total={controlPoints.length}
+        onRemove={() => {
+          onRemoveControlPoint(point.id);
+        }}
+        onClose={onClearSelection}
+        reviewNotice={<ReviewNotice waypoint={point.waypoint} onMarkReviewed={onMarkReviewed} />}
+        waypointActions={
           <WaypointActions
-            waypoint={routePoint.waypoint}
+            waypoint={point.waypoint}
+            required={index === 0 || index === controlPoints.length - 1}
             onSet={() => {
-              onSetWaypoint({ kind: 'calculated', segment, index });
+              onSetWaypoint(at);
             }}
             onRemove={onRemoveWaypoint}
             onAccept={onAcceptWaypoint}
           />
-          {/* As for a control point: the secondary role, a routine edit. */}
-          <IconAction
-            label={t('removeRoutePoint')}
-            icon={IconTrash}
-            color="secondary"
-            onClick={() => {
-              onRemoveRoutePoint(segment, index);
-            }}
-          />
-        </Group>
-      </Stack>
+        }
+      />
     );
   }
 
-  // Nothing selected, or a point that no longer exists.
-  return <Text c="dimmed">{t('hint')}</Text>;
+  const { segment, index } = at;
+  return (
+    <Stack>
+      {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
+      <DetailsHeader
+        title={t('routePoint', { from: segment + 1, to: segment + 2 })}
+        onClose={onClearSelection}
+      />
+      <Coordinates position={selected.position} />
+      <ReviewNotice waypoint={selected.waypoint} onMarkReviewed={onMarkReviewed} />
+      <Group gap="xs">
+        <WaypointActions
+          waypoint={selected.waypoint}
+          onSet={() => {
+            onSetWaypoint(at);
+          }}
+          onRemove={onRemoveWaypoint}
+          onAccept={onAcceptWaypoint}
+        />
+        {/* As for a control point: the secondary role, a routine edit. */}
+        <IconAction
+          label={t('removeRoutePoint')}
+          icon={IconTrash}
+          color="secondary"
+          onClick={() => {
+            onRemoveRoutePoint(segment, index);
+          }}
+        />
+      </Group>
+    </Stack>
+  );
 }
 
 /** Props of {@link WaypointActions}. */

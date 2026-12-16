@@ -10,6 +10,7 @@ import {
   geoPoint,
   type GeoPoint,
   type Route,
+  type RoutePointRef,
   setSegmentGeometry,
   setWaypoint,
   waypointId,
@@ -82,7 +83,14 @@ function renderPanel(
 }
 
 const W1 = createWaypoint(waypointId('w1'));
-const SELECTED_MIDDLE: Selection = { kind: 'routePoint', segment: 0, index: 1, position: MIDDLE };
+/** The calculated point MIDDLE: index 1 of segment 0. */
+const MIDDLE_REF: RoutePointRef = { kind: 'calculated', segment: 0, index: 1 };
+
+/** The selection of the control point `point`. */
+function selectedControlPoint(point: ControlPoint): Selection {
+  return { at: { kind: 'controlPoint', id: point.id }, position: point.position };
+}
+const SELECTED_MIDDLE: Selection = { at: MIDDLE_REF, position: MIDDLE };
 
 describe('SidePanel', () => {
   it('shows a hint when nothing is selected', () => {
@@ -92,7 +100,7 @@ describe('SidePanel', () => {
   });
 
   it('shows a selected calculated point: its segment and where it is', () => {
-    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: MIDDLE });
+    renderPanel({ at: MIDDLE_REF, position: MIDDLE });
 
     expect(
       screen.getByRole('heading', { name: 'Route point between control points 1 and 2' }),
@@ -102,18 +110,13 @@ describe('SidePanel', () => {
   });
 
   it('shows the hint when the selected calculated point is no longer there', () => {
-    renderPanel({ kind: 'routePoint', segment: 0, index: 1, position: at(0, 0) });
+    renderPanel({ at: MIDDLE_REF, position: at(0, 0) });
 
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
   });
 
   it('asks to clear the selection of a calculated point', () => {
-    const { onClearSelection } = renderPanel({
-      kind: 'routePoint',
-      segment: 0,
-      index: 1,
-      position: MIDDLE,
-    });
+    const { onClearSelection } = renderPanel(SELECTED_MIDDLE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
@@ -130,13 +133,16 @@ describe('SidePanel', () => {
   });
 
   it('shows the hint when the selected point no longer exists', () => {
-    renderPanel({ kind: 'controlPoint', id: controlPointId('gone') });
+    renderPanel({
+      at: { kind: 'controlPoint', id: controlPointId('gone') },
+      position: MADRID.position,
+    });
 
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
   });
 
   it('shows which control point is selected and where it is', () => {
-    renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+    renderPanel(selectedControlPoint(TOLEDO));
 
     expect(screen.getByRole('heading', { name: 'Control point 2 of 2' })).toBeInTheDocument();
     expect(screen.getByText(/Latitude: 39\.86280/)).toBeInTheDocument();
@@ -144,14 +150,14 @@ describe('SidePanel', () => {
   });
 
   it('formats the coordinates in the app language', () => {
-    renderPanel({ kind: 'controlPoint', id: MADRID.id }, { locale: 'es' });
+    renderPanel(selectedControlPoint(MADRID), { locale: 'es' });
 
     expect(screen.getByRole('heading', { name: 'Punto de control 1 de 2' })).toBeInTheDocument();
     expect(screen.getByText(/Latitud: 40,41680/)).toBeInTheDocument();
   });
 
   it('asks to remove the selected point', () => {
-    const { onRemoveControlPoint } = renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+    const { onRemoveControlPoint } = renderPanel(selectedControlPoint(TOLEDO));
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
@@ -159,7 +165,7 @@ describe('SidePanel', () => {
   });
 
   it('asks to clear the selection', () => {
-    const { onClearSelection } = renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+    const { onClearSelection } = renderPanel(selectedControlPoint(TOLEDO));
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
@@ -168,7 +174,7 @@ describe('SidePanel', () => {
 
   describe('waypoint button', () => {
     it('asks to make a control point a waypoint', () => {
-      const { onSetWaypoint } = renderPanel({ kind: 'controlPoint', id: TOLEDO.id });
+      const { onSetWaypoint } = renderPanel(selectedControlPoint(TOLEDO));
 
       fireEvent.click(screen.getByRole('button', { name: 'Make waypoint' }));
 
@@ -191,10 +197,7 @@ describe('SidePanel', () => {
         TOLEDO,
       );
       const withRoute = setWaypoint(threePoints, { kind: 'controlPoint', id: cuenca.id }, W1);
-      const { onRemoveWaypoint } = renderPanel(
-        { kind: 'controlPoint', id: cuenca.id },
-        { withRoute },
-      );
+      const { onRemoveWaypoint } = renderPanel(selectedControlPoint(cuenca), { withRoute });
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove waypoint' }));
 
@@ -204,10 +207,7 @@ describe('SidePanel', () => {
 
     it('keeps the waypoint of the first or last control point: its button is disabled', async () => {
       const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
-      const { onRemoveWaypoint } = renderPanel(
-        { kind: 'controlPoint', id: MADRID.id },
-        { withRoute },
-      );
+      const { onRemoveWaypoint } = renderPanel(selectedControlPoint(MADRID), { withRoute });
       const button = screen.getByRole('button', { name: 'Remove waypoint' });
 
       fireEvent.click(button);
@@ -236,10 +236,7 @@ describe('SidePanel', () => {
     it('asks to review a waypoint whose point moved, and marks it as reviewed', () => {
       const moved = markForReview(W1);
       const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, moved);
-      const { onMarkReviewed } = renderPanel(
-        { kind: 'controlPoint', id: MADRID.id },
-        { withRoute },
-      );
+      const { onMarkReviewed } = renderPanel(selectedControlPoint(MADRID), { withRoute });
 
       expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
       fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
@@ -257,7 +254,7 @@ describe('SidePanel', () => {
 
     it('says nothing about a waypoint that needs no review', () => {
       const withRoute = setWaypoint(route(), { kind: 'controlPoint', id: MADRID.id }, W1);
-      renderPanel({ kind: 'controlPoint', id: MADRID.id }, { withRoute });
+      renderPanel(selectedControlPoint(MADRID), { withRoute });
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).not.toBeInTheDocument();

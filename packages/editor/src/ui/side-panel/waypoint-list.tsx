@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Giste
 
 import { Table, Text, Title, UnstyledButton } from '@mantine/core';
-import { isSamePosition, type WaypointDetails } from '@roadbook-maker/core';
+import type { WaypointDetails } from '@roadbook-maker/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
-import type { Selection } from '../selection';
+import { isSelected, type Selection } from '../selection';
 import { useFormatDistance } from '../use-format-distance';
 import { useFormatTurn } from '../use-format-turn';
 
@@ -18,24 +18,6 @@ export interface WaypointListProps {
   readonly selection: Selection;
   /** Called with a waypoint when the user picks its row. */
   readonly onSelect: (waypoint: WaypointDetails) => void;
-}
-
-/** Whether `waypoint` is the selected point. */
-function isSelected({ at, position }: WaypointDetails, selection: Selection): boolean {
-  if (selection?.kind === 'controlPoint') {
-    return at.kind === 'controlPoint' && at.id === selection.id;
-  }
-  if (selection?.kind === 'routePoint') {
-    // The position too: the indexes of a selection made before the route changed may now
-    // point at another point.
-    return (
-      at.kind === 'calculated' &&
-      at.segment === selection.segment &&
-      at.index === selection.index &&
-      isSamePosition(position, selection.position)
-    );
-  }
-  return false;
 }
 
 /**
@@ -73,7 +55,7 @@ export function WaypointList({ waypoints, selection, onSelect }: WaypointListPro
           {waypoints.map((entry, i) => {
             const { waypoint, total, fromPrevious, turn } = entry;
             const number = i + 1;
-            const selected = isSelected(entry, selection);
+            const selected = isSelected(selection, entry.at, entry.position);
             return (
               <Table.Tr
                 key={waypoint.id}
