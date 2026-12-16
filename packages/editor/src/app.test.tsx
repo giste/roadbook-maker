@@ -14,7 +14,7 @@ import { FakeSettingsStorage } from './test/fake-settings-storage';
 import { renderWithProviders } from './test/render';
 import { ROUTE_DEBOUNCE_MS } from './ui/route/use-segment-routing';
 import { DEFAULT_BASE_MAP } from './ui/map/base-maps';
-import { MAP_CLICK_DELAY_MS } from './ui/map/map-view';
+import { MAP_CLICK_DELAY_MS } from './ui/map/use-map-interactions';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
