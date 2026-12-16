@@ -37,7 +37,7 @@ describe('parseRoadbookJson', () => {
     const original: Route = {
       ...ROUTED_ROUTE,
       segments: [
-        { geometry: null, keptWaypoints: [{ waypoint: kept, position: at(-2.1254, 40.0731) }] },
+        { line: null, keptWaypoints: [{ waypoint: kept, position: at(-2.1254, 40.0731) }] },
         ...ROUTED_ROUTE.segments.slice(1),
       ],
     };

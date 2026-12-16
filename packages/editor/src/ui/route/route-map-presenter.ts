@@ -78,7 +78,7 @@ export function segmentLines(
     // Both exist by the route's rule; the check narrows them for the compiler.
     if (from === undefined || to === undefined) return [];
     const id = `${from.id}>${to.id}`;
-    return segment.geometry === null
+    return segment.line === null
       ? [{ id, segment: index, coordinates: [from.position, to.position], dashed: true }]
       : [{ id, segment: index, coordinates: linePositions(segment) }];
   });

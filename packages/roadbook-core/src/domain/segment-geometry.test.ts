@@ -59,7 +59,8 @@ describe('setSegmentGeometry', () => {
 
     const route = setSegmentGeometry(pendingRoute(), { from: B, to: C }, line);
 
-    expect(route.segments[1]?.geometry).toEqual(line.map((position) => ({ position })));
+    const [start, middle, end] = line;
+    expect(route.segments[1]?.line).toEqual({ start, inner: [{ position: middle }], end });
     expect(pendingSegments(route)).toEqual([{ from: A, to: B }]);
   });
 
@@ -115,7 +116,7 @@ describe('setSegmentGeometry with kept waypoints', () => {
   it('moves a kept waypoint to the point at the same position, with the same id', () => {
     const route = routedThrough(movedRoute(), at(-3.69, 40.41), OLD, at(-3.6, 40.3));
 
-    expect(route.segments[0]?.geometry?.[2]).toEqual({ position: OLD, waypoint: W1 });
+    expect(route.segments[0]?.line?.inner[1]).toEqual({ position: OLD, waypoint: W1 });
     expect(routeWaypoints(route)).toEqual([{ waypoint: W1, position: OLD }]);
   });
 
@@ -137,11 +138,11 @@ describe('setSegmentGeometry with kept waypoints', () => {
     const EAST = at(OLD.lon + 0.001, OLD.lat);
 
     it('inserts a new point for it on the line', () => {
-      const line = routedThrough(movedRoute(), WEST, EAST).segments[0]?.geometry ?? [];
-      const inserted = line[2];
+      const inner = routedThrough(movedRoute(), WEST, EAST).segments[0]?.line?.inner ?? [];
+      const inserted = inner[1];
 
-      expect(line).toHaveLength(5);
-      expect([line[1]?.position, line[3]?.position]).toEqual([WEST, EAST]);
+      expect(inner).toHaveLength(3);
+      expect([inner[0]?.position, inner[2]?.position]).toEqual([WEST, EAST]);
       expect(inserted?.waypoint).toEqual(W1);
       expect(distanceInMetres(inserted?.position ?? at(0, 0), OLD)).toBeLessThan(1);
     });
@@ -171,7 +172,7 @@ describe('setSegmentGeometry with kept waypoints', () => {
         newId: () => waypointId('p1'),
       });
 
-      expect(routed.segments[0]?.geometry?.[4]).toEqual({
+      expect(routed.segments[0]?.line?.inner[3]).toEqual({
         position: FAR,
         waypoint: createWaypoint(waypointId('p1'), { status: 'proposed' }),
       });

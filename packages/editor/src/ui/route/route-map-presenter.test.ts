@@ -144,7 +144,7 @@ describe('routeMapBounds', () => {
         id: controlPointId(String(i)),
         position: at(lon, lat),
       })),
-      segments: positions.slice(1).map(() => ({ geometry: null, keptWaypoints: [] })),
+      segments: positions.slice(1).map(() => ({ line: null, keptWaypoints: [] })),
     };
   }
 

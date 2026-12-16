@@ -11,7 +11,6 @@ import {
   addControlPoint,
   EMPTY_ROUTE,
   innerPoints,
-  isInnerIndex,
   linePositions,
   moveControlPoint,
   pendingSegments,
@@ -77,26 +76,10 @@ describe('linePositions and innerPoints', () => {
   });
 });
 
-describe('isInnerIndex', () => {
-  const line = ['start', 'inner', 'inner', 'end'];
-
-  it('is true for the points between the ends', () => {
-    expect(isInnerIndex(line, 1)).toBe(true);
-    expect(isInnerIndex(line, 2)).toBe(true);
-  });
-
-  it('is false for the ends and for indexes outside the line', () => {
-    expect(isInnerIndex(line, 0)).toBe(false);
-    expect(isInnerIndex(line, 3)).toBe(false);
-    expect(isInnerIndex(line, -1)).toBe(false);
-    expect(isInnerIndex(line, 4)).toBe(false);
-  });
-});
-
 describe('replaceSegment', () => {
   it('replaces only the segment at the index', () => {
     const before = routedRoute(A, B, C);
-    const segment = { geometry: lineBetween(A, B).map((position) => ({ position })) };
+    const segment = { line: { start: A.position, inner: [], end: B.position } };
 
     const after = replaceSegment(before, 1, segment);
 
@@ -108,7 +91,9 @@ describe('replaceSegment', () => {
   it('keeps the segments when there is no segment at the index', () => {
     const before = routedRoute(A, B);
 
-    expect(replaceSegment(before, 5, { geometry: [] }).segments).toEqual(before.segments);
+    expect(replaceSegment(before, 5, { line: null, keptWaypoints: [] }).segments).toEqual(
+      before.segments,
+    );
   });
 });
 
@@ -281,15 +266,15 @@ describe('the waypoints of segments that need routing', () => {
   it('a new segment keeps none', () => {
     const route = addControlPoint(routedRoute(A), B);
 
-    expect(route.segments[0]).toEqual({ geometry: null, keptWaypoints: [] });
+    expect(route.segments[0]).toEqual({ line: null, keptWaypoints: [] });
   });
 
   it('moving a point keeps the waypoints of both its old lines', () => {
     const route = moveControlPoint(routeWithWaypoints(), B.id, at(0, 0));
 
     expect(route.segments).toEqual([
-      { geometry: null, keptWaypoints: [placed(W1, A, B)] },
-      { geometry: null, keptWaypoints: [placed(W2, B, C)] },
+      { line: null, keptWaypoints: [placed(W1, A, B)] },
+      { line: null, keptWaypoints: [placed(W2, B, C)] },
     ]);
   });
 
@@ -308,7 +293,7 @@ describe('the waypoints of segments that need routing', () => {
 
     // B's own waypoint goes with B.
     expect(after.segments).toEqual([
-      { geometry: null, keptWaypoints: [placed(W1, A, B), placed(W2, B, C)] },
+      { line: null, keptWaypoints: [placed(W1, A, B), placed(W2, B, C)] },
     ]);
   });
 
@@ -324,7 +309,7 @@ describe('the waypoints of segments that need routing', () => {
 
     const after = moveControlPoint(route, C.id, at(0, 0));
 
-    expect(after.segments[1]).toEqual({ geometry: null, keptWaypoints: [] });
+    expect(after.segments[1]).toEqual({ line: null, keptWaypoints: [] });
   });
 
   it('removing a point in between does not keep proposed waypoints', () => {
@@ -334,7 +319,7 @@ describe('the waypoints of segments that need routing', () => {
 
     const after = removeControlPoint(route, B.id);
 
-    expect(after.segments).toEqual([{ geometry: null, keptWaypoints: [placed(W1, A, B)] }]);
+    expect(after.segments).toEqual([{ line: null, keptWaypoints: [placed(W1, A, B)] }]);
   });
 
   it('the kept waypoints are still listed, at their old positions', () => {

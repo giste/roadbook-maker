@@ -8,18 +8,30 @@ import { markForReview, type PlacedWaypoint } from './waypoint';
 
 /**
  * The line between two consecutive control points of a {@link Route}: routed, or waiting
- * for routing. Checking `geometry === null` tells which one it is.
+ * for routing. Checking `line === null` tells which one it is.
  */
 export type Segment = RoutedSegment | PendingSegment;
 
+/**
+ * A segment's line along the roads, as the router placed it, from its first control point to
+ * the next. Its ends are only positions: a waypoint there belongs to the control point.
+ */
+export interface RoutedLine {
+  /**
+   * Where the line leaves the first control point, on the road. The control point may be
+   * off the road, where the user placed it, and the line of the segment before may meet it
+   * at a slightly different place, so each line keeps its own ends.
+   */
+  readonly start: GeoPoint;
+  /** The points between the ends, in order: the only ones that can be waypoints. */
+  readonly inner: readonly RoutePoint[];
+  /** Where the line reaches the next control point, on the road. */
+  readonly end: GeoPoint;
+}
+
 /** A segment with its line. */
 export interface RoutedSegment {
-  /**
-   * The line from the first point to the second, as the router placed it on the roads. Its
-   * first and last points meet the control points and never carry a waypoint: a waypoint
-   * there belongs to the control point.
-   */
-  readonly geometry: readonly RoutePoint[];
+  readonly line: RoutedLine;
   /**
    * Whether the user changed the line by hand: moved, inserted or deleted one of its points.
    * Routing it again discards those changes, so the editor asks first. It is not saved in
@@ -30,7 +42,7 @@ export interface RoutedSegment {
 
 /** A segment that needs routing, because one of its points changed. */
 export interface PendingSegment {
-  readonly geometry: null;
+  readonly line: null;
   /**
    * The waypoints of the line (or lines) it replaces, at their old positions, in route
    * order. They wait here until the new line arrives. Proposed waypoints are not kept: the
@@ -62,12 +74,17 @@ export interface SegmentEnds {
 /** A route with no points. */
 export const EMPTY_ROUTE: Route = { controlPoints: [], segments: [] };
 
+/** The positions of `line`, from end to end: point `i` here is point `i - 1` of its inner points. */
+export function positionsAlong(line: RoutedLine): GeoPoint[] {
+  return [line.start, ...line.inner.map(({ position }) => position), line.end];
+}
+
 /**
  * The positions of a segment's line, from end to end, as the router gave them, or as the
  * user edited them; none while the segment needs routing.
  */
 export function linePositions(segment: Segment): readonly GeoPoint[] {
-  return segment.geometry === null ? [] : segment.geometry.map(({ position }) => position);
+  return segment.line === null ? [] : positionsAlong(segment.line);
 }
 
 /**
@@ -76,15 +93,7 @@ export function linePositions(segment: Segment): readonly GeoPoint[] {
  * routing. Point `i` here is the point at offset `i + 1` of a `RoutePointRef`.
  */
 export function innerPoints(segment: Segment): readonly RoutePoint[] {
-  return segment.geometry === null ? [] : segment.geometry.slice(1, -1);
-}
-
-/**
- * Whether `index` is an inner point of `line`: neither its first nor its last point, which
- * meet the control points at the ends of its segment.
- */
-export function isInnerIndex(line: readonly unknown[], index: number): boolean {
-  return index > 0 && index < line.length - 1;
+  return segment.line === null ? [] : segment.line.inner;
 }
 
 /**
@@ -101,7 +110,7 @@ export function replaceSegment(route: Route, index: number, segment: Segment): R
  */
 function pendingSegment(waypoints: readonly PlacedWaypoint[] = []): PendingSegment {
   const keptWaypoints = waypoints.filter(({ waypoint }) => waypoint.status !== 'proposed');
-  return { geometry: null, keptWaypoints };
+  return { line: null, keptWaypoints };
 }
 
 /**
@@ -109,7 +118,7 @@ function pendingSegment(waypoints: readonly PlacedWaypoint[] = []): PendingSegme
  * while it needs routing, those it kept from its old line. Not those of its control points.
  */
 export function segmentWaypoints(segment: Segment): readonly PlacedWaypoint[] {
-  if (segment.geometry === null) return segment.keptWaypoints;
+  if (segment.line === null) return segment.keptWaypoints;
   return innerPoints(segment).flatMap(({ waypoint, position }) =>
     waypoint === undefined ? [] : [{ waypoint, position }],
   );
@@ -160,7 +169,7 @@ export function touchesEditedSegment(route: Route, id: ControlPointId): boolean 
   const index = route.controlPoints.findIndex((point) => point.id === id);
   if (index === -1) return false;
   return [route.segments[index - 1], route.segments[index]].some(
-    (segment) => segment?.geometry != null && segment.edited === true,
+    (segment) => segment?.line != null && segment.edited === true,
   );
 }
 
@@ -202,7 +211,7 @@ export function pendingSegments(route: Route): SegmentEnds[] {
     const from = controlPoints[i];
     const to = controlPoints[i + 1];
     // Both exist by the route's rule; the check narrows them for the compiler.
-    if (segment.geometry !== null || from === undefined || to === undefined) return [];
+    if (segment.line !== null || from === undefined || to === undefined) return [];
     return [{ from, to }];
   });
 }

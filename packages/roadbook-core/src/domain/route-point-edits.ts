@@ -4,7 +4,7 @@
 import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import type { GeoPoint } from './geo-point';
-import { POINT_SNAP_METRES, replaceSegment, type Route } from './route';
+import { POINT_SNAP_METRES, positionsAlong, replaceSegment, type Route } from './route';
 import { linePointAt, type RoutePointRef } from './route-waypoints';
 import { markForReview } from './waypoint';
 
@@ -25,12 +25,15 @@ import { markForReview } from './waypoint';
 export function moveRoutePoint(route: Route, at: RoutePointRef, position: GeoPoint): Route {
   const linePoint = linePointAt(route, at);
   if (linePoint === undefined) return route;
-  const { segment, geometry, index, point } = linePoint;
+  const { segment, line, index, point } = linePoint;
 
   const { waypoint } = point;
   const moved =
     waypoint === undefined ? { position } : { position, waypoint: markForReview(waypoint) };
-  return replaceSegment(route, segment, { geometry: geometry.with(index, moved), edited: true });
+  return replaceSegment(route, segment, {
+    line: { ...line, inner: line.inner.with(index, moved) },
+    edited: true,
+  });
 }
 
 /**
@@ -48,8 +51,11 @@ export function moveRoutePoint(route: Route, at: RoutePointRef, position: GeoPoi
 export function deleteRoutePoint(route: Route, at: RoutePointRef): Route {
   const linePoint = linePointAt(route, at);
   if (linePoint === undefined) return route;
-  const { segment, geometry, index } = linePoint;
-  return replaceSegment(route, segment, { geometry: geometry.toSpliced(index, 1), edited: true });
+  const { segment, line, index } = linePoint;
+  return replaceSegment(route, segment, {
+    line: { ...line, inner: line.inner.toSpliced(index, 1) },
+    edited: true,
+  });
 }
 
 /** A route after {@link insertRoutePoint}, and the point the user pointed at. */
@@ -77,30 +83,27 @@ export function insertRoutePoint(
   segment: number,
   position: GeoPoint,
 ): InsertedRoutePoint | undefined {
-  const geometry = route.segments[segment]?.geometry;
-  if (geometry == null) return undefined;
-  const nearest = nearestOnLine(
-    geometry.map((point) => point.position),
-    position,
-  );
+  const line = route.segments[segment]?.line;
+  if (line == null) return undefined;
+  const positions = positionsAlong(line);
+  const nearest = nearestOnLine(positions, position);
   if (nearest === undefined) return undefined;
 
-  // The place is on the stretch from point `index` to the next one: if one of them is that
-  // close, it is the point.
+  // The place is on the stretch from point `index` of the whole line to the next one: if one
+  // of them is that close, it is the point.
   const { index } = nearest;
   const snapped = [index, index + 1].find((i) => {
-    const point = geometry[i];
-    return (
-      point !== undefined && distanceInMetres(point.position, nearest.position) <= POINT_SNAP_METRES
-    );
+    const point = positions[i];
+    return point !== undefined && distanceInMetres(point, nearest.position) <= POINT_SNAP_METRES;
   });
   if (snapped !== undefined) {
     const at = pointRef(route, segment, snapped);
     return at === undefined ? undefined : { route, at };
   }
 
+  // The whole line starts with `start`, so the new point is inner point `index`.
   const inserted = replaceSegment(route, segment, {
-    geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
+    line: { ...line, inner: line.inner.toSpliced(index, 0, { position: nearest.position }) },
     edited: true,
   });
   const at = pointRef(inserted, segment, index + 1);
@@ -108,12 +111,12 @@ export function insertRoutePoint(
 }
 
 /**
- * The reference to the point at `index` of a routed segment's line. Its ends are the
- * control points of the segment: the first one, at offset 0, and the next one, also at
- * offset 0. `undefined` if the segment does not exist.
+ * The reference to the point at `index` of a routed segment's whole line, ends included. Its
+ * ends are the control points of the segment: the first one, at offset 0, and the next one,
+ * also at offset 0. `undefined` if the segment does not exist.
  */
 function pointRef(route: Route, segment: number, index: number): RoutePointRef | undefined {
-  const last = (route.segments[segment]?.geometry?.length ?? 0) - 1;
+  const last = (route.segments[segment]?.line?.inner.length ?? -1) + 1;
   // Segment `segment` starts at control point `segment` and ends at the next one.
   const controlPoint = route.controlPoints[index === last ? segment + 1 : segment];
   if (controlPoint === undefined) return undefined;

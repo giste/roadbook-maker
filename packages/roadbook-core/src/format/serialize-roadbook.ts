@@ -51,7 +51,7 @@ function toRoadbookFileV1(route: Route): RoadbookFileV1 {
 }
 
 function toSegment(segment: Segment): RoutedSegmentV1 | PendingSegmentV1 {
-  if (segment.geometry === null) {
+  if (segment.line === null) {
     return {
       mode: 'routed',
       geometry: null,

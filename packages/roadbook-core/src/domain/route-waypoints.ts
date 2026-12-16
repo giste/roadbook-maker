@@ -2,7 +2,14 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import { isInnerIndex, replaceSegment, type Route, type Segment, segmentWaypoints } from './route';
+import {
+  innerPoints,
+  replaceSegment,
+  type Route,
+  type RoutedLine,
+  type Segment,
+  segmentWaypoints,
+} from './route';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
@@ -21,10 +28,11 @@ export interface RoutePointRef {
   readonly offset: number;
 }
 
-/** Where a calculated point is: its segment, that segment's line, and its index in it. */
+/** Where a calculated point is: its segment, that segment's line, and its place in it. */
 export interface LinePoint {
   readonly segment: number;
-  readonly geometry: readonly RoutePoint[];
+  readonly line: RoutedLine;
+  /** Its index in the line's inner points: its offset minus 1. */
   readonly index: number;
   readonly point: RoutePoint;
 }
@@ -38,10 +46,12 @@ export function linePointAt(route: Route, at: RoutePointRef): LinePoint | undefi
   if (at.offset === 0) return undefined;
   // Segment i starts at control point i.
   const segment = route.controlPoints.findIndex((point) => point.id === at.control);
-  const geometry = route.segments[segment]?.geometry;
-  if (geometry == null || !isInnerIndex(geometry, at.offset)) return undefined;
-  const point = geometry[at.offset];
-  return point === undefined ? undefined : { segment, geometry, index: at.offset, point };
+  const line = route.segments[segment]?.line;
+  // Offset 1 is the first inner point.
+  const index = at.offset - 1;
+  const point = line?.inner[index];
+  if (line == null || point === undefined) return undefined;
+  return { segment, line, index, point };
 }
 
 /** Anything that can carry a waypoint: a control point or a route point. */
@@ -56,11 +66,16 @@ function withoutWaypoint<T extends WithWaypoint>(point: T): T {
   return rest as T;
 }
 
-/** A copy of `segment` whose point at `index` is `point`. A segment with no line is kept. */
+/**
+ * A copy of `segment` whose inner point at `index` is `point`. A segment with no line is
+ * kept.
+ */
 function withPoint(segment: Segment, index: number, point: RoutePoint): Segment {
-  if (segment.geometry === null) return segment;
-  // The spread keeps the rest of the segment, such as whether the user edited it.
-  return { ...segment, geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
+  if (segment.line === null) return segment;
+  const inner = segment.line.inner.map((p, i) => (i === index ? point : p));
+  // The spreads keep the rest of the segment, such as whether the user edited it, and the
+  // ends of the line.
+  return { ...segment, line: { ...segment.line, inner } };
 }
 
 /** Whether the control point `id` is the first or the last of `route`. */
@@ -140,8 +155,9 @@ function changePointOfWaypoint(
   }
 
   for (const [segmentIndex, segment] of route.segments.entries()) {
-    const index = segment.geometry?.findIndex((p) => p.waypoint?.id === id) ?? -1;
-    const point = segment.geometry?.[index];
+    const inner = innerPoints(segment);
+    const index = inner.findIndex((p) => p.waypoint?.id === id);
+    const point = inner[index];
     if (point === undefined) continue;
     return replaceSegment(route, segmentIndex, withPoint(segment, index, change(point)));
   }

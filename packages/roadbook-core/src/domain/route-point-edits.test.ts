@@ -53,10 +53,12 @@ describe('moveRoutePoint', () => {
 
     const moved = moveRoutePoint(route, pointAt(A, 1), NEW_PLACE);
 
-    const before = route.segments[0]?.geometry;
-    const after = moved.segments[0]?.geometry;
-    expect(after?.[1]).toEqual({ position: NEW_PLACE });
-    expect(after?.filter((_, i) => i !== 1)).toEqual(before?.filter((_, i) => i !== 1));
+    const before = route.segments[0]?.line;
+    const after = moved.segments[0]?.line;
+    // Offset 1 is the first inner point.
+    expect(after?.inner[0]).toEqual({ position: NEW_PLACE });
+    expect(after?.inner.slice(1)).toEqual(before?.inner.slice(1));
+    expect([after?.start, after?.end]).toEqual([before?.start, before?.end]);
   });
 
   it('keeps the segment routed and leaves the other segments as they were', () => {
@@ -75,7 +77,7 @@ describe('moveRoutePoint', () => {
 
     const moved = moveRoutePoint(route, pointAt(A, 2), NEW_PLACE);
 
-    expect(moved.segments[0]?.geometry?.[2]).toEqual({
+    expect(moved.segments[0]?.line?.inner[1]).toEqual({
       position: NEW_PLACE,
       waypoint: { ...waypoint, status: 'needsReview' },
     });
@@ -111,8 +113,8 @@ describe('deleteRoutePoint', () => {
 
     const deleted = deleteRoutePoint(route, pointAt(A, 1));
 
-    const before = route.segments[0]?.geometry;
-    expect(deleted.segments[0]?.geometry).toEqual(before?.filter((_, i) => i !== 1));
+    const before = route.segments[0]?.line;
+    expect(deleted.segments[0]?.line).toEqual({ ...before, inner: before?.inner.slice(1) });
   });
 
   it('keeps the segment routed and leaves the other segments as they were', () => {
@@ -134,7 +136,7 @@ describe('deleteRoutePoint', () => {
 
     const deleted = deleteRoutePoint(route, pointAt(A, 2));
 
-    expect(deleted.segments[0]?.geometry?.some((point) => point.waypoint !== undefined)).toBe(
+    expect(deleted.segments[0]?.line?.inner.some((point) => point.waypoint !== undefined)).toBe(
       false,
     );
   });
@@ -171,9 +173,9 @@ describe('insertRoutePoint', () => {
     // About 11 m north of the line, halfway between A and the first inner point.
     const result = insertRoutePoint(routedRoute(), 0, at(-3.695, 40.4001));
 
-    const line = result?.route.segments[0]?.geometry;
-    const inserted = line?.[1];
-    expect(line).toHaveLength(5);
+    const inner = result?.route.segments[0]?.line?.inner;
+    const inserted = inner?.[0];
+    expect(inner).toHaveLength(3);
     expect(inserted?.waypoint).toBeUndefined();
     expect(inserted?.position.lon).toBeCloseTo(-3.695, 6);
     expect(inserted?.position.lat).toBeCloseTo(40.4, 6);

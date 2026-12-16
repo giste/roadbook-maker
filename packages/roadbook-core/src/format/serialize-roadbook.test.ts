@@ -11,8 +11,6 @@ import { at, ROUTED_ROUTE } from './fixture-routes';
 import { serializeRoute } from './serialize-roadbook';
 import { isRoadbookFileV1 } from './validate-roadbook-file';
 
-const [firstSegment] = ROUTED_ROUTE.segments;
-
 /** The parsed JSON of the route's file. */
 function saved(route: Route): unknown {
   return JSON.parse(serializeRoute(route));
@@ -40,7 +38,7 @@ describe('serializeRoute', () => {
     const route: Route = {
       ...ROUTED_ROUTE,
       segments: [
-        { geometry: null, keptWaypoints: [{ waypoint: kept, position: at(-2.1254, 40.0731) }] },
+        { line: null, keptWaypoints: [{ waypoint: kept, position: at(-2.1254, 40.0731) }] },
         ...ROUTED_ROUTE.segments.slice(1),
       ],
     };
@@ -87,20 +85,6 @@ describe('serializeRoute', () => {
       route: { controlPoints: [{ id: point.id, position: [1, 2] }], segments: [] },
       waypoints: [],
     });
-  });
-
-  it('never saves a waypoint at an end of a line, which belongs to its control point', () => {
-    const stray = createWaypoint(waypointId('00000000-0000-4000-8000-000000000000'));
-    const geometry = firstSegment?.geometry ?? [];
-    const route: Route = {
-      ...ROUTED_ROUTE,
-      segments: [
-        { geometry: geometry.map((point, i) => (i === 0 ? { ...point, waypoint: stray } : point)) },
-        ...ROUTED_ROUTE.segments.slice(1),
-      ],
-    };
-
-    expect(serializeRoute(route)).not.toContain(stray.id);
   });
 
   it('does not save whether the user edited a line', () => {

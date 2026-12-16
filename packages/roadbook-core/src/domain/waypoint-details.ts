@@ -98,7 +98,7 @@ export function waypointDetails(route: Route): WaypointDetails[] {
       );
     }
     if (segment === undefined) return;
-    if (segment.geometry === null) {
+    if (segment.line === null) {
       walked = undefined;
       sincePrevious = undefined;
       return;
@@ -139,7 +139,7 @@ function turnBetweenSegments(
   after: Segment | undefined,
 ): number | undefined {
   if (before === undefined || after === undefined) return 0;
-  if (before.geometry === null || after.geometry === null) return undefined;
+  if (before.line === null || after.line === null) return undefined;
   return turnBetween(linePositions(before), linePositions(after));
 }
 

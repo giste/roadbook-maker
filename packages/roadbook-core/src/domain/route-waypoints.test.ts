@@ -82,7 +82,7 @@ describe('routePointAt', () => {
     const route = routedRoute();
 
     expect(routePointAt(route, { control: B.id, offset: 2 })).toBe(
-      route.segments[1]?.geometry?.[2],
+      route.segments[1]?.line?.inner[1],
     );
   });
 
@@ -141,8 +141,8 @@ describe('setWaypoint', () => {
 
     const route = setWaypoint(before, { control: B.id, offset: 2 }, W1);
 
-    expect(route.segments[1]?.geometry?.[2]).toEqual({
-      position: before.segments[1]?.geometry?.[2]?.position,
+    expect(route.segments[1]?.line?.inner[1]).toEqual({
+      position: before.segments[1]?.line?.inner[1]?.position,
       waypoint: W1,
     });
   });
@@ -154,7 +154,7 @@ describe('setWaypoint', () => {
 
     expect(route.segments[0]).toBe(before.segments[0]);
     expect(route.controlPoints).toBe(before.controlPoints);
-    expect(route.segments[1]?.geometry?.[1]).toBe(before.segments[1]?.geometry?.[1]);
+    expect(route.segments[1]?.line?.inner[0]).toBe(before.segments[1]?.line?.inner[0]);
   });
 
   it.each([
@@ -212,7 +212,7 @@ describe('removeWaypoint', () => {
     const after = removeWaypoint(route, W1.id);
 
     expect(after.segments[1]).toBe(route.segments[1]);
-    expect(after.segments[0]?.geometry?.[1]?.waypoint).toBeUndefined();
+    expect(after.segments[0]?.line?.inner[0]?.waypoint).toBeUndefined();
   });
 
   it('returns the same route for an unknown id', () => {
@@ -236,9 +236,9 @@ describe('routeWaypoints', () => {
     route = setWaypoint(route, { control: A.id, offset: 2 }, W4);
 
     expect(routeWaypoints(route)).toEqual([
-      { waypoint: W4, position: before.segments[0]?.geometry?.[2]?.position },
+      { waypoint: W4, position: before.segments[0]?.line?.inner[1]?.position },
       { waypoint: W3, position: B.position },
-      { waypoint: W2, position: before.segments[1]?.geometry?.[1]?.position },
+      { waypoint: W2, position: before.segments[1]?.line?.inner[0]?.position },
       { waypoint: W1, position: C.position },
     ]);
   });
@@ -390,7 +390,7 @@ describe('confirmWaypoint', () => {
 
     const after = confirmWaypoint(route, proposal.id);
 
-    expect(after.segments[0]?.geometry?.[1]?.waypoint).toEqual({
+    expect(after.segments[0]?.line?.inner[0]?.waypoint).toEqual({
       ...proposal,
       status: 'confirmed',
     });
@@ -402,7 +402,7 @@ describe('confirmWaypoint', () => {
 
     const after = confirmWaypoint(route, W1.id);
 
-    expect(after.segments[1]?.geometry?.[2]?.waypoint?.status).toBe('confirmed');
+    expect(after.segments[1]?.line?.inner[1]?.waypoint?.status).toBe('confirmed');
     expect(after.segments[0]).toBe(route.segments[0]);
   });
 

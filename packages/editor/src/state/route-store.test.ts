@@ -5,6 +5,7 @@ import {
   EMPTY_ROUTE,
   geoPoint,
   type GeoPoint,
+  linePositions,
   pendingSegments,
   routeWaypoints,
   serializeRoute,
@@ -158,7 +159,7 @@ describe('toggleWaypoint', () => {
 
     store.getState().toggleWaypoint(ref);
 
-    expect(store.getState().route.segments[0]?.geometry?.[1]?.waypoint).toBeDefined();
+    expect(store.getState().route.segments[0]?.line?.inner[0]?.waypoint).toBeDefined();
   });
 
   it('leaves the waypoints of the ends as they are', () => {
@@ -195,7 +196,7 @@ describe('moveRoutePoint', () => {
     store.getState().moveRoutePoint({ control: pointId(store, 0), offset: 1 }, target);
 
     const { route } = store.getState();
-    expect(route.segments[0]?.geometry?.[1]).toMatchObject({
+    expect(route.segments[0]?.line?.inner[0]).toMatchObject({
       position: target,
       waypoint: { status: 'needsReview' },
     });
@@ -212,7 +213,7 @@ describe('deleteRoutePoint', () => {
     store.getState().deleteRoutePoint({ control: pointId(store, 0), offset: 1 });
 
     const { route } = store.getState();
-    expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, B]);
+    expect(route.segments[0] && linePositions(route.segments[0])).toEqual([A, B]);
     expect(routeWaypoints(route)).toHaveLength(2);
     expect(pendingSegments(route)).toEqual([]);
   });
@@ -225,13 +226,13 @@ describe('insertRoutePoint', () => {
 
     const inserted = store.getState().insertRoutePoint(0, at(-3.65, 40.45));
 
-    const line = store.getState().route.segments[0]?.geometry ?? [];
+    const inner = store.getState().route.segments[0]?.line?.inner ?? [];
     expect(inserted).toEqual({
       at: { control: pointId(store, 0), offset: 1 },
-      position: line[1]?.position,
+      position: inner[0]?.position,
     });
-    expect(line).toHaveLength(3);
-    expect(line[1]?.waypoint).toBeUndefined();
+    expect(inner).toHaveLength(1);
+    expect(inner[0]?.waypoint).toBeUndefined();
   });
 
   it('returns the point already at that place, inserting none', () => {
@@ -262,12 +263,12 @@ describe('acceptWaypoint', () => {
   it('confirms a proposed waypoint', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)], [1]);
-    const proposal = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    const proposal = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
     if (proposal === undefined) throw new Error('No proposed waypoint');
 
     store.getState().acceptWaypoint(proposal.id);
 
-    const waypoint = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    const waypoint = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
     expect(waypoint).toEqual({ ...proposal, status: 'confirmed' });
   });
 });
@@ -280,7 +281,7 @@ describe('applyRouting', () => {
     routeFirstSegment(store, [middle]);
 
     const { route, droppedCount } = store.getState();
-    expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, middle, B]);
+    expect(route.segments[0] && linePositions(route.segments[0])).toEqual([A, middle, B]);
     expect(droppedCount).toBe(0);
   });
 

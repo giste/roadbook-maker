@@ -113,7 +113,7 @@ function toControlPoint({ id, position, waypoint }: ControlPointV1): ControlPoin
 function toSegment(segment: RoutedSegmentV1 | PendingSegmentV1): Segment {
   if (segment.geometry === null) {
     return {
-      geometry: null,
+      line: null,
       keptWaypoints: segment.keptWaypoints.map(({ position, waypoint }) => ({
         position: toGeoPoint(position),
         waypoint: toWaypoint(waypoint),
@@ -121,12 +121,23 @@ function toSegment(segment: RoutedSegmentV1 | PendingSegmentV1): Segment {
     };
   }
   const waypoints = new Map(segment.waypoints.map(({ index, waypoint }) => [index, waypoint]));
+  const positions = segment.geometry.map(toGeoPoint);
+  const start = positions[0];
+  const end = positions.at(-1);
+  // The schema asks for two positions at least, so this is a bug, not a bad file.
+  if (start === undefined || end === undefined) {
+    throw new Error('The schema let a line with no ends through');
+  }
   return {
-    geometry: segment.geometry.map((position, index): RoutePoint => {
-      const point = { position: toGeoPoint(position) };
-      const waypoint = waypoints.get(index);
-      return waypoint === undefined ? point : { ...point, waypoint: toWaypoint(waypoint) };
-    }),
+    line: {
+      start,
+      // Inner point i is point i + 1 of the file's line, as the waypoint indexes count.
+      inner: positions.slice(1, -1).map((position, i): RoutePoint => {
+        const waypoint = waypoints.get(i + 1);
+        return waypoint === undefined ? { position } : { position, waypoint: toWaypoint(waypoint) };
+      }),
+      end,
+    },
   };
 }
 

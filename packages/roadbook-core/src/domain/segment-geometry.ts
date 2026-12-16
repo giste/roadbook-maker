@@ -6,10 +6,11 @@ import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import { type GeoPoint, isSamePosition } from './geo-point';
 import {
-  isInnerIndex,
   POINT_SNAP_METRES,
+  positionsAlong,
   replaceSegment,
   type Route,
+  type RoutedLine,
   type SegmentEnds,
 } from './route';
 import type { RoutePoint } from './route-point';
@@ -34,99 +35,88 @@ function samePoint(a: ControlPoint | undefined, b: ControlPoint): boolean {
 export const WAYPOINT_MATCH_METRES = 5;
 
 /**
- * The index of the inner point of `points` nearest to `position`, within
+ * The index of the point of `inner` nearest to `position`, within
  * {@link WAYPOINT_MATCH_METRES}, that is not a waypoint yet; `undefined` if there is none.
  */
-function nearestFreeInnerPoint(
-  points: readonly RoutePoint[],
-  position: GeoPoint,
-): number | undefined {
+function nearestFreePoint(inner: readonly RoutePoint[], position: GeoPoint): number | undefined {
   let nearest: number | undefined;
   let nearestDistance = WAYPOINT_MATCH_METRES;
-  // The ends are skipped: they meet the control points.
-  for (let i = 1; i < points.length - 1; i++) {
-    const point = points[i];
-    if (point === undefined || point.waypoint !== undefined) continue;
+  inner.forEach((point, i) => {
+    if (point.waypoint !== undefined) return;
     const distance = distanceInMetres(point.position, position);
     if (distance <= nearestDistance) {
       nearest = i;
       nearestDistance = distance;
     }
-  }
+  });
   return nearest;
 }
 
 /**
- * Moves each kept waypoint onto its nearest free inner point of `points`, in route order.
+ * Moves each kept waypoint onto its nearest free point of `inner`, in route order.
  *
  * @returns The waypoints with no point near enough, which are left for
  *   {@link insertKeptWaypoints}.
  */
 function placeKeptWaypoints(
-  points: RoutePoint[],
+  inner: RoutePoint[],
   kept: readonly PlacedWaypoint[],
 ): PlacedWaypoint[] {
   const unplaced: PlacedWaypoint[] = [];
   for (const placed of kept) {
-    const index = nearestFreeInnerPoint(points, placed.position);
-    const point = index === undefined ? undefined : points[index];
+    const index = nearestFreePoint(inner, placed.position);
+    const point = index === undefined ? undefined : inner[index];
     if (index === undefined || point === undefined) unplaced.push(placed);
-    else points[index] = { ...point, waypoint: placed.waypoint };
+    else inner[index] = { ...point, waypoint: placed.waypoint };
   }
   return unplaced;
 }
 
 /**
- * Inserts a new point for each waypoint of `unplaced` where the line passes within
+ * Inserts a new point for each waypoint of `unplaced` where `line` passes within
  * {@link WAYPOINT_MATCH_METRES} of its old position: on a straight road the line may have no
  * point near it. A waypoint is dropped when the line passes further away, as its road is no
  * longer on the route, or when that place is an end of the line or a point that is
  * already a waypoint.
  */
-function insertKeptWaypoints(
-  points: readonly RoutePoint[],
-  unplaced: readonly PlacedWaypoint[],
-): readonly RoutePoint[] {
-  let result = points;
+function insertKeptWaypoints(line: RoutedLine, unplaced: readonly PlacedWaypoint[]): RoutedLine {
+  let { inner } = line;
   for (const { waypoint, position } of unplaced) {
-    const nearest = nearestOnLine(
-      result.map((point) => point.position),
-      position,
-    );
+    const positions = positionsAlong({ ...line, inner });
+    const nearest = nearestOnLine(positions, position);
     if (nearest === undefined || nearest.distance > WAYPOINT_MATCH_METRES) continue;
     // A free inner point this near would already have the waypoint: any point here is an
     // end or a waypoint.
     const onPoint = [nearest.index, nearest.index + 1].some((i) => {
-      const point = result[i];
-      return (
-        point !== undefined &&
-        distanceInMetres(point.position, nearest.position) <= POINT_SNAP_METRES
-      );
+      const point = positions[i];
+      return point !== undefined && distanceInMetres(point, nearest.position) <= POINT_SNAP_METRES;
     });
     if (onPoint) continue;
-    result = result.toSpliced(nearest.index + 1, 0, { position: nearest.position, waypoint });
+    // The place is on the stretch from point `index` of the whole line to the next one. The
+    // whole line starts with `start`, so the new point is inner point `index`.
+    inner = inner.toSpliced(nearest.index, 0, { position: nearest.position, waypoint });
   }
-  return result;
+  return { ...line, inner };
 }
 
 /** Where the router suggests waypoints on a new line, and how to make their ids. */
 export interface WaypointProposals {
-  /** Indexes into the line, as the router gave them. */
+  /** Indexes into the line, as the router gave them, from end to end. */
   readonly indexes: readonly number[];
   /** Makes the id of each new waypoint. */
   readonly newId: () => WaypointId;
 }
 
 /**
- * Whether a waypoint is within {@link WAYPOINT_MATCH_METRES} of `position`: one on `points`
+ * Whether a waypoint is within {@link WAYPOINT_MATCH_METRES} of `position`: one on `inner`
  * or one of `others`.
  */
 function hasWaypointNear(
-  points: readonly RoutePoint[],
+  inner: readonly RoutePoint[],
   others: readonly GeoPoint[],
   position: GeoPoint,
 ): boolean {
-  const waypoints = points.flatMap((point) =>
+  const waypoints = inner.flatMap((point) =>
     point.waypoint === undefined ? [] : [point.position],
   );
   return [...waypoints, ...others].some(
@@ -135,22 +125,21 @@ function hasWaypointNear(
 }
 
 /**
- * Puts a `proposed` waypoint on each suggested inner point of `points`, unless a waypoint is
+ * Puts a `proposed` waypoint on each suggested point of `inner`, unless a waypoint is
  * already near: on the line, or at one of `others`, the positions of waypoints that are not
- * on the line's inner points. Suggestions that are not inner points are skipped.
+ * on its inner points. The router's indexes count the whole line, so index `i` is inner
+ * point `i - 1`; suggestions at the ends are skipped.
  */
 function addProposedWaypoints(
-  points: RoutePoint[],
+  inner: RoutePoint[],
   others: readonly GeoPoint[],
   { indexes, newId }: WaypointProposals,
 ): void {
   for (const index of indexes) {
-    const point = points[index];
-    if (!isInnerIndex(points, index) || point === undefined || point.waypoint !== undefined) {
-      continue;
-    }
-    if (hasWaypointNear(points, others, point.position)) continue;
-    points[index] = { ...point, waypoint: createWaypoint(newId(), { status: 'proposed' }) };
+    const point = inner[index - 1];
+    if (point === undefined || point.waypoint !== undefined) continue;
+    if (hasWaypointNear(inner, others, point.position)) continue;
+    inner[index - 1] = { ...point, waypoint: createWaypoint(newId(), { status: 'proposed' }) };
   }
 }
 
@@ -168,7 +157,9 @@ function addProposedWaypoints(
  *
  * @param ends - The control points the line was asked for, as {@link pendingSegments}
  *   gave them.
- * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it.
+ * @param geometry - The line from `ends.from` to `ends.to`, as the router gave it. Its first
+ *   and last positions are the line's ends; with fewer than two, the control points stand
+ *   in for the missing ends.
  * @param proposals - Where the router suggests waypoints; none if absent.
  * @returns A new route, or `route` itself if the answer no longer applies.
  */
@@ -181,18 +172,18 @@ export function setSegmentGeometry(
   const { controlPoints, segments } = route;
   const index = segments.findIndex(
     (segment, i) =>
-      segment.geometry === null &&
+      segment.line === null &&
       samePoint(controlPoints[i], ends.from) &&
       samePoint(controlPoints[i + 1], ends.to),
   );
   if (index === -1) return route;
   const segment = segments[index];
   // It exists and needs routing, as findIndex checked; this narrows it for the compiler.
-  if (segment?.geometry !== null) return route;
+  if (segment?.line !== null) return route;
 
   // A new array that nothing else sees yet, so changing it in place is safe.
-  const points: RoutePoint[] = geometry.map((position) => ({ position }));
-  const unplaced = placeKeptWaypoints(points, segment.keptWaypoints);
+  const inner: RoutePoint[] = geometry.slice(1, -1).map((position) => ({ position }));
+  const unplaced = placeKeptWaypoints(inner, segment.keptWaypoints);
   if (proposals !== undefined) {
     // The control points as they are now: their waypoints may have changed since the line
     // was asked for. The proposals are added before any point is inserted, while the
@@ -201,7 +192,12 @@ export function setSegmentGeometry(
       point?.waypoint === undefined ? [] : [point.position],
     );
     const notInserted = unplaced.map((placed) => placed.position);
-    addProposedWaypoints(points, [...endWaypoints, ...notInserted], proposals);
+    addProposedWaypoints(inner, [...endWaypoints, ...notInserted], proposals);
   }
-  return replaceSegment(route, index, { geometry: insertKeptWaypoints(points, unplaced) });
+  const line: RoutedLine = {
+    start: geometry[0] ?? ends.from.position,
+    inner,
+    end: geometry.at(-1) ?? ends.to.position,
+  };
+  return replaceSegment(route, index, { line: insertKeptWaypoints(line, unplaced) });
 }
