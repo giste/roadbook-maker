@@ -102,7 +102,7 @@ describe('setSegmentGeometry with kept waypoints', () => {
 
   /** A route through A and B with W1 on the inner point, then B moved: W1 is kept. */
   function movedRoute(): Route {
-    const route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    const route = setWaypoint(routedRoute(A, B), { control: A.id, offset: 1 }, W1);
     return moveControlPoint(route, B.id, MOVED_B.position);
   }
 
@@ -147,11 +147,7 @@ describe('setSegmentGeometry with kept waypoints', () => {
     });
 
     it('drops it when that place is an end of the line', () => {
-      const route = setWaypoint(
-        routedRoute(A, B),
-        { kind: 'calculated', segment: 0, index: 1 },
-        W1,
-      );
+      const route = setWaypoint(routedRoute(A, B), { control: A.id, offset: 1 }, W1);
       // B moves just north of W1's place, and the new line comes to it from the north: the
       // nearest place of the line is its end.
       const end = northOfOld(WAYPOINT_MATCH_METRES - 1);
@@ -183,7 +179,7 @@ describe('setSegmentGeometry with kept waypoints', () => {
   });
 
   it('never puts it on an end of the line, which meets a control point', () => {
-    const route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    const route = setWaypoint(routedRoute(A, B), { control: A.id, offset: 1 }, W1);
     // B moves onto W1's point, so the new line ends there.
     const moved = moveControlPoint(route, B.id, OLD);
 
@@ -197,8 +193,8 @@ describe('setSegmentGeometry with kept waypoints', () => {
   });
 
   it('moves the waypoints of a joined segment, each onto its own point, in order', () => {
-    let route = setWaypoint(routedRoute(A, B, C), { kind: 'calculated', segment: 0, index: 1 }, W1);
-    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
+    let route = setWaypoint(routedRoute(A, B, C), { control: A.id, offset: 1 }, W1);
+    route = setWaypoint(route, { control: B.id, offset: 1 }, W2);
     // Removing B joins both lines into one segment that keeps W1 and W2.
     route = removeControlPoint(route, B.id);
     const nearW1 = lineBetween(A, B)[1] ?? at(0, 0);
@@ -276,7 +272,7 @@ describe('setSegmentGeometry with proposals', () => {
 
   it('skips a suggestion near a waypoint the segment kept', () => {
     const W1 = createWaypoint(waypointId('w1'));
-    let route = setWaypoint(routedRoute(A, B), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    let route = setWaypoint(routedRoute(A, B), { control: A.id, offset: 1 }, W1);
     route = moveControlPoint(route, B.id, B.position);
     const old = lineBetween(A, B)[1] ?? at(0, 0);
     // A point 2 m north of where W1 was, next to the one W1 moves onto.
@@ -290,7 +286,7 @@ describe('setSegmentGeometry with proposals', () => {
 
   it('skips a suggestion near a control point that is a waypoint', () => {
     const W1 = createWaypoint(waypointId('w1'));
-    const route = setWaypoint(pendingRoute(), { kind: 'controlPoint', id: A.id }, W1);
+    const route = setWaypoint(pendingRoute(), { control: A.id, offset: 0 }, W1);
     // A point 2 m north of A.
     const nearA = at(A.position.lon, A.position.lat + 2 / 111_195);
     const line = [A.position, nearA, LINE[2] ?? at(0, 0), B.position];

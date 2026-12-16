@@ -1,33 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { ControlPoint } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { nearestOnLine } from './geo-line';
 import type { GeoPoint } from './geo-point';
-import { isInnerIndex, POINT_SNAP_METRES, replaceSegment, type Route } from './route';
-import type { RoutePoint } from './route-point';
-import type { RoutePointRef } from './route-waypoints';
+import { POINT_SNAP_METRES, replaceSegment, type Route } from './route';
+import { linePointAt, type RoutePointRef } from './route-waypoints';
 import { markForReview } from './waypoint';
-
-/** The routed line that holds the calculated point `at`, and where. */
-interface InnerPoint {
-  readonly segment: number;
-  readonly geometry: readonly RoutePoint[];
-  readonly index: number;
-}
-
-/**
- * The line and place of `at`, if it is an inner point of a routed segment's line;
- * `undefined` for a control point, a line end, or a point that does not exist.
- */
-function innerPointAt(route: Route, at: RoutePointRef): InnerPoint | undefined {
-  if (at.kind === 'controlPoint') return undefined;
-  const { segment, index } = at;
-  const geometry = route.segments[segment]?.geometry;
-  if (geometry == null || !isInnerIndex(geometry, index)) return undefined;
-  return { segment, geometry, index };
-}
 
 /**
  * Moves a calculated point of a routed segment's line, for example to follow a roundabout
@@ -44,10 +23,9 @@ function innerPointAt(route: Route, at: RoutePointRef): InnerPoint | undefined {
  *   segment is a new object.
  */
 export function moveRoutePoint(route: Route, at: RoutePointRef, position: GeoPoint): Route {
-  const inner = innerPointAt(route, at);
-  const point = inner?.geometry[inner.index];
-  if (inner === undefined || point === undefined) return route;
-  const { segment, geometry, index } = inner;
+  const linePoint = linePointAt(route, at);
+  if (linePoint === undefined) return route;
+  const { segment, geometry, index, point } = linePoint;
 
   const { waypoint } = point;
   const moved =
@@ -68,9 +46,9 @@ export function moveRoutePoint(route: Route, at: RoutePointRef, position: GeoPoi
  *   segment is a new object.
  */
 export function deleteRoutePoint(route: Route, at: RoutePointRef): Route {
-  const inner = innerPointAt(route, at);
-  if (inner === undefined) return route;
-  const { segment, geometry, index } = inner;
+  const linePoint = linePointAt(route, at);
+  if (linePoint === undefined) return route;
+  const { segment, geometry, index } = linePoint;
   return replaceSegment(route, segment, { geometry: geometry.toSpliced(index, 1), edited: true });
 }
 
@@ -116,28 +94,28 @@ export function insertRoutePoint(
       point !== undefined && distanceInMetres(point.position, nearest.position) <= POINT_SNAP_METRES
     );
   });
-  if (snapped !== undefined) return { route, at: pointRef(route, segment, snapped) };
+  if (snapped !== undefined) {
+    const at = pointRef(route, segment, snapped);
+    return at === undefined ? undefined : { route, at };
+  }
 
-  return {
-    route: replaceSegment(route, segment, {
-      geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
-      edited: true,
-    }),
-    at: { kind: 'calculated', segment, index: index + 1 },
-  };
+  const inserted = replaceSegment(route, segment, {
+    geometry: geometry.toSpliced(index + 1, 0, { position: nearest.position }),
+    edited: true,
+  });
+  const at = pointRef(inserted, segment, index + 1);
+  return at === undefined ? undefined : { route: inserted, at };
 }
 
 /**
- * The reference to the point at `index` of a routed segment's line: its ends are the control
- * points of the segment.
+ * The reference to the point at `index` of a routed segment's line. Its ends are the
+ * control points of the segment: the first one, at offset 0, and the next one, also at
+ * offset 0. `undefined` if the segment does not exist.
  */
-function pointRef(route: Route, segment: number, index: number): RoutePointRef {
+function pointRef(route: Route, segment: number, index: number): RoutePointRef | undefined {
   const last = (route.segments[segment]?.geometry?.length ?? 0) - 1;
   // Segment `segment` starts at control point `segment` and ends at the next one.
-  let controlPoint: ControlPoint | undefined;
-  if (index === 0) controlPoint = route.controlPoints[segment];
-  else if (index === last) controlPoint = route.controlPoints[segment + 1];
-  return controlPoint === undefined
-    ? { kind: 'calculated', segment, index }
-    : { kind: 'controlPoint', id: controlPoint.id };
+  const controlPoint = route.controlPoints[index === last ? segment + 1 : segment];
+  if (controlPoint === undefined) return undefined;
+  return { control: controlPoint.id, offset: index === last ? 0 : index };
 }

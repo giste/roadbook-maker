@@ -71,9 +71,9 @@ export function SidePanel({
   // Nothing selected, or a point that no longer exists.
   if (selection === null || selected === undefined) return hint;
   const { at } = selection;
+  const index = controlPoints.findIndex((point) => point.id === at.control);
 
-  if (at.kind === 'controlPoint') {
-    const index = controlPoints.findIndex((point) => point.id === at.id);
+  if (at.offset === 0) {
     const point = controlPoints[index];
     // selectedPoint found it; the check narrows it for the compiler.
     if (point === undefined) return hint;
@@ -102,12 +102,12 @@ export function SidePanel({
     );
   }
 
-  const { segment } = at;
   return (
     <Stack>
-      {/* Segment i joins control points i + 1 and i + 2, as the markers number them. */}
+      {/* A calculated point is on the segment that starts at its control point, number
+          index + 1 as the markers number them; the segment ends at the next one. */}
       <DetailsHeader
-        title={t('routePoint', { from: segment + 1, to: segment + 2 })}
+        title={t('routePoint', { from: index + 1, to: index + 2 })}
         onClose={onClearSelection}
       />
       <Coordinates position={selected.position} />

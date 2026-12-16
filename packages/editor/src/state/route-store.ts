@@ -177,7 +177,7 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
 
       toggleWaypoint: (at) => {
         const { route, setWaypoint, removeWaypoint } = get();
-        if (at.kind === 'controlPoint' && isEndControlPoint(route, at.id)) return;
+        if (at.offset === 0 && isEndControlPoint(route, at.control)) return;
         const waypoint = waypointAt(route, at);
         if (waypoint === undefined) setWaypoint(at);
         else removeWaypoint(waypoint.id);

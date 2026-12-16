@@ -25,7 +25,7 @@ function at(lon: number, lat: number): GeoPoint {
 
 const START: WaypointDetails = {
   waypoint: createWaypoint(waypointId('start'), { automatic: true }),
-  at: { kind: 'controlPoint', id: controlPointId('a') },
+  at: { control: controlPointId('a'), offset: 0 },
   position: at(-3.7, 40.4),
   fromPrevious: 0,
   total: 0,
@@ -33,7 +33,7 @@ const START: WaypointDetails = {
 };
 const MIDDLE: WaypointDetails = {
   waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
-  at: { kind: 'calculated', segment: 0, index: 3 },
+  at: { control: controlPointId('a'), offset: 3 },
   position: at(-3.65, 40.45),
   fromPrevious: 1234,
   total: 1234,
@@ -41,7 +41,7 @@ const MIDDLE: WaypointDetails = {
 };
 const PROPOSED: WaypointDetails = {
   waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
-  at: { kind: 'calculated', segment: 1, index: 2 },
+  at: { control: controlPointId('b'), offset: 2 },
   position: at(-3.6, 40.5),
   fromPrevious: 2000,
   total: undefined,

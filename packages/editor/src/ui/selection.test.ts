@@ -29,8 +29,8 @@ const A: ControlPoint = { id: controlPointId('a'), position: at(-3.7, 40.4) };
 const B: ControlPoint = { id: controlPointId('b'), position: at(-3.6, 40.5) };
 const MIDDLE = at(-3.65, 40.45);
 /** The calculated point at index 1 of segment 0. */
-const MIDDLE_REF: RoutePointRef = { kind: 'calculated', segment: 0, index: 1 };
-const A_REF: RoutePointRef = { kind: 'controlPoint', id: A.id };
+const MIDDLE_REF: RoutePointRef = { control: A.id, offset: 1 };
+const A_REF: RoutePointRef = { control: A.id, offset: 0 };
 
 /** A route from A to B, routed through MIDDLE. */
 function routedRoute(): Route {
@@ -46,8 +46,8 @@ function selectionAt(position: GeoPoint): Selection {
 }
 
 describe('routePointMapId', () => {
-  it('joins the segment and the index', () => {
-    expect(routePointMapId(2, 15)).toBe('2:15');
+  it('joins the control point id and the offset', () => {
+    expect(routePointMapId({ control: A.id, offset: 15 })).toBe('a:15');
   });
 });
 
@@ -56,13 +56,13 @@ describe('isSelected', () => {
     const selection: Selection = { at: A_REF, position: A.position };
 
     expect(isSelected(selection, A_REF, at(0, 0))).toBe(true);
-    expect(isSelected(selection, { kind: 'controlPoint', id: B.id }, A.position)).toBe(false);
+    expect(isSelected(selection, { control: B.id, offset: 0 }, A.position)).toBe(false);
   });
 
   it('is true for the selected calculated point only at the position it was selected at', () => {
     expect(isSelected(selectionAt(MIDDLE), MIDDLE_REF, MIDDLE)).toBe(true);
     expect(isSelected(selectionAt(MIDDLE), MIDDLE_REF, at(0, 0))).toBe(false);
-    expect(isSelected(selectionAt(MIDDLE), { ...MIDDLE_REF, index: 2 }, MIDDLE)).toBe(false);
+    expect(isSelected(selectionAt(MIDDLE), { ...MIDDLE_REF, offset: 2 }, MIDDLE)).toBe(false);
   });
 
   it('is false with nothing selected, or another kind of point', () => {
@@ -91,7 +91,10 @@ describe('selectedPoint', () => {
   });
 
   it('finds nothing when its point no longer exists, or nothing is selected', () => {
-    const gone: Selection = { at: { kind: 'calculated', segment: 3, index: 1 }, position: MIDDLE };
+    const gone: Selection = {
+      at: { control: controlPointId('none'), offset: 1 },
+      position: MIDDLE,
+    };
 
     expect(selectedPoint(routedRoute(), gone)).toBeUndefined();
     expect(selectedPoint(routedRoute(), null)).toBeUndefined();

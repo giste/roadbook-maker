@@ -25,9 +25,9 @@ export interface SelectedPoint {
  */
 export type Selection = SelectedPoint | null;
 
-/** The id of a calculated point on the map: its segment and its place in that line. */
-export function routePointMapId(segment: number, index: number): string {
-  return `${String(segment)}:${String(index)}`;
+/** The id of a calculated point on the map: its control point's id and its offset. */
+export function routePointMapId(at: RoutePointRef): string {
+  return `${at.control}:${String(at.offset)}`;
 }
 
 /**
@@ -37,15 +37,8 @@ export function routePointMapId(segment: number, index: number): string {
 export function isSelected(selection: Selection, at: RoutePointRef, position: GeoPoint): boolean {
   if (selection === null) return false;
   const selected = selection.at;
-  if (at.kind === 'controlPoint') {
-    return selected.kind === 'controlPoint' && selected.id === at.id;
-  }
-  return (
-    selected.kind === 'calculated' &&
-    selected.segment === at.segment &&
-    selected.index === at.index &&
-    isSamePosition(selection.position, position)
-  );
+  if (selected.control !== at.control || selected.offset !== at.offset) return false;
+  return at.offset === 0 || isSamePosition(selection.position, position);
 }
 
 /**

@@ -63,7 +63,7 @@ describe('controlPointMarkers', () => {
 
   it('emphasizes the control points that are waypoints', () => {
     const waypoint = createWaypoint(waypointId('w'));
-    const route = setWaypoint(partlyRoutedRoute(), { kind: 'controlPoint', id: B.id }, waypoint);
+    const route = setWaypoint(partlyRoutedRoute(), { control: B.id, offset: 0 }, waypoint);
 
     const markers = controlPointMarkers(route.controlPoints);
 
@@ -72,7 +72,7 @@ describe('controlPointMarkers', () => {
 
   it('draws a waypoint that needs review as needing attention', () => {
     const waypoint = markForReview(createWaypoint(waypointId('w')));
-    const route = setWaypoint(partlyRoutedRoute(), { kind: 'controlPoint', id: B.id }, waypoint);
+    const route = setWaypoint(partlyRoutedRoute(), { control: B.id, offset: 0 }, waypoint);
 
     const [, marker] = controlPointMarkers(route.controlPoints);
 
@@ -102,21 +102,21 @@ describe('segmentLines', () => {
 });
 
 describe('calculatedMapPoints', () => {
-  it('has the inner points of each routed line, with their segment and index', () => {
-    const { segments } = partlyRoutedRoute();
+  it('has the inner points of each routed line, with their references', () => {
+    const { controlPoints, segments } = partlyRoutedRoute();
 
-    expect(calculatedMapPoints(segments)).toEqual([
-      { id: '0:1', segment: 0, index: 1, position: M1, emphasized: false },
-      { id: '0:2', segment: 0, index: 2, position: M2, emphasized: false },
+    expect(calculatedMapPoints(controlPoints, segments)).toEqual([
+      { id: 'a:1', at: { control: A.id, offset: 1 }, position: M1, emphasized: false },
+      { id: 'a:2', at: { control: A.id, offset: 2 }, position: M2, emphasized: false },
     ]);
   });
 
   it('emphasizes the calculated points that are waypoints', () => {
     const waypoint = createWaypoint(waypointId('w'));
-    const ref = { kind: 'calculated', segment: 0, index: 2 } as const;
-    const { segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
+    const ref = { control: A.id, offset: 2 } as const;
+    const { controlPoints, segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
 
-    const points = calculatedMapPoints(segments);
+    const points = calculatedMapPoints(controlPoints, segments);
 
     expect(points.map((point) => point.emphasized)).toEqual([false, true]);
   });
@@ -127,10 +127,10 @@ describe('calculatedMapPoints', () => {
     { status: 'needsReview', variant: 'attention' },
   ] as const)('draws a $status waypoint with the variant $variant', ({ status, variant }) => {
     const waypoint = createWaypoint(waypointId('w'), { status });
-    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
-    const { segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
+    const ref = { control: A.id, offset: 1 } as const;
+    const { controlPoints, segments } = setWaypoint(partlyRoutedRoute(), ref, waypoint);
 
-    const [point] = calculatedMapPoints(segments);
+    const [point] = calculatedMapPoints(controlPoints, segments);
 
     expect(point?.variant).toBe(variant);
   });

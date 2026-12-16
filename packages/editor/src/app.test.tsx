@@ -577,8 +577,14 @@ describe('App', () => {
       await Promise.resolve();
     });
     if (map !== undefined) {
+      // The map id of the one calculated point, as the map drew it: its control point's
+      // id is a random UUID.
+      const drawn = map.getSource('map-view-points')?.data as {
+        features: { properties: { id: string } }[];
+      };
+      const id = drawn.features[0]?.properties.id;
       map.zoom = 15;
-      map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id: '0:1' } }];
+      map.renderedFeatures = [{ layer: { id: 'map-view-points' }, properties: { id } }];
     }
     // The properties of each point drawn on the map.
     const pointProperties = () =>

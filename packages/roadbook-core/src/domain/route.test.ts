@@ -242,9 +242,9 @@ describe('the waypoints of segments that need routing', () => {
   const W2 = createWaypoint(waypointId('w2'));
   const W3 = createWaypoint(waypointId('w3'));
 
-  /** `route` with `waypoint` on the inner point of segment `segment` (see lineBetween). */
-  function withInnerWaypoint(route: Route, segment: number, waypoint: Waypoint): Route {
-    return setWaypoint(route, { kind: 'calculated', segment, index: 1 }, waypoint);
+  /** `route` with `waypoint` on the inner point of the line from `from` (see lineBetween). */
+  function withInnerWaypoint(route: Route, from: ControlPoint, waypoint: Waypoint): Route {
+    return setWaypoint(route, { control: from.id, offset: 1 }, waypoint);
   }
 
   /** The waypoint on the inner point of the line between `from` and `to`. */
@@ -254,7 +254,7 @@ describe('the waypoints of segments that need routing', () => {
 
   /** A route through A, B and C with W1 between A and B, and W2 between B and C. */
   function routeWithWaypoints(): Route {
-    return withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), 0, W1), 1, W2);
+    return withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), A, W1), B, W2);
   }
 
   it('a new segment keeps none', () => {
@@ -281,7 +281,7 @@ describe('the waypoints of segments that need routing', () => {
   });
 
   it('removing a point in between keeps the waypoints of both lines, in order', () => {
-    const route = setWaypoint(routeWithWaypoints(), { kind: 'controlPoint', id: B.id }, W3);
+    const route = setWaypoint(routeWithWaypoints(), { control: B.id, offset: 0 }, W3);
 
     const after = removeControlPoint(route, B.id);
 
@@ -299,7 +299,7 @@ describe('the waypoints of segments that need routing', () => {
 
   it('moving a point does not keep proposed waypoints: the new line brings its own', () => {
     const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
-    const route = withInnerWaypoint(routedRoute(A, B, C), 1, proposal);
+    const route = withInnerWaypoint(routedRoute(A, B, C), B, proposal);
 
     const after = moveControlPoint(route, C.id, at(0, 0));
 
@@ -309,7 +309,7 @@ describe('the waypoints of segments that need routing', () => {
   it('removing a point in between does not keep proposed waypoints', () => {
     const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
     // W2 between B and C is replaced by a proposal.
-    const route = withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), 0, W1), 1, proposal);
+    const route = withInnerWaypoint(withInnerWaypoint(routedRoute(A, B, C), A, W1), B, proposal);
 
     const after = removeControlPoint(route, B.id);
 

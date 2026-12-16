@@ -93,7 +93,7 @@ export function waypointDetails(route: Route): WaypointDetails[] {
     if (controlPoint.waypoint !== undefined) {
       recordWaypoint(
         controlPoint.waypoint,
-        { kind: 'controlPoint', id: controlPoint.id },
+        { control: controlPoint.id, offset: 0 },
         controlPoint.position,
         turnBetweenSegments(route.segments[i - 1], segment),
       );
@@ -118,7 +118,7 @@ export function waypointDetails(route: Route): WaypointDetails[] {
       if (isInnerIndex(geometry, index) && point.waypoint !== undefined) {
         recordWaypoint(
           point.waypoint,
-          { kind: 'calculated', segment: i, index },
+          { control: controlPoint.id, offset: index },
           point.position,
           turnBetween(geometry.slice(0, index + 1), geometry.slice(index)),
         );

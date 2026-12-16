@@ -75,13 +75,13 @@ describe('routePointAt', () => {
   it('finds a control point', () => {
     const route = routedRoute();
 
-    expect(routePointAt(route, { kind: 'controlPoint', id: B.id })).toBe(route.controlPoints[1]);
+    expect(routePointAt(route, { control: B.id, offset: 0 })).toBe(route.controlPoints[1]);
   });
 
   it('finds a calculated point', () => {
     const route = routedRoute();
 
-    expect(routePointAt(route, { kind: 'calculated', segment: 1, index: 2 })).toBe(
+    expect(routePointAt(route, { control: B.id, offset: 2 })).toBe(
       route.segments[1]?.geometry?.[2],
     );
   });
@@ -90,22 +90,22 @@ describe('routePointAt', () => {
     const route = routedRoute();
     const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
-    expect(routePointAt(route, { kind: 'controlPoint', id: controlPointId('x') })).toBeUndefined();
-    expect(routePointAt(route, { kind: 'calculated', segment: 5, index: 1 })).toBeUndefined();
-    expect(routePointAt(route, { kind: 'calculated', segment: 1, index: 9 })).toBeUndefined();
-    expect(routePointAt(pending, { kind: 'calculated', segment: 0, index: 1 })).toBeUndefined();
+    expect(routePointAt(route, { control: controlPointId('x'), offset: 0 })).toBeUndefined();
+    expect(routePointAt(route, { control: controlPointId('none'), offset: 1 })).toBeUndefined();
+    expect(routePointAt(route, { control: B.id, offset: 9 })).toBeUndefined();
+    expect(routePointAt(pending, { control: A.id, offset: 1 })).toBeUndefined();
   });
 });
 
 describe('waypointAt', () => {
   it('finds the waypoint of a control point', () => {
-    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, W1);
 
-    expect(waypointAt(route, { kind: 'controlPoint', id: B.id })).toBe(W1);
+    expect(waypointAt(route, { control: B.id, offset: 0 })).toBe(W1);
   });
 
   it('finds the waypoint of a calculated point', () => {
-    const ref = { kind: 'calculated', segment: 1, index: 2 } as const;
+    const ref = { control: B.id, offset: 2 } as const;
     const route = setWaypoint(routedRoute(), ref, W1);
 
     expect(waypointAt(route, ref)).toBe(W1);
@@ -114,24 +114,24 @@ describe('waypointAt', () => {
   it('finds nothing on a plain point', () => {
     const route = routedRoute();
 
-    expect(waypointAt(route, { kind: 'controlPoint', id: B.id })).toBeUndefined();
-    expect(waypointAt(route, { kind: 'calculated', segment: 1, index: 2 })).toBeUndefined();
+    expect(waypointAt(route, { control: B.id, offset: 0 })).toBeUndefined();
+    expect(waypointAt(route, { control: B.id, offset: 2 })).toBeUndefined();
   });
 
   it('finds nothing where there is no such point', () => {
     const route = routedRoute();
     const pending = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
 
-    expect(waypointAt(route, { kind: 'controlPoint', id: controlPointId('x') })).toBeUndefined();
-    expect(waypointAt(route, { kind: 'calculated', segment: 5, index: 1 })).toBeUndefined();
-    expect(waypointAt(route, { kind: 'calculated', segment: 1, index: 9 })).toBeUndefined();
-    expect(waypointAt(pending, { kind: 'calculated', segment: 0, index: 1 })).toBeUndefined();
+    expect(waypointAt(route, { control: controlPointId('x'), offset: 0 })).toBeUndefined();
+    expect(waypointAt(route, { control: controlPointId('none'), offset: 1 })).toBeUndefined();
+    expect(waypointAt(route, { control: B.id, offset: 9 })).toBeUndefined();
+    expect(waypointAt(pending, { control: A.id, offset: 1 })).toBeUndefined();
   });
 });
 
 describe('setWaypoint', () => {
   it('marks a control point as a waypoint', () => {
-    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, W1);
 
     expect(route.controlPoints[1]).toEqual({ ...B, waypoint: W1 });
   });
@@ -139,7 +139,7 @@ describe('setWaypoint', () => {
   it('marks an inner calculated point as a waypoint', () => {
     const before = routedRoute();
 
-    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+    const route = setWaypoint(before, { control: B.id, offset: 2 }, W1);
 
     expect(route.segments[1]?.geometry?.[2]).toEqual({
       position: before.segments[1]?.geometry?.[2]?.position,
@@ -150,7 +150,7 @@ describe('setWaypoint', () => {
   it('keeps the other segments and points as they were', () => {
     const before = routedRoute();
 
-    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+    const route = setWaypoint(before, { control: B.id, offset: 2 }, W1);
 
     expect(route.segments[0]).toBe(before.segments[0]);
     expect(route.controlPoints).toBe(before.controlPoints);
@@ -158,56 +158,56 @@ describe('setWaypoint', () => {
   });
 
   it.each([
-    { case: 'the first point of a line', segment: 0, index: 0 },
-    { case: 'the last point of a line', segment: 0, index: 3 },
-    { case: 'a point past the end of a line', segment: 0, index: 9 },
-    { case: 'a segment that does not exist', segment: 5, index: 1 },
-  ])('ignores $case', ({ segment, index }) => {
+    { case: 'the last point of a line', control: A.id, offset: 3 },
+    { case: 'a point past the end of a line', control: A.id, offset: 9 },
+    { case: 'the last control point, which starts no line', control: C.id, offset: 1 },
+    { case: 'an unknown control point', control: controlPointId('none'), offset: 1 },
+  ])('ignores $case', ({ control, offset }) => {
     const route = routedRoute();
 
-    expect(setWaypoint(route, { kind: 'calculated', segment, index }, W1)).toBe(route);
+    expect(setWaypoint(route, { control, offset }, W1)).toBe(route);
   });
 
   it('ignores a segment that needs routing', () => {
     const route = addControlPoint(EMPTY_ROUTE, A);
     const pending = addControlPoint(route, B);
 
-    expect(setWaypoint(pending, { kind: 'calculated', segment: 0, index: 1 }, W1)).toBe(pending);
+    expect(setWaypoint(pending, { control: A.id, offset: 1 }, W1)).toBe(pending);
   });
 
   it('ignores an unknown control point', () => {
     const route = routedRoute();
 
-    expect(setWaypoint(route, { kind: 'controlPoint', id: controlPointId('x') }, W1)).toBe(route);
+    expect(setWaypoint(route, { control: controlPointId('x'), offset: 0 }, W1)).toBe(route);
   });
 
   it('does not replace a waypoint that is already there', () => {
-    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: A.id }, W1);
-    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const route = setWaypoint(routedRoute(), { control: A.id, offset: 0 }, W1);
+    const ref = { control: A.id, offset: 1 } as const;
     const withInner = setWaypoint(route, ref, W1);
 
-    expect(setWaypoint(route, { kind: 'controlPoint', id: A.id }, W2)).toBe(route);
+    expect(setWaypoint(route, { control: A.id, offset: 0 }, W2)).toBe(route);
     expect(setWaypoint(withInner, ref, W2)).toBe(withInner);
   });
 });
 
 describe('removeWaypoint', () => {
   it('turns a control point back into a plain point', () => {
-    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, W1);
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, W1);
 
     expect(removeWaypoint(route, W1.id).controlPoints[1]).toEqual(B);
   });
 
   it('turns a calculated point back into a plain point', () => {
     const before = routedRoute();
-    const route = setWaypoint(before, { kind: 'calculated', segment: 1, index: 2 }, W1);
+    const route = setWaypoint(before, { control: B.id, offset: 2 }, W1);
 
     expect(removeWaypoint(route, W1.id).segments[1]).toEqual(before.segments[1]);
   });
 
   it('removes only the waypoint with that id', () => {
-    let route = setWaypoint(routedRoute(), { kind: 'calculated', segment: 0, index: 1 }, W1);
-    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
+    let route = setWaypoint(routedRoute(), { control: A.id, offset: 1 }, W1);
+    route = setWaypoint(route, { control: B.id, offset: 1 }, W2);
 
     const after = removeWaypoint(route, W1.id);
 
@@ -230,10 +230,10 @@ describe('routeWaypoints', () => {
   it('lists the waypoints in route order, with their positions', () => {
     const before = routedRoute();
     // Set in a different order from the route's, to show the result follows the route.
-    let route = setWaypoint(before, { kind: 'controlPoint', id: C.id }, W1);
-    route = setWaypoint(route, { kind: 'calculated', segment: 1, index: 1 }, W2);
-    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W3);
-    route = setWaypoint(route, { kind: 'calculated', segment: 0, index: 2 }, W4);
+    let route = setWaypoint(before, { control: C.id, offset: 0 }, W1);
+    route = setWaypoint(route, { control: B.id, offset: 1 }, W2);
+    route = setWaypoint(route, { control: B.id, offset: 0 }, W3);
+    route = setWaypoint(route, { control: A.id, offset: 2 }, W4);
 
     expect(routeWaypoints(route)).toEqual([
       { waypoint: W4, position: before.segments[0]?.geometry?.[2]?.position },
@@ -245,8 +245,8 @@ describe('routeWaypoints', () => {
 
   it('lists the waypoints of the control points while their segments need routing', () => {
     let route = addControlPoint(addControlPoint(EMPTY_ROUTE, A), B);
-    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W1);
-    route = setWaypoint(route, { kind: 'controlPoint', id: A.id }, W2);
+    route = setWaypoint(route, { control: B.id, offset: 0 }, W1);
+    route = setWaypoint(route, { control: A.id, offset: 0 }, W2);
 
     expect(routeWaypoints(route)).toEqual([
       { waypoint: W2, position: A.position },
@@ -313,8 +313,8 @@ describe('ensureEndWaypoints', () => {
   });
 
   it('keeps a waypoint the user made, at an end or in between', () => {
-    let route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: A.id }, W1);
-    route = setWaypoint(route, { kind: 'controlPoint', id: B.id }, W2);
+    let route = setWaypoint(routedRoute(), { control: A.id, offset: 0 }, W1);
+    route = setWaypoint(route, { control: B.id, offset: 0 }, W2);
 
     const after = ensureEndWaypoints(route, idMaker().newId);
 
@@ -345,21 +345,17 @@ describe('ensureEndWaypoints', () => {
 
 describe('droppedWaypoints', () => {
   it('finds none when the same waypoints are still there, even on other points', () => {
-    const before = setWaypoint(routedRoute(), { kind: 'calculated', segment: 0, index: 1 }, W1);
+    const before = setWaypoint(routedRoute(), { control: A.id, offset: 1 }, W1);
     // W1 moves to the next point: it is still in the route.
-    const after = setWaypoint(
-      removeWaypoint(before, W1.id),
-      { kind: 'calculated', segment: 0, index: 2 },
-      W1,
-    );
+    const after = setWaypoint(removeWaypoint(before, W1.id), { control: A.id, offset: 2 }, W1);
 
     expect(droppedWaypoints(before, after)).toEqual([]);
   });
 
   it('finds the waypoints that are gone, in route order', () => {
-    let before = setWaypoint(routedRoute(), { kind: 'calculated', segment: 1, index: 1 }, W1);
-    before = setWaypoint(before, { kind: 'controlPoint', id: B.id }, W2);
-    before = setWaypoint(before, { kind: 'calculated', segment: 0, index: 1 }, W3);
+    let before = setWaypoint(routedRoute(), { control: B.id, offset: 1 }, W1);
+    before = setWaypoint(before, { control: B.id, offset: 0 }, W2);
+    before = setWaypoint(before, { control: A.id, offset: 1 }, W3);
 
     const after = removeWaypoint(removeWaypoint(before, W1.id), W3.id);
 
@@ -368,11 +364,7 @@ describe('droppedWaypoints', () => {
 
   it('leaves out proposed waypoints that are gone', () => {
     const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
-    const before = setWaypoint(
-      routedRoute(),
-      { kind: 'calculated', segment: 0, index: 1 },
-      proposal,
-    );
+    const before = setWaypoint(routedRoute(), { control: A.id, offset: 1 }, proposal);
 
     const after = removeWaypoint(before, proposal.id);
 
@@ -384,7 +376,7 @@ describe('confirmWaypoint', () => {
   const MOVED = markForReview(W1);
 
   it('confirms the waypoint of a control point that needed review', () => {
-    const route = setWaypoint(routedRoute(), { kind: 'controlPoint', id: B.id }, MOVED);
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, MOVED);
 
     const after = confirmWaypoint(route, W1.id);
 
@@ -393,7 +385,7 @@ describe('confirmWaypoint', () => {
 
   it('confirms a proposed waypoint, keeping its id', () => {
     const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
-    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const ref = { control: A.id, offset: 1 } as const;
     const route = setWaypoint(routedRoute(), ref, proposal);
 
     const after = confirmWaypoint(route, proposal.id);
@@ -405,7 +397,7 @@ describe('confirmWaypoint', () => {
   });
 
   it('confirms the waypoint of a calculated point, changing only its segment', () => {
-    const ref = { kind: 'calculated', segment: 1, index: 2 } as const;
+    const ref = { control: B.id, offset: 2 } as const;
     const route = setWaypoint(routedRoute(), ref, MOVED);
 
     const after = confirmWaypoint(route, W1.id);

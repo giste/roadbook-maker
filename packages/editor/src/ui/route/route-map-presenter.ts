@@ -11,6 +11,7 @@ import {
   type ControlPoint,
   type Route,
   routeBounds,
+  type RoutePointRef,
   type Segment,
   type Waypoint,
   type WaypointStatus,
@@ -25,10 +26,9 @@ export interface SegmentMapLine extends MapLine {
   readonly segment: number;
 }
 
-/** A calculated point drawn on the map, with where it is in the route. */
+/** A calculated point drawn on the map, with its reference in the route. */
 export interface CalculatedMapPoint extends MapPoint {
-  readonly segment: number;
-  readonly index: number;
+  readonly at: RoutePointRef;
 }
 
 /**
@@ -85,25 +85,23 @@ export function segmentLines(
 /**
  * The calculated points of the routed segments, so that any can become a waypoint. Not the
  * first and last of each line: they meet the control points, drawn as markers. Waypoints
- * stand out, drawn by their status. Calculated points have no ids: the map id is their segment and index, which each
- * point also keeps, to find it again when it is clicked.
+ * stand out, drawn by their status. Calculated points have no ids: each point keeps its
+ * reference, to find it again when it is clicked, and its map id is made from it.
  */
-export function calculatedMapPoints(segments: readonly Segment[]): CalculatedMapPoint[] {
-  return segments.flatMap((segment, segmentIndex) =>
-    (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
-      index === 0 || index === line.length - 1
-        ? []
-        : [
-            {
-              id: routePointMapId(segmentIndex, index),
-              segment: segmentIndex,
-              index,
-              position,
-              ...waypointLook(waypoint),
-            },
-          ],
-    ),
-  );
+export function calculatedMapPoints(
+  controlPoints: readonly ControlPoint[],
+  segments: readonly Segment[],
+): CalculatedMapPoint[] {
+  return segments.flatMap((segment, segmentIndex) => {
+    // Segment i starts at control point i, which exists by the route's rule.
+    const control = controlPoints[segmentIndex]?.id;
+    if (control === undefined) return [];
+    return (segment.geometry ?? []).flatMap(({ position, waypoint }, offset, line) => {
+      if (offset === 0 || offset === line.length - 1) return [];
+      const at = { control, offset };
+      return [{ id: routePointMapId(at), at, position, ...waypointLook(waypoint) }];
+    });
+  });
 }
 
 /**
