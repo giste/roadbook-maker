@@ -230,6 +230,8 @@ The rule for every action in the app, so the same kind of action always looks th
 | API key setting                | Save, Remove                   | Icon next to the field, `filled` primary; `subtle`   |
 | Confirmation dialogs           | Remove, Move or Open, Cancel   | Text, `filled` error; text, `default`                |
 
+Every confirmation dialog is a `ConfirmModal` (`src/ui/confirm-modal.tsx`), given its texts, so they all look and behave the same.
+
 ## Translations
 
 The editor uses [use-intl](https://next-intl.dev/docs/environments/core-library) with ICU messages, in English (reference) and Spanish (AGENTS.md §8).

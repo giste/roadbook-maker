@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Button, Group, Modal, Text } from '@mantine/core';
 import type { PointRemovalLosses } from '@roadbook-maker/core';
 import { useTranslations } from 'use-intl';
+
+import { ConfirmModal } from '../confirm-modal';
 
 /** Props of {@link ConfirmRemovePointModal}. */
 export interface ConfirmRemovePointModalProps {
@@ -31,23 +32,14 @@ export function ConfirmRemovePointModal({
   let message = t('waypoint');
   if (losses.edits) message = losses.waypoint ? t('waypointAndEdits') : t('edits');
   return (
-    <Modal
+    <ConfirmModal
       opened={opened}
-      onClose={onCancel}
       title={losses.waypoint ? t('titleWaypoint') : t('titlePoint')}
-      withCloseButton={false}
-    >
-      <Text>{message}</Text>
-      <Group justify="flex-end" mt="md">
-        <Button variant="default" onClick={onCancel}>
-          {t('cancel')}
-        </Button>
-        {/* The main action of the dialog, in the error role: the user confirms losing work
-            (editor README, Buttons). */}
-        <Button color="error" onClick={onConfirm}>
-          {t('confirm')}
-        </Button>
-      </Group>
-    </Modal>
+      message={message}
+      confirmLabel={t('confirm')}
+      cancelLabel={t('cancel')}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
