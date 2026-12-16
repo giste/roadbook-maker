@@ -9,8 +9,6 @@ import {
   controlPointId,
   type ControlPointId,
   type GeoPoint,
-  pointRemovalLosses,
-  type PointRemovalLosses,
   type Route,
   routePointAt,
   type RoutePointRef,
@@ -32,6 +30,7 @@ import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
 import { useConfirmation } from './ui/use-confirmation';
 import { useRouteSelection } from './ui/use-route-selection';
+import { usePointRemoval } from './ui/route/use-point-removal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -59,9 +58,6 @@ const INITIAL_BOUNDS: LngLatBoundsLike = [
  * converts it to rem (56 is 3.5rem), so the bar grows with the user's font size.
  */
 const HEADER_HEIGHT = 56;
-
-/** Nothing lost: the starting value of what the remove dialog names. */
-const NO_LOSSES: PointRemovalLosses = { waypoint: false, edits: false };
 
 /** The width of the side panel, in pixels at the browser's default font size, as above. */
 const SIDE_PANEL_WIDTH = 360;
@@ -98,8 +94,6 @@ export function App() {
   const addControlPoint = useRouteStore((state) => state.addControlPoint);
   const moveControlPoint = useRouteStore((state) => state.moveControlPoint);
   const moveRoutePoint = useRouteStore((state) => state.moveRoutePoint);
-  const deleteRoutePoint = useRouteStore((state) => state.deleteRoutePoint);
-  const removeControlPoint = useRouteStore((state) => state.removeControlPoint);
   const setWaypoint = useRouteStore((state) => state.setWaypoint);
   const insertRoutePoint = useRouteStore((state) => state.insertRoutePoint);
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
@@ -121,17 +115,8 @@ export function App() {
   // Light or dark, from the map theme setting.
   const mapColorScheme = useMapColorScheme();
 
-  /** Removes the point at `at`, with what goes with it, and clears the selection. */
-  function removeNow(at: RoutePointRef) {
-    if (at.offset === 0) removeControlPoint(at.control);
-    else deleteRoutePoint(at);
-    clearSelection();
-  }
-
-  // A point removal waiting for the user's answer, with what it would lose, for the dialog.
-  const removal = useConfirmation<{ at: RoutePointRef; losses: PointRemovalLosses }>(({ at }) => {
-    removeNow(at);
-  });
+  // Removing a point asks first when the user would lose work; the selection goes with it.
+  const { removeOrAsk, dialog: removalDialog } = usePointRemoval(clearSelection);
   // A control point move waiting for the user's answer.
   const move = useConfirmation<{ id: ControlPointId; position: GeoPoint }>(({ id, position }) => {
     moveControlPoint(id, position);
@@ -227,19 +212,6 @@ export function App() {
   // Picking a waypoint in the list selects its point, as a click on the map does.
   function handleWaypointSelect({ at, position }: WaypointDetails) {
     select({ at, position });
-  }
-
-  /**
-   * Removes the point now if it loses nothing the user made, or asks first: its waypoint, or
-   * hand edits to a line next to it (see pointRemovalLosses).
-   */
-  function removeOrAsk(at: RoutePointRef) {
-    const losses = pointRemovalLosses(route, at);
-    if (!losses.waypoint && !losses.edits) {
-      removeNow(at);
-      return;
-    }
-    removal.ask({ at, losses });
   }
 
   // The selection was about the route that was replaced. The map moves to the new route,
@@ -339,12 +311,7 @@ export function App() {
           onPointDragEnd={handlePointDragEnd}
         />
       </AppShell.Main>
-      <ConfirmRemovePointModal
-        opened={removal.opened}
-        losses={removal.asked?.losses ?? NO_LOSSES}
-        onConfirm={removal.confirm}
-        onCancel={removal.cancel}
-      />
+      <ConfirmRemovePointModal {...removalDialog} />
       <ConfirmMovePointModal opened={move.opened} onConfirm={move.confirm} onCancel={move.cancel} />
     </AppShell>
   );
