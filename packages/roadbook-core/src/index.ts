@@ -53,6 +53,7 @@ export {
   WAYPOINT_MATCH_METRES,
   type WaypointProposals,
 } from './domain/segment-geometry';
+export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
   createWaypoint,
   markForReview,

@@ -9,6 +9,8 @@ import {
   controlPointId,
   type ControlPointId,
   type GeoPoint,
+  pointRemovalLosses,
+  type PointRemovalLosses,
   type Route,
   routePointAt,
   type RoutePointRef,
@@ -30,10 +32,7 @@ import {
   RoadbookFileActions,
 } from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
-import {
-  ConfirmRemovePointModal,
-  type PointRemovalLosses,
-} from './ui/route/confirm-remove-point-modal';
+import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -161,8 +160,7 @@ export function App() {
 
   function removeSelected() {
     if (selectedAt === undefined) return;
-    if (selectedAt.offset === 0) handleRemoveControlPoint(selectedAt.control);
-    else handleRemoveRoutePoint(selectedAt);
+    removeOrAsk(selectedAt);
   }
 
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
@@ -244,35 +242,11 @@ export function App() {
   }
 
   /**
-   * Removes a control point, after asking if it is a waypoint the user made, which goes
-   * with it, or if a segment next to it has changes made by hand, which are discarded. An
-   * automatic waypoint (at an end) goes without asking: the route made it.
+   * Removes the point now if it loses nothing the user made, or asks first: its waypoint, or
+   * hand edits to a line next to it (see pointRemovalLosses).
    */
-  function handleRemoveControlPoint(id: ControlPointId) {
-    const point = controlPoints.find((candidate) => candidate.id === id);
-    removeOrAsk(
-      { control: id, offset: 0 },
-      {
-        waypoint: point?.waypoint !== undefined && !point.waypoint.automatic,
-        edits: touchesEditedSegment(route, id),
-      },
-    );
-  }
-
-  /**
-   * Removes a calculated point, after asking if it is a waypoint, which goes with it. A
-   * proposed waypoint goes without asking: the user never accepted it.
-   */
-  function handleRemoveRoutePoint(at: RoutePointRef) {
-    const waypoint = routePointAt(route, at)?.waypoint;
-    removeOrAsk(at, {
-      waypoint: waypoint !== undefined && waypoint.status !== 'proposed',
-      edits: false,
-    });
-  }
-
-  /** Removes the point now if it loses nothing the user made, or asks first. */
-  function removeOrAsk(at: RoutePointRef, losses: PointRemovalLosses) {
+  function removeOrAsk(at: RoutePointRef) {
+    const losses = pointRemovalLosses(route, at);
     if (!losses.waypoint && !losses.edits) {
       removeNow(at);
       return;
@@ -354,8 +328,10 @@ export function App() {
             <SidePanel
               route={route}
               selection={selection}
-              onRemoveControlPoint={handleRemoveControlPoint}
-              onRemoveRoutePoint={handleRemoveRoutePoint}
+              onRemoveControlPoint={(id) => {
+                removeOrAsk({ control: id, offset: 0 });
+              }}
+              onRemoveRoutePoint={removeOrAsk}
               onClearSelection={() => {
                 setSelection(null);
               }}
