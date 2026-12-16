@@ -4,7 +4,7 @@
 import { FileButton, Group } from '@mantine/core';
 import { IconDeviceFloppy, IconFolderOpen } from '@tabler/icons-react';
 import { type RoadbookFileError, type Route, serializeRoute } from '@roadbook-maker/core';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { ReadFileError } from '../../ports/roadbook-files';
@@ -12,6 +12,7 @@ import { useRouteStore } from '../../state/route-store-context';
 import { IconAction } from '../icon-action';
 import { useLogger } from '../logger-context';
 import { useRoadbookFiles } from '../roadbook-files-context';
+import { useConfirmation } from '../use-confirmation';
 import { ConfirmReplaceRouteModal } from './confirm-replace-route-modal';
 
 /** The name of a saved roadbook file. The browser may ask the user for another one. */
@@ -43,19 +44,6 @@ export function RoadbookFileActions({ onOpened, onOpenFailed }: RoadbookFileActi
   const openRoadbook = useRouteStore((state) => state.openRoadbook);
   // Clears the file input after each pick, so picking the same file again opens it again.
   const resetFileInput = useRef<() => void>(null);
-  // The text of a picked file, while the user is asked whether it may replace the route.
-  const [textToConfirm, setTextToConfirm] = useState<string | null>(null);
-
-  async function pick(file: File) {
-    const read = await files.read(file);
-    resetFileInput.current?.();
-    if (!read.ok) {
-      fail(read.error);
-      return;
-    }
-    if (route.controlPoints.length > 0) setTextToConfirm(read.value);
-    else open(read.value);
-  }
 
   function open(text: string) {
     const opened = openRoadbook(text);
@@ -70,6 +58,20 @@ export function RoadbookFileActions({ onOpened, onOpenFailed }: RoadbookFileActi
   function fail(error: OpenRoadbookError) {
     logger.warn('Roadbook file could not be opened', error.kind);
     onOpenFailed(error);
+  }
+
+  // The text of a picked file, while the user is asked whether it may replace the route.
+  const replace = useConfirmation<string>(open);
+
+  async function pick(file: File) {
+    const read = await files.read(file);
+    resetFileInput.current?.();
+    if (!read.ok) {
+      fail(read.error);
+      return;
+    }
+    if (route.controlPoints.length > 0) replace.ask(read.value);
+    else open(read.value);
   }
 
   function save() {
@@ -105,14 +107,9 @@ export function RoadbookFileActions({ onOpened, onOpenFailed }: RoadbookFileActi
         onClick={save}
       />
       <ConfirmReplaceRouteModal
-        opened={textToConfirm !== null}
-        onConfirm={() => {
-          if (textToConfirm !== null) open(textToConfirm);
-          setTextToConfirm(null);
-        }}
-        onCancel={() => {
-          setTextToConfirm(null);
-        }}
+        opened={replace.opened}
+        onConfirm={replace.confirm}
+        onCancel={replace.cancel}
       />
     </Group>
   );

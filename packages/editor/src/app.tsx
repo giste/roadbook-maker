@@ -33,6 +33,7 @@ import {
 } from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
+import { useConfirmation } from './ui/use-confirmation';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -123,16 +124,22 @@ export function App() {
   const [selection, setSelection] = useState<Selection>(null);
   // Light or dark, from the map theme setting.
   const mapColorScheme = useMapColorScheme();
-  // The point waiting for the user to confirm its removal, if any.
-  const [pointToConfirm, setPointToConfirm] = useState<RoutePointRef | null>(null);
-  // The control point move waiting for the user to confirm it, if any.
-  const [moveToConfirm, setMoveToConfirm] = useState<{
-    readonly id: ControlPointId;
-    readonly position: GeoPoint;
-  } | null>(null);
-  // What removing it would lose, for the dialog. It is kept after the answer, so the dialog
-  // does not change its text while it closes.
-  const [removalLosses, setRemovalLosses] = useState<PointRemovalLosses>(NO_LOSSES);
+
+  /** Removes the point at `at`, with what goes with it, and clears the selection. */
+  function removeNow(at: RoutePointRef) {
+    if (at.offset === 0) removeControlPoint(at.control);
+    else deleteRoutePoint(at);
+    setSelection(null);
+  }
+
+  // A point removal waiting for the user's answer, with what it would lose, for the dialog.
+  const removal = useConfirmation<{ at: RoutePointRef; losses: PointRemovalLosses }>(({ at }) => {
+    removeNow(at);
+  });
+  // A control point move waiting for the user's answer.
+  const move = useConfirmation<{ id: ControlPointId; position: GeoPoint }>(({ id, position }) => {
+    moveControlPoint(id, position);
+  });
   // Why the last file could not be opened, until the user closes the alert or opens one.
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
@@ -251,14 +258,7 @@ export function App() {
       removeNow(at);
       return;
     }
-    setRemovalLosses(losses);
-    setPointToConfirm(at);
-  }
-
-  function removeNow(at: RoutePointRef) {
-    if (at.offset === 0) removeControlPoint(at.control);
-    else deleteRoutePoint(at);
-    setSelection(null);
+    removal.ask({ at, losses });
   }
 
   // The selection was about the route that was replaced. The map moves to the new route,
@@ -275,7 +275,7 @@ export function App() {
   function handleMarkerDragEnd(id: string, position: GeoPoint) {
     // The markers are the control points, so their ids are control point ids.
     const pointId = controlPointId(id);
-    if (touchesEditedSegment(route, pointId)) setMoveToConfirm({ id: pointId, position });
+    if (touchesEditedSegment(route, pointId)) move.ask({ id: pointId, position });
     else moveControlPoint(pointId, position);
   }
 
@@ -374,26 +374,12 @@ export function App() {
         />
       </AppShell.Main>
       <ConfirmRemovePointModal
-        opened={pointToConfirm !== null}
-        losses={removalLosses}
-        onConfirm={() => {
-          if (pointToConfirm !== null) removeNow(pointToConfirm);
-          setPointToConfirm(null);
-        }}
-        onCancel={() => {
-          setPointToConfirm(null);
-        }}
+        opened={removal.opened}
+        losses={removal.asked?.losses ?? NO_LOSSES}
+        onConfirm={removal.confirm}
+        onCancel={removal.cancel}
       />
-      <ConfirmMovePointModal
-        opened={moveToConfirm !== null}
-        onConfirm={() => {
-          if (moveToConfirm !== null) moveControlPoint(moveToConfirm.id, moveToConfirm.position);
-          setMoveToConfirm(null);
-        }}
-        onCancel={() => {
-          setMoveToConfirm(null);
-        }}
-      />
+      <ConfirmMovePointModal opened={move.opened} onConfirm={move.confirm} onCancel={move.cancel} />
     </AppShell>
   );
 }
