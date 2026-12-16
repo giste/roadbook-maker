@@ -31,6 +31,7 @@ import type { OpenRoadbookError } from './ui/roadbook-file/roadbook-file-actions
 import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
 import { useConfirmation } from './ui/use-confirmation';
+import { useRouteSelection } from './ui/use-route-selection';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -40,13 +41,7 @@ import {
   segmentLines,
 } from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
-import {
-  isSelected,
-  routePointMapId,
-  type SelectedPoint,
-  type Selection,
-  selectedPoint,
-} from './ui/selection';
+import type { SelectedPoint } from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { WaypointList } from './ui/side-panel/waypoint-list';
 
@@ -113,7 +108,16 @@ export function App() {
   const acceptWaypoint = useRouteStore((state) => state.acceptWaypoint);
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
-  const [selection, setSelection] = useState<Selection>(null);
+  const {
+    selection,
+    selectedAt,
+    selectedMarkerId,
+    selectedPointId,
+    select,
+    clearSelection,
+    toggleSelection,
+    followMovedPoint,
+  } = useRouteSelection(route);
   // Light or dark, from the map theme setting.
   const mapColorScheme = useMapColorScheme();
 
@@ -121,7 +125,7 @@ export function App() {
   function removeNow(at: RoutePointRef) {
     if (at.offset === 0) removeControlPoint(at.control);
     else deleteRoutePoint(at);
-    setSelection(null);
+    clearSelection();
   }
 
   // A point removal waiting for the user's answer, with what it would lose, for the dialog.
@@ -151,12 +155,6 @@ export function App() {
     [controlPoints, route.segments],
   );
   const waypoints = useMemo(() => waypointDetails(route), [route]);
-  // The selected point, while it is still in the route (see isSelected): only then is it drawn
-  // as selected, or removed with the keyboard.
-  const selectedAt = selectedPoint(route, selection) === undefined ? undefined : selection?.at;
-  const selectedPointId =
-    selectedAt !== undefined && selectedAt.offset > 0 ? routePointMapId(selectedAt) : undefined;
-
   function removeSelected() {
     if (selectedAt === undefined) return;
     removeOrAsk(selectedAt);
@@ -165,19 +163,14 @@ export function App() {
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
   // Backspace too, because Mac keyboards label it "delete".
   useHotkeys([
-    [
-      'Escape',
-      () => {
-        setSelection(null);
-      },
-    ],
+    ['Escape', clearSelection],
     ['Delete', removeSelected],
     ['Backspace', removeSelected],
   ]);
 
   function handleMapClick(position: GeoPoint) {
     addControlPoint(position);
-    setSelection(null);
+    clearSelection();
   }
 
   /** The point of the marker `id`, and where it is; `undefined` if it is not in the route. */
@@ -195,18 +188,14 @@ export function App() {
     return { at: point.at, position: point.position };
   }
 
-  /** Selects `point`, or clears the selection if it is already selected. */
-  function toggleSelection(point: SelectedPoint | undefined) {
-    if (point === undefined) return;
-    setSelection((current) => (isSelected(current, point.at, point.position) ? null : point));
-  }
-
   function handleMarkerClick(id: string) {
-    toggleSelection(markerPoint(id));
+    const point = markerPoint(id);
+    if (point !== undefined) toggleSelection(point);
   }
 
   function handlePointClick(id: string) {
-    toggleSelection(calculatedPoint(id));
+    const point = calculatedPoint(id);
+    if (point !== undefined) toggleSelection(point);
   }
 
   // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
@@ -214,7 +203,7 @@ export function App() {
   function toggleWaypointAndSelect(point: SelectedPoint | undefined) {
     if (point === undefined) return;
     toggleWaypoint(point.at);
-    setSelection(point);
+    select(point);
   }
 
   function handleMarkerDoubleClick(id: string) {
@@ -232,12 +221,12 @@ export function App() {
     const line = lines.find((candidate) => candidate.id === id);
     if (line === undefined) return;
     const placed = insertRoutePoint(line.segment, position);
-    if (placed !== undefined) setSelection(placed);
+    if (placed !== undefined) select(placed);
   }
 
   // Picking a waypoint in the list selects its point, as a click on the map does.
   function handleWaypointSelect({ at, position }: WaypointDetails) {
-    setSelection({ at, position });
+    select({ at, position });
   }
 
   /**
@@ -256,7 +245,7 @@ export function App() {
   // The selection was about the route that was replaced. The map moves to the new route,
   // unless it has no points.
   function handleRoadbookOpened(opened: Route) {
-    setSelection(null);
+    clearSelection();
     setOpenError(null);
     const bounds = routeMapBounds(opened);
     if (bounds !== undefined) setFocusBounds(bounds);
@@ -276,11 +265,8 @@ export function App() {
   function handlePointDragEnd(id: string, position: GeoPoint) {
     const point = calculatedPoint(id);
     if (point === undefined) return;
-    const { at } = point;
-    moveRoutePoint(at, position);
-    setSelection((current) =>
-      isSelected(current, at, point.position) ? { at, position } : current,
-    );
+    moveRoutePoint(point.at, position);
+    followMovedPoint(point.at, point.position, position);
   }
 
   return (
@@ -314,9 +300,7 @@ export function App() {
                 removeOrAsk({ control: id, offset: 0 });
               }}
               onRemoveRoutePoint={removeOrAsk}
-              onClearSelection={() => {
-                setSelection(null);
-              }}
+              onClearSelection={clearSelection}
               onSetWaypoint={setWaypoint}
               onRemoveWaypoint={removeWaypoint}
               onMarkReviewed={markWaypointReviewed}
@@ -343,7 +327,7 @@ export function App() {
           markers={markers}
           lines={lines}
           points={calculatedPoints}
-          selectedMarkerId={selectedAt?.offset === 0 ? selectedAt.control : undefined}
+          selectedMarkerId={selectedMarkerId}
           selectedPointId={selectedPointId}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}
