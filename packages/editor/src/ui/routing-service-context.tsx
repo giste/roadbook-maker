@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode } from 'react';
 
 import type { RoutingProviderId } from '../routing/routing-providers';
 import type { RoutingService } from '../routing/routing-service';
+import { useRequiredContext } from '../state/use-required-context';
 
 /**
  * Creates the routing service of a provider for an API key. The app uses the real one,
@@ -36,9 +37,9 @@ export function RoutingServiceProvider({ createService, children }: RoutingServi
  * @throws Error if there is no `RoutingServiceProvider` above: a programming error.
  */
 export function useRoutingServiceFactory(): RoutingServiceFactory {
-  const createService = use(RoutingServiceContext);
-  if (createService === null) {
-    throw new Error('useRoutingServiceFactory() must be used inside a RoutingServiceProvider');
-  }
-  return createService;
+  return useRequiredContext(
+    RoutingServiceContext,
+    'useRoutingServiceFactory',
+    'RoutingServiceProvider',
+  );
 }

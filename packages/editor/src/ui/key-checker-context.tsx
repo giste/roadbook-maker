@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode } from 'react';
 
 import type { KeyCheck } from '../routing/check-api-key';
 import type { RoutingProviderId } from '../routing/routing-providers';
+
+import { useRequiredContext } from '../state/use-required-context';
 
 /**
  * Checks a provider's API key before it is saved. The app asks the real provider
@@ -40,9 +42,5 @@ export function KeyCheckerProvider({ checker, children }: KeyCheckerProviderProp
  * @throws Error if there is no `KeyCheckerProvider` above: a programming error.
  */
 export function useKeyChecker(): KeyChecker {
-  const checker = use(KeyCheckerContext);
-  if (checker === null) {
-    throw new Error('useKeyChecker() must be used inside a KeyCheckerProvider');
-  }
-  return checker;
+  return useRequiredContext(KeyCheckerContext, 'useKeyChecker', 'KeyCheckerProvider');
 }

@@ -33,7 +33,7 @@ describe('useSettingsStore', () => {
 
   it('throws when there is no SettingsStoreProvider', () => {
     expect(() => renderHook(() => useSettingsStore((state) => state.settings))).toThrow(
-      'The settings store must be used inside a SettingsStoreProvider',
+      'useSettingsStoreApi() must be used inside <SettingsStoreProvider>',
     );
   });
 });

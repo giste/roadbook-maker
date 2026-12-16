@@ -6,18 +6,10 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import type { StoreApi } from 'zustand';
 
-import { I18nProvider } from '../i18n/i18n-provider';
+import { AppProviders } from '../app-providers';
 import { type AppLocale, DEFAULT_LOCALE } from '../i18n/locales';
-import { ApiKeyProvider } from '../ui/api-key-context';
-import { KeyCheckerProvider } from '../ui/key-checker-context';
-import { LoggerProvider } from '../ui/logger-context';
-import { RoadbookFilesProvider } from '../ui/roadbook-files-context';
-import { RoutingServiceProvider } from '../ui/routing-service-context';
 import { createRouteStore, type RouteState } from '../state/route-store';
-import { RouteStoreProvider } from '../state/route-store-context';
 import { createSettingsStore, type SettingsState } from '../state/settings-store';
-import { SettingsStoreProvider } from '../state/settings-store-context';
-import { ThemeProvider } from '../ui/theme/theme-provider';
 import { FakeApiKeyStorage } from './fake-api-key-storage';
 import { FakeKeyChecker } from './fake-key-checker';
 import { FakeRoadbookFiles } from './fake-roadbook-files';
@@ -86,28 +78,19 @@ export function renderWithProviders(
 ): RenderWithProvidersResult {
   const logger = new FakeLogger();
 
+  const dependencies = {
+    logger,
+    locale,
+    settingsStore,
+    apiKeyStorage,
+    keyChecker,
+    createRoutingService: routingServices.create,
+    routeStore,
+    roadbookFiles,
+  };
+
   function Providers({ children }: { children: ReactNode }) {
-    return (
-      <LoggerProvider logger={logger}>
-        <I18nProvider locale={locale}>
-          <SettingsStoreProvider store={settingsStore}>
-            <ThemeProvider>
-              <ApiKeyProvider storage={apiKeyStorage}>
-                <KeyCheckerProvider checker={keyChecker}>
-                  <RoutingServiceProvider createService={routingServices.create}>
-                    <RouteStoreProvider store={routeStore}>
-                      <RoadbookFilesProvider files={roadbookFiles}>
-                        {children}
-                      </RoadbookFilesProvider>
-                    </RouteStoreProvider>
-                  </RoutingServiceProvider>
-                </KeyCheckerProvider>
-              </ApiKeyProvider>
-            </ThemeProvider>
-          </SettingsStoreProvider>
-        </I18nProvider>
-      </LoggerProvider>
-    );
+    return <AppProviders dependencies={dependencies}>{children}</AppProviders>;
   }
 
   const result = render(ui, { wrapper: Providers });

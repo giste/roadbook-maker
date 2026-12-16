@@ -22,7 +22,7 @@ describe('useRoutingServiceFactory', () => {
 
   it('throws when there is no RoutingServiceProvider', () => {
     expect(() => renderHook(() => useRoutingServiceFactory())).toThrow(
-      'useRoutingServiceFactory() must be used inside a RoutingServiceProvider',
+      'useRoutingServiceFactory() must be used inside <RoutingServiceProvider>',
     );
   });
 });

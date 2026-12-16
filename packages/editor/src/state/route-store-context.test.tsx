@@ -35,7 +35,7 @@ describe('useRouteStore', () => {
 
   it('throws when there is no RouteStoreProvider', () => {
     expect(() => renderHook(() => useRouteStore((state) => state.route))).toThrow(
-      'useRouteStore() must be used inside a RouteStoreProvider',
+      'useRouteStore() must be used inside <RouteStoreProvider>',
     );
   });
 });

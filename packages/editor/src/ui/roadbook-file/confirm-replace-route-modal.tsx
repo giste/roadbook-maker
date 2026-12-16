@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Button, Group, Modal, Text } from '@mantine/core';
 import { useTranslations } from 'use-intl';
+
+import { ConfirmModal } from '../confirm-modal';
 
 /** Props of {@link ConfirmReplaceRouteModal}. */
 export interface ConfirmReplaceRouteModalProps {
@@ -25,18 +26,14 @@ export function ConfirmReplaceRouteModal({
 }: ConfirmReplaceRouteModalProps) {
   const t = useTranslations('roadbookFile.confirmReplace');
   return (
-    <Modal opened={opened} onClose={onCancel} title={t('title')} withCloseButton={false}>
-      <Text>{t('message')}</Text>
-      <Group justify="flex-end" mt="md">
-        <Button variant="default" onClick={onCancel}>
-          {t('cancel')}
-        </Button>
-        {/* The main action of the dialog, in the error role: the user confirms losing work
-            (editor README, Buttons). */}
-        <Button color="error" onClick={onConfirm}>
-          {t('confirm')}
-        </Button>
-      </Group>
-    </Modal>
+    <ConfirmModal
+      opened={opened}
+      title={t('title')}
+      message={t('message')}
+      confirmLabel={t('confirm')}
+      cancelLabel={t('cancel')}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }

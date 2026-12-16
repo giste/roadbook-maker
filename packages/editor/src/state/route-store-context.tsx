@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { createContext, type ReactNode, use } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { type StoreApi, useStore } from 'zustand';
 
 import type { RouteState } from './route-store';
+import { useRequiredContext } from './use-required-context';
 
 /** The route store given to every component below a {@link RouteStoreProvider}. */
 const RouteStoreContext = createContext<StoreApi<RouteState> | null>(null);
@@ -33,9 +34,6 @@ export function RouteStoreProvider({ store, children }: RouteStoreProviderProps)
  * @throws Error if there is no `RouteStoreProvider` above: a programming error.
  */
 export function useRouteStore<T>(selector: (state: RouteState) => T): T {
-  const store = use(RouteStoreContext);
-  if (store === null) {
-    throw new Error('useRouteStore() must be used inside a RouteStoreProvider');
-  }
+  const store = useRequiredContext(RouteStoreContext, 'useRouteStore', 'RouteStoreProvider');
   return useStore(store, selector);
 }
