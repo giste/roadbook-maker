@@ -6,13 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { type ControlPoint, controlPointId } from './control-point';
 import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, geoPoint } from './geo-point';
-import {
-  addControlPoint,
-  EMPTY_ROUTE,
-  pendingSegments,
-  type Route,
-  setSegmentGeometry,
-} from './route';
+import { addControlPoint, EMPTY_ROUTE, pendingSegments, type Route } from './route';
+import { setSegmentGeometry } from './segment-geometry';
 import { setWaypoint } from './route-waypoints';
 import { createWaypoint, waypointId } from './waypoint';
 import { waypointDetails } from './waypoint-details';
@@ -70,7 +65,7 @@ describe('waypointDetails', () => {
 
     expect(start).toEqual({
       waypoint: START,
-      at: { kind: 'controlPoint', id: A.id },
+      at: { control: A.id, offset: 0 },
       position: A.position,
       fromPrevious: 0,
       total: 0,
@@ -90,14 +85,14 @@ describe('waypointDetails', () => {
   it('includes the waypoints of calculated points, in route order', () => {
     const routed = setWaypoint(
       route({ routed: [true, true] }),
-      { kind: 'calculated', segment: 1, index: 1 },
+      { control: B.id, offset: 1 },
       MIDDLE,
     );
 
     const details = waypointDetails(routed);
 
     expect(details.map((d) => d.waypoint)).toEqual([START, MIDDLE, FINISH]);
-    expect(details[1]?.at).toEqual({ kind: 'calculated', segment: 1, index: 1 });
+    expect(details[1]?.at).toEqual({ control: B.id, offset: 1 });
     const toMiddle = along(A.position, M1, B.position, M2);
     expect(details[1]?.total).toBe(odometer(toMiddle));
     expect(details[1]?.fromPrevious).toBe(odometer(toMiddle));
@@ -108,7 +103,7 @@ describe('waypointDetails', () => {
   it('rounds down like an odometer, so the distances from the previous add up to the total', () => {
     const routed = setWaypoint(
       route({ routed: [true, true] }),
-      { kind: 'calculated', segment: 1, index: 1 },
+      { control: B.id, offset: 1 },
       MIDDLE,
     );
 
@@ -123,9 +118,9 @@ describe('waypointDetails', () => {
   it('still knows the distance between two waypoints after a segment that needs routing', () => {
     // A pending A-B, then B-M2-C routed with waypoints on B and M2.
     let pending = route({ routed: [false, true] });
-    pending = setWaypoint(pending, { kind: 'controlPoint', id: B.id }, MIDDLE);
+    pending = setWaypoint(pending, { control: B.id, offset: 0 }, MIDDLE);
     const OTHER = createWaypoint(waypointId('other'));
-    pending = setWaypoint(pending, { kind: 'calculated', segment: 1, index: 1 }, OTHER);
+    pending = setWaypoint(pending, { control: B.id, offset: 1 }, OTHER);
 
     const details = waypointDetails(pending);
 
@@ -186,7 +181,7 @@ describe('waypointDetails', () => {
       const corner = at(-0.005, 0);
       const turning = setWaypoint(
         turningRoute([[WEST.position, corner, at(-0.005, -0.005), CENTER.position], toNorth]),
-        { kind: 'calculated', segment: 0, index: 1 },
+        { control: WEST.id, offset: 1 },
         START,
       );
 

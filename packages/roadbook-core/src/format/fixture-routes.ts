@@ -47,27 +47,31 @@ export const ROUTED_ROUTE: Route = {
   controlPoints: [A, B, C],
   segments: [
     {
-      geometry: [
-        { position: A.position },
-        { position: at(-2.1281, 40.0712) },
-        {
-          position: at(-2.1254, 40.0731),
-          waypoint: createWaypoint(waypointId('6c0ef176-ce5a-4a6d-bf27-84848c92215a')),
-        },
-        { position: B.position },
-      ],
+      line: {
+        start: A.position,
+        inner: [
+          { position: at(-2.1281, 40.0712) },
+          {
+            position: at(-2.1254, 40.0731),
+            waypoint: createWaypoint(waypointId('6c0ef176-ce5a-4a6d-bf27-84848c92215a')),
+          },
+        ],
+        end: B.position,
+      },
     },
     {
-      geometry: [
-        { position: B.position },
-        {
-          position: at(-2.1198, 40.0761),
-          waypoint: createWaypoint(waypointId('6ae9a751-9e63-402e-a203-8f8392766dd4'), {
-            status: 'proposed',
-          }),
-        },
-        { position: C.position },
-      ],
+      line: {
+        start: B.position,
+        inner: [
+          {
+            position: at(-2.1198, 40.0761),
+            waypoint: createWaypoint(waypointId('6ae9a751-9e63-402e-a203-8f8392766dd4'), {
+              status: 'proposed',
+            }),
+          },
+        ],
+        end: C.position,
+      },
     },
   ],
 };

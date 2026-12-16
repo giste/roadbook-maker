@@ -2,19 +2,57 @@
 // Copyright (C) 2026 Giste
 
 import type { ControlPointId } from './control-point';
-import { type Route, type Segment, segmentWaypoints } from './route';
+import {
+  innerPoints,
+  replaceSegment,
+  type Route,
+  type RoutedLine,
+  type Segment,
+  segmentWaypoints,
+} from './route';
 import type { RoutePoint } from './route-point';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
 /**
- * Which point of a route: a control point, by its id, or a calculated point, by its
- * segment and its place in that segment's line. The indexes change whenever the route
- * does, so a reference is used right away (for example, for the point the user just
- * clicked) and never stored.
+ * Which point of a route: a control point, by its id, at offset 0, or a calculated point of
+ * the line of the segment that starts at that control point, by its place in that line (1
+ * is the first point after the control point). The ends of a line are the control points,
+ * so the last point of a line is the next control point, at offset 0: each point has one
+ * reference only.
+ *
+ * Offsets change whenever their line does, so a reference to a calculated point is used
+ * right away (for example, for the point the user just clicked) and never stored.
  */
-export type RoutePointRef =
-  | { readonly kind: 'controlPoint'; readonly id: ControlPointId }
-  | { readonly kind: 'calculated'; readonly segment: number; readonly index: number };
+export interface RoutePointRef {
+  readonly control: ControlPointId;
+  readonly offset: number;
+}
+
+/** Where a calculated point is: its segment, that segment's line, and its place in it. */
+export interface LinePoint {
+  readonly segment: number;
+  readonly line: RoutedLine;
+  /** Its index in the line's inner points: its offset minus 1. */
+  readonly index: number;
+  readonly point: RoutePoint;
+}
+
+/**
+ * Where the calculated point `at` is, if it is an inner point of a routed segment's line;
+ * `undefined` for a control point (offset 0), an unknown control point, a segment that
+ * needs routing, or an offset outside the inner points of its line.
+ */
+export function linePointAt(route: Route, at: RoutePointRef): LinePoint | undefined {
+  if (at.offset === 0) return undefined;
+  // Segment i starts at control point i.
+  const segment = route.controlPoints.findIndex((point) => point.id === at.control);
+  const line = route.segments[segment]?.line;
+  // Offset 1 is the first inner point.
+  const index = at.offset - 1;
+  const point = line?.inner[index];
+  if (line == null || point === undefined) return undefined;
+  return { segment, line, index, point };
+}
 
 /** Anything that can carry a waypoint: a control point or a route point. */
 interface WithWaypoint {
@@ -28,11 +66,16 @@ function withoutWaypoint<T extends WithWaypoint>(point: T): T {
   return rest as T;
 }
 
-/** A copy of `segment` whose point at `index` is `point`. A segment with no line is kept. */
+/**
+ * A copy of `segment` whose inner point at `index` is `point`. A segment with no line is
+ * kept.
+ */
 function withPoint(segment: Segment, index: number, point: RoutePoint): Segment {
-  if (segment.geometry === null) return segment;
-  // The spread keeps the rest of the segment, such as whether the user edited it.
-  return { ...segment, geometry: segment.geometry.map((p, i) => (i === index ? point : p)) };
+  if (segment.line === null) return segment;
+  const inner = segment.line.inner.map((p, i) => (i === index ? point : p));
+  // The spreads keep the rest of the segment, such as whether the user edited it, and the
+  // ends of the line.
+  return { ...segment, line: { ...segment.line, inner } };
 }
 
 /** Whether the control point `id` is the first or the last of `route`. */
@@ -42,14 +85,24 @@ export function isEndControlPoint(route: Route, id: ControlPointId): boolean {
 }
 
 /**
+ * The point `at` of `route`: its position and its waypoint, if it is one. A control point is
+ * given as it is, which also has its id.
+ *
+ * @returns The point, or `undefined` if there is no such point: an unknown control point, a
+ *   segment that needs routing, or an offset outside the inner points of its line (see
+ *   {@link linePointAt}).
+ */
+export function routePointAt(route: Route, at: RoutePointRef): RoutePoint | undefined {
+  if (at.offset === 0) return route.controlPoints.find((point) => point.id === at.control);
+  return linePointAt(route, at)?.point;
+}
+
+/**
  * The waypoint on the point `at` of `route`, or `undefined` if that point is not a waypoint
  * or there is no such point.
  */
 export function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefined {
-  if (at.kind === 'controlPoint') {
-    return route.controlPoints.find((point) => point.id === at.id)?.waypoint;
-  }
-  return route.segments[at.segment]?.geometry?.[at.index]?.waypoint;
+  return routePointAt(route, at)?.waypoint;
 }
 
 /**
@@ -64,8 +117,8 @@ export function waypointAt(route: Route, at: RoutePointRef): Waypoint | undefine
  *   new object.
  */
 export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint): Route {
-  if (at.kind === 'controlPoint') {
-    const point = route.controlPoints.find((p) => p.id === at.id);
+  if (at.offset === 0) {
+    const point = route.controlPoints.find((p) => p.id === at.control);
     if (point === undefined || point.waypoint !== undefined) return route;
     return {
       ...route,
@@ -73,18 +126,13 @@ export function setWaypoint(route: Route, at: RoutePointRef, waypoint: Waypoint)
     };
   }
 
-  const segment = route.segments[at.segment];
-  const geometry = segment?.geometry;
-  if (segment === undefined || geometry == null) return route;
-  const isInner = at.index > 0 && at.index < geometry.length - 1;
-  const point = geometry[at.index];
-  if (!isInner || point === undefined || point.waypoint !== undefined) return route;
-  return {
-    ...route,
-    segments: route.segments.map((s) =>
-      s === segment ? withPoint(segment, at.index, { ...point, waypoint }) : s,
-    ),
-  };
+  const linePoint = linePointAt(route, at);
+  if (linePoint === undefined || linePoint.point.waypoint !== undefined) return route;
+  const { segment, index, point } = linePoint;
+  // linePointAt found its line, so the segment exists; the check narrows it for the compiler.
+  const routed = route.segments[segment];
+  if (routed === undefined) return route;
+  return replaceSegment(route, segment, withPoint(routed, index, { ...point, waypoint }));
 }
 
 /**
@@ -107,15 +155,11 @@ function changePointOfWaypoint(
   }
 
   for (const [segmentIndex, segment] of route.segments.entries()) {
-    const index = segment.geometry?.findIndex((p) => p.waypoint?.id === id) ?? -1;
-    const point = segment.geometry?.[index];
+    const inner = innerPoints(segment);
+    const index = inner.findIndex((p) => p.waypoint?.id === id);
+    const point = inner[index];
     if (point === undefined) continue;
-    return {
-      ...route,
-      segments: route.segments.map((s, i) =>
-        i === segmentIndex ? withPoint(segment, index, change(point)) : s,
-      ),
-    };
+    return replaceSegment(route, segmentIndex, withPoint(segment, index, change(point)));
   }
   return route;
 }

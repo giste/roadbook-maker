@@ -2,18 +2,8 @@
 // Copyright (C) 2026 Giste
 
 import { Button, Group, Modal, Text } from '@mantine/core';
+import type { PointRemovalLosses } from '@roadbook-maker/core';
 import { useTranslations } from 'use-intl';
-
-/** What removing a point loses, besides the point itself. */
-export interface PointRemovalLosses {
-  /** Its waypoint, one the user made or accepted (and later its tulip and notes). */
-  readonly waypoint: boolean;
-  /**
-   * The changes the user made by hand to the line of a segment next to it, which is routed
-   * again or goes with the point.
-   */
-  readonly edits: boolean;
-}
 
 /** Props of {@link ConfirmRemovePointModal}. */
 export interface ConfirmRemovePointModalProps {

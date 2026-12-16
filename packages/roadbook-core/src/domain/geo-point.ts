@@ -45,3 +45,11 @@ export function geoPoint(position: {
   // The only place that adds the brand, right after checking the values.
   return ok({ lon, lat } as GeoPoint);
 }
+
+/**
+ * Whether two points are at exactly the same longitude and latitude. Only the values are
+ * compared, not the objects, so two copies of a point are the same position.
+ */
+export function isSamePosition(a: GeoPoint, b: GeoPoint): boolean {
+  return a.lon === b.lon && a.lat === b.lat;
+}

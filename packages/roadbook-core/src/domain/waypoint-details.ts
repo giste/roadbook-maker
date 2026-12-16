@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Giste
 
 import { distanceInMetres } from './geo-distance';
-import type { GeoPoint } from './geo-point';
-import { isSamePosition, turnInDegrees } from './geo-turn';
-import type { Route, Segment } from './route';
-import type { RoutePoint } from './route-point';
+import { type GeoPoint, isSamePosition } from './geo-point';
+import { turnInDegrees } from './geo-turn';
+import { innerPoints, linePositions, type Route, type Segment } from './route';
 import type { RoutePointRef } from './route-waypoints';
 import type { Waypoint } from './waypoint';
 
@@ -59,74 +58,107 @@ export interface WaypointDetails {
  */
 export function waypointDetails(route: Route): WaypointDetails[] {
   const result: WaypointDetails[] = [];
+  for (const stop of waypointStops(route)) {
+    const previous = result.at(-1);
+    const total = stop.fromStart === undefined ? undefined : odometer(stop.fromStart);
+    result.push({
+      waypoint: stop.waypoint,
+      at: stop.at,
+      position: stop.position,
+      fromPrevious: odometerFromPrevious(stop, total, previous),
+      total,
+      turn: stop.turn,
+    });
+  }
+  return result;
+}
+
+/** A waypoint met on the walk along the route, with its distances in exact metres. */
+interface WaypointStop {
+  readonly waypoint: Waypoint;
+  readonly at: RoutePointRef;
+  readonly position: GeoPoint;
+  readonly turn: number | undefined;
+  /** Metres from the start, or `undefined` if a segment before it needs routing. */
+  readonly fromStart: number | undefined;
+  /** Metres from the previous waypoint, or `undefined` if a segment in between needs routing. */
+  readonly sincePrevious: number | undefined;
+}
+
+/**
+ * The waypoints of `route` in route order, with their turns and their exact distances: the
+ * walk that {@link waypointDetails} rounds.
+ */
+function waypointStops(route: Route): WaypointStop[] {
+  const stops: WaypointStop[] = [];
   // The distance walked from the start, or undefined once a segment needs routing.
   let walked: number | undefined = 0;
   // The distance walked from the last waypoint, or undefined if a segment that needs
   // routing is in between.
   let sincePrevious: number | undefined = 0;
 
-  /** Adds a waypoint to the result, with its turn and the distances walked so far. */
-  function recordWaypoint(
-    waypoint: Waypoint,
-    at: RoutePointRef,
-    position: GeoPoint,
-    turn: number | undefined,
-  ) {
-    const total = walked === undefined ? undefined : odometer(walked);
-    const previous = result[result.length - 1];
-    let fromPrevious: number | undefined;
-    if (previous === undefined) {
-      // The first waypoint has no previous one.
-      fromPrevious = 0;
-    } else if (total !== undefined && previous.total !== undefined) {
-      fromPrevious = total - previous.total;
-    } else {
-      // A total is unknown: only the distance walked since the previous waypoint is left.
-      fromPrevious = sincePrevious === undefined ? undefined : odometer(sincePrevious);
-    }
-    result.push({ waypoint, at, position, fromPrevious, total, turn });
+  /** Adds a waypoint with the distances walked so far, and starts the next stretch. */
+  function stopAt(stop: Omit<WaypointStop, 'fromStart' | 'sincePrevious'>) {
+    stops.push({ ...stop, fromStart: walked, sincePrevious });
     sincePrevious = 0;
   }
 
   route.controlPoints.forEach((controlPoint, i) => {
     const segment = route.segments[i];
     if (controlPoint.waypoint !== undefined) {
-      recordWaypoint(
-        controlPoint.waypoint,
-        { kind: 'controlPoint', id: controlPoint.id },
-        controlPoint.position,
-        turnBetweenSegments(route.segments[i - 1], segment),
-      );
+      stopAt({
+        waypoint: controlPoint.waypoint,
+        at: { control: controlPoint.id, offset: 0 },
+        position: controlPoint.position,
+        turn: turnBetweenSegments(route.segments[i - 1], segment),
+      });
     }
     if (segment === undefined) return;
-    const { geometry } = segment;
-    if (geometry === null) {
+    if (segment.line === null) {
       walked = undefined;
       sincePrevious = undefined;
       return;
     }
+    const positions = linePositions(segment);
+    const inner = innerPoints(segment);
     // From the second point: each adds its distance from the point before it. The last
     // point meets the next control point, which records its own waypoint.
-    for (let index = 1; index < geometry.length; index++) {
-      const from = geometry[index - 1];
-      const point = geometry[index];
+    for (let index = 1; index < positions.length; index++) {
+      const from = positions[index - 1];
+      const position = positions[index];
       // Both exist inside the loop's range; the check narrows them for the compiler.
-      if (from === undefined || point === undefined) continue;
-      const distance = distanceInMetres(from.position, point.position);
+      if (from === undefined || position === undefined) continue;
+      const distance = distanceInMetres(from, position);
       if (walked !== undefined) walked += distance;
       if (sincePrevious !== undefined) sincePrevious += distance;
-      const isInner = index < geometry.length - 1;
-      if (isInner && point.waypoint !== undefined) {
-        recordWaypoint(
-          point.waypoint,
-          { kind: 'calculated', segment: i, index },
-          point.position,
-          turnBetween(geometry.slice(0, index + 1), geometry.slice(index)),
-        );
+      // Point `index` of the line is inner point `index - 1`; the last point is none.
+      const waypoint = inner[index - 1]?.waypoint;
+      if (waypoint !== undefined) {
+        stopAt({
+          waypoint,
+          at: { control: controlPoint.id, offset: index },
+          position,
+          turn: turnBetween(positions.slice(0, index + 1), positions.slice(index)),
+        });
       }
     }
   });
-  return result;
+  return stops;
+}
+
+/**
+ * The odometer distance of `stop` from the `previous` waypoint: 0 for the first, the
+ * difference of the rounded totals when both are known, so they add up, and otherwise the
+ * rounded distance walked since the previous waypoint, if it is known.
+ */
+function odometerFromPrevious(
+  stop: WaypointStop,
+  total: number | undefined,
+  previous: WaypointDetails | undefined,
+): number | undefined {
+  if (previous === undefined) return 0;
+  if (total !== undefined && previous.total !== undefined) return total - previous.total;
+  return stop.sincePrevious === undefined ? undefined : odometer(stop.sincePrevious);
 }
 
 /**
@@ -138,8 +170,8 @@ function turnBetweenSegments(
   after: Segment | undefined,
 ): number | undefined {
   if (before === undefined || after === undefined) return 0;
-  if (before.geometry === null || after.geometry === null) return undefined;
-  return turnBetween(before.geometry, after.geometry);
+  if (before.line === null || after.line === null) return undefined;
+  return turnBetween(linePositions(before), linePositions(after));
 }
 
 /**
@@ -148,14 +180,14 @@ function turnBetweenSegments(
  * off the road. Points at that same position give no direction, so it looks past them; if
  * there are no others, the turn is 0.
  */
-function turnBetween(wayIn: readonly RoutePoint[], wayOut: readonly RoutePoint[]): number {
-  const current = wayIn.at(-1)?.position;
+function turnBetween(wayIn: readonly GeoPoint[], wayOut: readonly GeoPoint[]): number {
+  const current = wayIn.at(-1);
   if (current === undefined) return 0;
-  const isElsewhere = ({ position }: RoutePoint) => !isSamePosition(position, current);
+  const isElsewhere = (position: GeoPoint) => !isSamePosition(position, current);
   const previous = wayIn.findLast(isElsewhere);
   const next = wayOut.find(isElsewhere);
   if (previous === undefined || next === undefined) return 0;
-  return turnInDegrees(previous.position, current, next.position);
+  return turnInDegrees(previous, current, next);
 }
 
 /**

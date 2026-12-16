@@ -5,6 +5,7 @@ import {
   EMPTY_ROUTE,
   geoPoint,
   type GeoPoint,
+  linePositions,
   pendingSegments,
   routeWaypoints,
   serializeRoute,
@@ -116,7 +117,7 @@ describe('removeControlPoint', () => {
 describe('setWaypoint and removeWaypoint', () => {
   it('makes a point a waypoint made by the user, with a new id, and a plain point again', () => {
     const store = storeWith(A, B, C);
-    const ref = { kind: 'controlPoint', id: pointId(store, 1) } as const;
+    const ref = { control: pointId(store, 1), offset: 0 } as const;
 
     store.getState().setWaypoint(ref);
     const waypoint = store.getState().route.controlPoints[1]?.waypoint;
@@ -142,7 +143,7 @@ describe('setWaypoint and removeWaypoint', () => {
 describe('toggleWaypoint', () => {
   it('makes a point in between a waypoint, then a plain point again', () => {
     const store = storeWith(A, B, C);
-    const ref = { kind: 'controlPoint', id: pointId(store, 1) } as const;
+    const ref = { control: pointId(store, 1), offset: 0 } as const;
 
     store.getState().toggleWaypoint(ref);
     expect(store.getState().route.controlPoints[1]?.waypoint?.automatic).toBe(false);
@@ -154,19 +155,19 @@ describe('toggleWaypoint', () => {
   it('toggles a calculated point', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)]);
-    const ref = { kind: 'calculated', segment: 0, index: 1 } as const;
+    const ref = { control: pointId(store, 0), offset: 1 } as const;
 
     store.getState().toggleWaypoint(ref);
 
-    expect(store.getState().route.segments[0]?.geometry?.[1]?.waypoint).toBeDefined();
+    expect(store.getState().route.segments[0]?.line?.inner[0]?.waypoint).toBeDefined();
   });
 
   it('leaves the waypoints of the ends as they are', () => {
     const store = storeWith(A, B);
     const before = store.getState().route;
 
-    store.getState().toggleWaypoint({ kind: 'controlPoint', id: pointId(store, 0) });
-    store.getState().toggleWaypoint({ kind: 'controlPoint', id: pointId(store, 1) });
+    store.getState().toggleWaypoint({ control: pointId(store, 0), offset: 0 });
+    store.getState().toggleWaypoint({ control: pointId(store, 1), offset: 0 });
 
     expect(store.getState().route).toBe(before);
   });
@@ -189,13 +190,13 @@ describe('moveRoutePoint', () => {
   it('moves a calculated point, keeps the segment routed and marks its waypoint for review', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)]);
-    store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
+    store.getState().setWaypoint({ control: pointId(store, 0), offset: 1 });
     const target = at(-3.66, 40.46);
 
-    store.getState().moveRoutePoint(0, 1, target);
+    store.getState().moveRoutePoint({ control: pointId(store, 0), offset: 1 }, target);
 
     const { route } = store.getState();
-    expect(route.segments[0]?.geometry?.[1]).toMatchObject({
+    expect(route.segments[0]?.line?.inner[0]).toMatchObject({
       position: target,
       waypoint: { status: 'needsReview' },
     });
@@ -207,12 +208,12 @@ describe('deleteRoutePoint', () => {
   it('deletes a calculated point and its waypoint, and keeps the segment routed', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)]);
-    store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
+    store.getState().setWaypoint({ control: pointId(store, 0), offset: 1 });
 
-    store.getState().deleteRoutePoint(0, 1);
+    store.getState().deleteRoutePoint({ control: pointId(store, 0), offset: 1 });
 
     const { route } = store.getState();
-    expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, B]);
+    expect(route.segments[0] && linePositions(route.segments[0])).toEqual([A, B]);
     expect(routeWaypoints(route)).toHaveLength(2);
     expect(pendingSegments(route)).toEqual([]);
   });
@@ -225,13 +226,13 @@ describe('insertRoutePoint', () => {
 
     const inserted = store.getState().insertRoutePoint(0, at(-3.65, 40.45));
 
-    const line = store.getState().route.segments[0]?.geometry ?? [];
+    const inner = store.getState().route.segments[0]?.line?.inner ?? [];
     expect(inserted).toEqual({
-      at: { kind: 'calculated', segment: 0, index: 1 },
-      position: line[1]?.position,
+      at: { control: pointId(store, 0), offset: 1 },
+      position: inner[0]?.position,
     });
-    expect(line).toHaveLength(3);
-    expect(line[1]?.waypoint).toBeUndefined();
+    expect(inner).toHaveLength(1);
+    expect(inner[0]?.waypoint).toBeUndefined();
   });
 
   it('returns the point already at that place, inserting none', () => {
@@ -243,7 +244,7 @@ describe('insertRoutePoint', () => {
     const inserted = store.getState().insertRoutePoint(0, middle);
 
     expect(inserted).toEqual({
-      at: { kind: 'calculated', segment: 0, index: 1 },
+      at: { control: pointId(store, 0), offset: 1 },
       position: middle,
     });
     expect(store.getState().route).toBe(before);
@@ -262,12 +263,12 @@ describe('acceptWaypoint', () => {
   it('confirms a proposed waypoint', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)], [1]);
-    const proposal = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    const proposal = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
     if (proposal === undefined) throw new Error('No proposed waypoint');
 
     store.getState().acceptWaypoint(proposal.id);
 
-    const waypoint = store.getState().route.segments[0]?.geometry?.[1]?.waypoint;
+    const waypoint = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
     expect(waypoint).toEqual({ ...proposal, status: 'confirmed' });
   });
 });
@@ -280,7 +281,7 @@ describe('applyRouting', () => {
     routeFirstSegment(store, [middle]);
 
     const { route, droppedCount } = store.getState();
-    expect(route.segments[0]?.geometry?.map((point) => point.position)).toEqual([A, middle, B]);
+    expect(route.segments[0] && linePositions(route.segments[0])).toEqual([A, middle, B]);
     expect(droppedCount).toBe(0);
   });
 
@@ -300,7 +301,7 @@ describe('applyRouting', () => {
   it('counts the waypoints the new line drops, until the count is cleared', () => {
     const store = storeWith(A, B);
     routeFirstSegment(store, [at(-3.65, 40.45)]);
-    store.getState().setWaypoint({ kind: 'calculated', segment: 0, index: 1 });
+    store.getState().setWaypoint({ control: pointId(store, 0), offset: 1 });
     // Moving B makes the segment need routing again; it keeps its waypoint until then.
     store.getState().moveControlPoint(pointId(store, 1), C);
 

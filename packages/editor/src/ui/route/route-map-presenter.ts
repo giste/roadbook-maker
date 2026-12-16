@@ -9,8 +9,11 @@
 
 import {
   type ControlPoint,
+  innerPoints,
+  linePositions,
   type Route,
   routeBounds,
+  type RoutePointRef,
   type Segment,
   type Waypoint,
   type WaypointStatus,
@@ -25,10 +28,9 @@ export interface SegmentMapLine extends MapLine {
   readonly segment: number;
 }
 
-/** A calculated point drawn on the map, with where it is in the route. */
+/** A calculated point drawn on the map, with its reference in the route. */
 export interface CalculatedMapPoint extends MapPoint {
-  readonly segment: number;
-  readonly index: number;
+  readonly at: RoutePointRef;
 }
 
 /**
@@ -76,34 +78,32 @@ export function segmentLines(
     // Both exist by the route's rule; the check narrows them for the compiler.
     if (from === undefined || to === undefined) return [];
     const id = `${from.id}>${to.id}`;
-    return segment.geometry === null
+    return segment.line === null
       ? [{ id, segment: index, coordinates: [from.position, to.position], dashed: true }]
-      : [{ id, segment: index, coordinates: segment.geometry.map((point) => point.position) }];
+      : [{ id, segment: index, coordinates: linePositions(segment) }];
   });
 }
 
 /**
  * The calculated points of the routed segments, so that any can become a waypoint. Not the
  * first and last of each line: they meet the control points, drawn as markers. Waypoints
- * stand out, drawn by their status. Calculated points have no ids: the map id is their segment and index, which each
- * point also keeps, to find it again when it is clicked.
+ * stand out, drawn by their status. Calculated points have no ids: each point keeps its
+ * reference, to find it again when it is clicked, and its map id is made from it.
  */
-export function calculatedMapPoints(segments: readonly Segment[]): CalculatedMapPoint[] {
-  return segments.flatMap((segment, segmentIndex) =>
-    (segment.geometry ?? []).flatMap(({ position, waypoint }, index, line) =>
-      index === 0 || index === line.length - 1
-        ? []
-        : [
-            {
-              id: routePointMapId(segmentIndex, index),
-              segment: segmentIndex,
-              index,
-              position,
-              ...waypointLook(waypoint),
-            },
-          ],
-    ),
-  );
+export function calculatedMapPoints(
+  controlPoints: readonly ControlPoint[],
+  segments: readonly Segment[],
+): CalculatedMapPoint[] {
+  return segments.flatMap((segment, segmentIndex) => {
+    // Segment i starts at control point i, which exists by the route's rule.
+    const control = controlPoints[segmentIndex]?.id;
+    if (control === undefined) return [];
+    // Inner point i is at offset i + 1: offset 0 is the control point.
+    return innerPoints(segment).map(({ position, waypoint }, i) => {
+      const at = { control, offset: i + 1 };
+      return { id: routePointMapId(at), at, position, ...waypointLook(waypoint) };
+    });
+  });
 }
 
 /**

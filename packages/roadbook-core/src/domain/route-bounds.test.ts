@@ -32,7 +32,7 @@ describe('routeBounds', () => {
   it('holds the control points of a segment that needs routing', () => {
     const route: Route = {
       controlPoints: [B, A],
-      segments: [{ geometry: null, keptWaypoints: [] }],
+      segments: [{ line: null, keptWaypoints: [] }],
     };
 
     expect(routeBounds(route)).toEqual({ west: -3.7, south: 40.4, east: -3.6, north: 40.5 });
@@ -43,12 +43,11 @@ describe('routeBounds', () => {
       controlPoints: [A, B],
       segments: [
         {
-          geometry: [
-            { position: A.position },
-            { position: at(-3.8, 40.45) },
-            { position: at(-3.65, 40.6) },
-            { position: B.position },
-          ],
+          line: {
+            start: A.position,
+            inner: [{ position: at(-3.8, 40.45) }, { position: at(-3.65, 40.6) }],
+            end: B.position,
+          },
         },
       ],
     };

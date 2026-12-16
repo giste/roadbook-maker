@@ -5,7 +5,9 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
-import { ConfirmRemovePointModal, type PointRemovalLosses } from './confirm-remove-point-modal';
+import type { PointRemovalLosses } from '@roadbook-maker/core';
+
+import { ConfirmRemovePointModal } from './confirm-remove-point-modal';
 
 /**
  * Renders the dialog, open unless `opened` is false, for a point whose waypoint would be lost

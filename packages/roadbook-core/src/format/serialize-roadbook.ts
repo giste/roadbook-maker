@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import type { GeoPoint } from '../domain/geo-point';
-import type { Route, Segment } from '../domain/route';
+import { innerPoints, linePositions, type Route, type Segment } from '../domain/route';
 import type { Waypoint } from '../domain/waypoint';
 import { waypointDetails } from '../domain/waypoint-details';
 import type {
@@ -51,7 +51,7 @@ function toRoadbookFileV1(route: Route): RoadbookFileV1 {
 }
 
 function toSegment(segment: Segment): RoutedSegmentV1 | PendingSegmentV1 {
-  if (segment.geometry === null) {
+  if (segment.line === null) {
     return {
       mode: 'routed',
       geometry: null,
@@ -61,15 +61,13 @@ function toSegment(segment: Segment): RoutedSegmentV1 | PendingSegmentV1 {
       })),
     };
   }
-  const { geometry } = segment;
   return {
     mode: 'routed',
-    geometry: geometry.map(({ position }) => toPosition(position)),
+    geometry: linePositions(segment).map(toPosition),
     // Only the inner points: the ends meet the control points, which hold their waypoints.
-    waypoints: geometry.flatMap(({ waypoint }, index) =>
-      waypoint === undefined || index === 0 || index === geometry.length - 1
-        ? []
-        : [{ index, waypoint: toWaypoint(waypoint) }],
+    // Inner point i is point i + 1 of the whole line.
+    waypoints: innerPoints(segment).flatMap(({ waypoint }, i) =>
+      waypoint === undefined ? [] : [{ index: i + 1, waypoint: toWaypoint(waypoint) }],
     ),
   };
 }

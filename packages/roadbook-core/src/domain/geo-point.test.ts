@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { geoPoint } from './geo-point';
+import { geoPoint, isSamePosition } from './geo-point';
 
 describe('geoPoint', () => {
   it('creates a point with the given longitude and latitude', () => {
@@ -54,5 +54,26 @@ describe('geoPoint', () => {
       ok: false,
       error: { kind: 'longitudeOutOfRange' },
     });
+  });
+});
+
+describe('isSamePosition', () => {
+  /** A valid point for the tests. */
+  function at(lon: number, lat: number) {
+    const point = geoPoint({ lon, lat });
+    if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+    return point.value;
+  }
+
+  it('is true for two copies of the same position', () => {
+    expect(isSamePosition(at(-3.7, 40.4), at(-3.7, 40.4))).toBe(true);
+  });
+
+  it('is false when the longitude differs', () => {
+    expect(isSamePosition(at(-3.7, 40.4), at(-3.6, 40.4))).toBe(false);
+  });
+
+  it('is false when the latitude differs', () => {
+    expect(isSamePosition(at(-3.7, 40.4), at(-3.7, 40.5))).toBe(false);
   });
 });

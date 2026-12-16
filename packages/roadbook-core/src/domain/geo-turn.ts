@@ -3,7 +3,7 @@
 
 import { bearing } from '@turf/bearing';
 
-import type { GeoPoint } from './geo-point';
+import { type GeoPoint, isSamePosition } from './geo-point';
 
 /**
  * The turn at `current`, coming from `previous` and leaving to `next`: the angle of the way
@@ -28,9 +28,4 @@ export function turnInDegrees(previous: GeoPoint, current: GeoPoint, next: GeoPo
  */
 function bearingInDegrees(from: GeoPoint, to: GeoPoint): number {
   return bearing([from.lon, from.lat], [to.lon, to.lat]);
-}
-
-/** Whether two points are at the same longitude and latitude. */
-export function isSamePosition(a: GeoPoint, b: GeoPoint): boolean {
-  return a.lon === b.lon && a.lat === b.lat;
 }

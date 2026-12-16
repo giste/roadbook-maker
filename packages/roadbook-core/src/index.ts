@@ -11,7 +11,7 @@
  */
 
 export { type ControlPoint, controlPointId, type ControlPointId } from './domain/control-point';
-export { geoPoint, type GeoPoint, type GeoPointError } from './domain/geo-point';
+export { geoPoint, type GeoPoint, type GeoPointError, isSamePosition } from './domain/geo-point';
 export { type GeoBounds, routeBounds } from './domain/route-bounds';
 export { type RoutePoint } from './domain/route-point';
 export {
@@ -26,6 +26,7 @@ export {
   ensureEndWaypoints,
   isEndControlPoint,
   removeWaypoint,
+  routePointAt,
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
@@ -34,6 +35,8 @@ export {
 export {
   addControlPoint,
   EMPTY_ROUTE,
+  innerPoints,
+  linePositions,
   moveControlPoint,
   pendingSegments,
   POINT_SNAP_METRES,
@@ -43,11 +46,14 @@ export {
   type RoutedSegment,
   type Segment,
   type SegmentEnds,
-  setSegmentGeometry,
   touchesEditedSegment,
+} from './domain/route';
+export {
+  setSegmentGeometry,
   WAYPOINT_MATCH_METRES,
   type WaypointProposals,
-} from './domain/route';
+} from './domain/segment-geometry';
+export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
   createWaypoint,
   markForReview,

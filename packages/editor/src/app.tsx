@@ -9,7 +9,10 @@ import {
   controlPointId,
   type ControlPointId,
   type GeoPoint,
+  pointRemovalLosses,
+  type PointRemovalLosses,
   type Route,
+  routePointAt,
   type RoutePointRef,
   touchesEditedSegment,
   type WaypointDetails,
@@ -29,10 +32,7 @@ import {
   RoadbookFileActions,
 } from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmMovePointModal } from './ui/route/confirm-move-point-modal';
-import {
-  ConfirmRemovePointModal,
-  type PointRemovalLosses,
-} from './ui/route/confirm-remove-point-modal';
+import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
 import { DroppedWaypointsAlert } from './ui/route/dropped-waypoints-alert';
 import { RouteFailures } from './ui/route/route-failures';
 import {
@@ -42,7 +42,13 @@ import {
   segmentLines,
 } from './ui/route/route-map-presenter';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
-import { routePointMapId, type Selection, selectedRoutePoint } from './ui/selection';
+import {
+  isSelected,
+  routePointMapId,
+  type SelectedPoint,
+  type Selection,
+  selectedPoint,
+} from './ui/selection';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { WaypointList } from './ui/side-panel/waypoint-list';
 import { SettingsButton } from './ui/settings/settings-button';
@@ -141,19 +147,20 @@ export function App() {
     () => segmentLines(controlPoints, route.segments),
     [controlPoints, route.segments],
   );
-  const calculatedPoints = useMemo(() => calculatedMapPoints(route.segments), [route.segments]);
+  const calculatedPoints = useMemo(
+    () => calculatedMapPoints(controlPoints, route.segments),
+    [controlPoints, route.segments],
+  );
   const waypoints = useMemo(() => waypointDetails(route), [route]);
-  // The selected calculated point is drawn as selected only while it is still in the route.
+  // The selected point, while it is still in the route (see isSelected): only then is it drawn
+  // as selected, or removed with the keyboard.
+  const selectedAt = selectedPoint(route, selection) === undefined ? undefined : selection?.at;
   const selectedPointId =
-    selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined
-      ? routePointMapId(selection.segment, selection.index)
-      : undefined;
+    selectedAt !== undefined && selectedAt.offset > 0 ? routePointMapId(selectedAt) : undefined;
 
   function removeSelected() {
-    if (selection?.kind === 'controlPoint') handleRemoveControlPoint(selection.id);
-    if (selection?.kind === 'routePoint' && selectedRoutePoint(route, selection) !== undefined) {
-      handleRemoveRoutePoint(selection.segment, selection.index);
-    }
+    if (selectedAt === undefined) return;
+    removeOrAsk(selectedAt);
   }
 
   // Mantine's hook listens to the keyboard on the whole page, except in text fields.
@@ -174,42 +181,49 @@ export function App() {
     setSelection(null);
   }
 
-  function handleMarkerClick(id: string) {
+  /** The point of the marker `id`, and where it is; `undefined` if it is not in the route. */
+  function markerPoint(id: string): SelectedPoint | undefined {
     // The markers are the control points, so their ids are control point ids.
-    const pointId = controlPointId(id);
-    setSelection((current) =>
-      current?.kind === 'controlPoint' && current.id === pointId
-        ? null
-        : { kind: 'controlPoint', id: pointId },
-    );
+    const at: RoutePointRef = { control: controlPointId(id), offset: 0 };
+    const point = routePointAt(route, at);
+    return point === undefined ? undefined : { at, position: point.position };
+  }
+
+  /** The calculated point `id` of the map, and where it is; `undefined` if there is none. */
+  function calculatedPoint(id: string): SelectedPoint | undefined {
+    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    if (point === undefined) return undefined;
+    return { at: point.at, position: point.position };
+  }
+
+  /** Selects `point`, or clears the selection if it is already selected. */
+  function toggleSelection(point: SelectedPoint | undefined) {
+    if (point === undefined) return;
+    setSelection((current) => (isSelected(current, point.at, point.position) ? null : point));
+  }
+
+  function handleMarkerClick(id: string) {
+    toggleSelection(markerPoint(id));
   }
 
   function handlePointClick(id: string) {
-    const point = calculatedPoints.find((candidate) => candidate.id === id);
-    if (point === undefined) return;
-    const { segment, index, position } = point;
-    setSelection((current) =>
-      current?.kind === 'routePoint' && current.segment === segment && current.index === index
-        ? null
-        : { kind: 'routePoint', segment, index, position },
-    );
+    toggleSelection(calculatedPoint(id));
   }
 
   // A double-click toggles the waypoint and leaves the point selected. Its two clicks have
   // just selected the point and cleared the selection again.
+  function toggleWaypointAndSelect(point: SelectedPoint | undefined) {
+    if (point === undefined) return;
+    toggleWaypoint(point.at);
+    setSelection(point);
+  }
+
   function handleMarkerDoubleClick(id: string) {
-    // The markers are the control points, so their ids are control point ids.
-    const pointId = controlPointId(id);
-    toggleWaypoint({ kind: 'controlPoint', id: pointId });
-    setSelection({ kind: 'controlPoint', id: pointId });
+    toggleWaypointAndSelect(markerPoint(id));
   }
 
   function handlePointDoubleClick(id: string) {
-    const point = calculatedPoints.find((candidate) => candidate.id === id);
-    if (point === undefined) return;
-    const { segment, index, position } = point;
-    toggleWaypoint({ kind: 'calculated', segment, index });
-    setSelection({ kind: 'routePoint', segment, index, position });
+    toggleWaypointAndSelect(calculatedPoint(id));
   }
 
   // A double-click on a line, away from its points, inserts a point there and selects it, so
@@ -219,54 +233,20 @@ export function App() {
     const line = lines.find((candidate) => candidate.id === id);
     if (line === undefined) return;
     const placed = insertRoutePoint(line.segment, position);
-    if (placed === undefined) return;
-    const { at } = placed;
-    setSelection(
-      at.kind === 'controlPoint'
-        ? { kind: 'controlPoint', id: at.id }
-        : { kind: 'routePoint', segment: at.segment, index: at.index, position: placed.position },
-    );
+    if (placed !== undefined) setSelection(placed);
   }
 
   // Picking a waypoint in the list selects its point, as a click on the map does.
   function handleWaypointSelect({ at, position }: WaypointDetails) {
-    setSelection(
-      at.kind === 'controlPoint'
-        ? { kind: 'controlPoint', id: at.id }
-        : { kind: 'routePoint', segment: at.segment, index: at.index, position },
-    );
+    setSelection({ at, position });
   }
 
   /**
-   * Removes a control point, after asking if it is a waypoint the user made, which goes
-   * with it, or if a segment next to it has changes made by hand, which are discarded. An
-   * automatic waypoint (at an end) goes without asking: the route made it.
+   * Removes the point now if it loses nothing the user made, or asks first: its waypoint, or
+   * hand edits to a line next to it (see pointRemovalLosses).
    */
-  function handleRemoveControlPoint(id: ControlPointId) {
-    const point = controlPoints.find((candidate) => candidate.id === id);
-    removeOrAsk(
-      { kind: 'controlPoint', id },
-      {
-        waypoint: point?.waypoint !== undefined && !point.waypoint.automatic,
-        edits: touchesEditedSegment(route, id),
-      },
-    );
-  }
-
-  /**
-   * Removes a calculated point, after asking if it is a waypoint, which goes with it. A
-   * proposed waypoint goes without asking: the user never accepted it.
-   */
-  function handleRemoveRoutePoint(segment: number, index: number) {
-    const waypoint = route.segments[segment]?.geometry?.[index]?.waypoint;
-    removeOrAsk(
-      { kind: 'calculated', segment, index },
-      { waypoint: waypoint !== undefined && waypoint.status !== 'proposed', edits: false },
-    );
-  }
-
-  /** Removes the point now if it loses nothing the user made, or asks first. */
-  function removeOrAsk(at: RoutePointRef, losses: PointRemovalLosses) {
+  function removeOrAsk(at: RoutePointRef) {
+    const losses = pointRemovalLosses(route, at);
     if (!losses.waypoint && !losses.edits) {
       removeNow(at);
       return;
@@ -276,8 +256,8 @@ export function App() {
   }
 
   function removeNow(at: RoutePointRef) {
-    if (at.kind === 'controlPoint') removeControlPoint(at.id);
-    else deleteRoutePoint(at.segment, at.index);
+    if (at.offset === 0) removeControlPoint(at.control);
+    else deleteRoutePoint(at);
     setSelection(null);
   }
 
@@ -302,14 +282,12 @@ export function App() {
   // A dropped calculated point moves, and its segment stays routed. If it was selected, it
   // stays selected: the selection follows it to its new position.
   function handlePointDragEnd(id: string, position: GeoPoint) {
-    const point = calculatedPoints.find((candidate) => candidate.id === id);
+    const point = calculatedPoint(id);
     if (point === undefined) return;
-    const { segment, index } = point;
-    moveRoutePoint(segment, index, position);
+    const { at } = point;
+    moveRoutePoint(at, position);
     setSelection((current) =>
-      current?.kind === 'routePoint' && current.segment === segment && current.index === index
-        ? { ...current, position }
-        : current,
+      isSelected(current, at, point.position) ? { at, position } : current,
     );
   }
 
@@ -350,8 +328,10 @@ export function App() {
             <SidePanel
               route={route}
               selection={selection}
-              onRemoveControlPoint={handleRemoveControlPoint}
-              onRemoveRoutePoint={handleRemoveRoutePoint}
+              onRemoveControlPoint={(id) => {
+                removeOrAsk({ control: id, offset: 0 });
+              }}
+              onRemoveRoutePoint={removeOrAsk}
               onClearSelection={() => {
                 setSelection(null);
               }}
@@ -381,7 +361,7 @@ export function App() {
           markers={markers}
           lines={lines}
           points={calculatedPoints}
-          selectedMarkerId={selection?.kind === 'controlPoint' ? selection.id : undefined}
+          selectedMarkerId={selectedAt?.offset === 0 ? selectedAt.control : undefined}
           selectedPointId={selectedPointId}
           onMapClick={handleMapClick}
           onMarkerDragEnd={handleMarkerDragEnd}
