@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // A React component that draws on a canvas in the browser: add the DOM types.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    // Compile JSX (<Stage>…</Stage> in .tsx files) with React's automatic runtime.
+    "jsx": "react-jsx",
+    // No automatic @types packages (e.g. Node's): only what the package imports.
+    "types": []
+  },
+  "include": ["src"]
+}

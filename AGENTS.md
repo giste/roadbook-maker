@@ -116,8 +116,9 @@ packages/
     src/infrastructure/ Adapters: IndexedDbStorage, FileStorage, the logger
     src/routing/        RoutingService port, provider descriptions and adapters (a future reusable package)
     src/state/          Zustand stores: the state of the app and the actions that change it
-    src/ui/             React components and hooks, presenters, MapLibre map, tulip editor (Konva)
+    src/ui/             React components and hooks, presenters, MapLibre map
     src/i18n/           Translations
+  tulip-editor/      React components that draw and edit a tulip (Konva), controlled by the editor
   logger/            @giste/logger: reusable logger (see §4.3)
   theme/             @giste/theme: reusable beer palette (see §4.3 and §7.1)
 ```
@@ -126,14 +127,14 @@ packages/
 
 From the inside out. Each layer may use the layers inside it, never the ones outside it.
 
-| Layer          | Where                                                  | What it holds                                                                                                                                   |
-| -------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Domain         | `roadbook-core/src/domain`                             | The roadbook and its rules, as pure functions on immutable data (see [§4.2](#42-domain-modelling)). It knows nothing about the app.             |
-| Application    | `editor/src/application`, `src/ports`                  | Use cases: what the user can do that needs real logic. Ports: the interfaces the use cases need for side effects (storage, routing, ids, time). |
-| State          | `editor/src/state`                                     | Zustand stores. Their actions are the only way to change the app's state, and they call domain functions or use cases to do it.                 |
-| UI             | `editor/src/ui`                                        | React components and hooks, presenters, the map and the tulip editor. They show the state and turn user events into store actions.              |
-| Infrastructure | `editor/src/infrastructure`, adapters in `src/routing` | Adapters that implement the ports with real services: browser storage, files, `fetch`, `crypto.randomUUID()`, the console.                      |
-| Composition    | `editor/src/main.tsx`                                  | Creates the adapters and gives them to the app (through React contexts or store setup). The only place that imports the concrete adapters.      |
+| Layer          | Where                                                  | What it holds                                                                                                                                           |
+| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain         | `roadbook-core/src/domain`                             | The roadbook and its rules, as pure functions on immutable data (see [§4.2](#42-domain-modelling)). It knows nothing about the app.                     |
+| Application    | `editor/src/application`, `src/ports`                  | Use cases: what the user can do that needs real logic. Ports: the interfaces the use cases need for side effects (storage, routing, ids, time).         |
+| State          | `editor/src/state`                                     | Zustand stores. Their actions are the only way to change the app's state, and they call domain functions or use cases to do it.                         |
+| UI             | `editor/src/ui`                                        | React components and hooks, presenters, the map, and the tulip editor from `tulip-editor`. They show the state and turn user events into store actions. |
+| Infrastructure | `editor/src/infrastructure`, adapters in `src/routing` | Adapters that implement the ports with real services: browser storage, files, `fetch`, `crypto.randomUUID()`, the console.                              |
+| Composition    | `editor/src/main.tsx`                                  | Creates the adapters and gives them to the app (through React contexts or store setup). The only place that imports the concrete adapters.              |
 
 **The JSON format is not a layer.** `roadbook-format` is the external contract with the Android app (schema, fixtures, icon catalogue): data at the outer edge, like a database schema or an external API. `roadbook-core/src/format` is its adapter: it maps between the domain and the JSON (parse, validate, migrate, serialize). The domain never knows about the JSON.
 
@@ -150,18 +151,20 @@ What goes where:
 
 - **Do not add a use case for a trivial action.** If an action only calls one domain function, the store calls it directly. A use case holds real logic: calculations, coordination of several ports, or decisions.
 - **Do not add a port without a side effect or a real need to swap the implementation.** Pure libraries (Turf, Ajv) are used directly.
-- **Do not abstract MapLibre or Konva.** They are UI, and they live in `ui`.
+- **Do not abstract MapLibre or Konva.** They are UI: MapLibre lives in the editor's `ui`, and Konva in `tulip-editor`.
 - **No layer for its own sake.** Create a folder (`application`, `ports`, `state`) the first time something belongs in it.
 
 ### Dependency rules
 
 ```
-editor  ──▶  roadbook-core  ──▶  roadbook-format
+editor ───────▶ roadbook-core ──▶ roadbook-format
+   │                  ▲
+   ├──▶ tulip-editor ─┘
    │
-   └─────▶  logger*, theme*            * reusable package (see §4.3)
+   └──▶ logger*, theme*            * reusable package (see §4.3)
 ```
 
-- `roadbook-format` depends on nothing. `roadbook-core` depends only on `roadbook-format`. `editor` may depend on all the others.
+- `roadbook-format` depends on nothing. `roadbook-core` depends only on `roadbook-format`. `tulip-editor` depends only on `roadbook-core` (and on React and Konva, as peer dependencies). `editor` may depend on all the others.
 - **Reusable packages depend only on other reusable packages**, never on an app package. `roadbook-core` does not use them: it does not log, and it has no UI.
 - **`roadbook-core` never depends on React, MapLibre or browser APIs** (`window`, `document`, `fetch`, IndexedDB, …). Enforce this with its `tsconfig` (no `DOM` lib) and ESLint import rules, not only by review.
 - **Inside `editor`, dependencies point inwards**, following the layers above: `ui` → `state` → `application` and `ports` → `roadbook-core`. `infrastructure` implements `ports`. `application` never imports from `ui`, `state` or `infrastructure`, and `state` never imports from `ui`.
