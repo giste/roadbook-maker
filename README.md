@@ -35,8 +35,9 @@ After the MVP:
 - [x] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
 - [x] **11.** Edit the points of a calculated route, for example to add a roundabout the road data lacks: double-click the line to insert a point, drag a point to move it, delete it from the side panel. Moving a control point next to an edited segment asks before calculating it again, because that discards the edits.
 - [x] **12.** Show a waypoint on the map from the list: a click centres the map on it and turns it so the way in comes from the bottom, keeping the zoom; a double-click also zooms in, to see how to draw its tulip.
+- [ ] **13.** Tulip editor: each waypoint shows its tulip in the side panel, drawn from its turn with the way in from the bottom, until the user edits it; the edited tulip is saved in the roadbook.
 
-Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
+Later: satellite base maps, PDF and GPX export, offline use (PWA).
 
 ## Development
 
