@@ -58,11 +58,8 @@
     "endsAreWaypoints": "La salida y la llegada siempre son waypoints.",
     "removePoint": "Quitar punto",
     "clearSelection": "Quitar selección",
-    "review": {
-      "title": "Este waypoint se ha movido",
-      "message": "Comprueba que sigue estando en el sitio correcto.",
-      "markReviewed": "Marcar como revisado"
-    },
+    "markReviewed": "Marcar como revisado",
+    "nothingToReview": "Solo hay que revisar un waypoint que se ha movido.",
     "proposal": {
       "accept": "Aceptar waypoint",
       "dismiss": "Descartar waypoint",

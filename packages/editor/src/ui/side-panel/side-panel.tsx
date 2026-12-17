@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Group } from '@mantine/core';
 import type { Route, RoutePointRef, Waypoint, WaypointId } from '@roadbook-maker/core';
 import {
-  IconCheck,
+  IconEyeCheck,
   IconFlag,
   IconFlagCheck,
   IconFlagOff,
@@ -16,7 +16,6 @@ import { useTranslations } from 'use-intl';
 
 import { type Selection, selectedPoint } from '../selection';
 import { IconAction } from '../icon-action';
-import { ToneAlert } from '../tone-alert';
 
 /** Props of {@link SidePanel}. */
 export interface SidePanelProps {
@@ -32,7 +31,7 @@ export interface SidePanelProps {
   readonly onSetWaypoint: (at: RoutePointRef) => void;
   /** Called to turn a waypoint back into a plain point, or to dismiss a proposed one. */
   readonly onRemoveWaypoint: (id: WaypointId) => void;
-  /** Called when the user has checked a waypoint that needs review. */
+  /** Called when the user has checked a waypoint that moved, and so needs review. */
   readonly onMarkReviewed: (id: WaypointId) => void;
   /** Called to accept a proposed waypoint. */
   readonly onAcceptWaypoint: (id: WaypointId) => void;
@@ -69,48 +68,55 @@ export function SidePanel({
     (at.control === controlPoints[0]?.id || at.control === controlPoints.at(-1)?.id);
 
   return (
-    <Stack>
-      <Group justify="space-between" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <WaypointToggle
-            waypoint={waypoint}
-            disabledReason={noSelection ?? (required ? t('endsAreWaypoints') : undefined)}
-            onSet={() => {
-              if (at !== undefined) onSetWaypoint(at);
-            }}
-            onRemove={onRemoveWaypoint}
-          />
-          <IconAction
-            label={t('proposal.accept')}
-            icon={IconFlagCheck}
-            disabledReason={
-              noSelection ?? (waypoint?.status === 'proposed' ? undefined : t('proposal.none'))
-            }
-            onClick={() => {
-              if (waypoint !== undefined) onAcceptWaypoint(waypoint.id);
-            }}
-          />
-          {/* The secondary role: removing a point is a routine edit, not an error. */}
-          <IconAction
-            label={t('removePoint')}
-            icon={IconTrash}
-            color="secondary"
-            disabledReason={noSelection}
-            onClick={() => {
-              if (at !== undefined) onRemovePoint(at);
-            }}
-          />
-        </Group>
+    <Group justify="space-between" wrap="nowrap">
+      <Group gap="xs" wrap="nowrap">
+        <WaypointToggle
+          waypoint={waypoint}
+          disabledReason={noSelection ?? (required ? t('endsAreWaypoints') : undefined)}
+          onSet={() => {
+            if (at !== undefined) onSetWaypoint(at);
+          }}
+          onRemove={onRemoveWaypoint}
+        />
         <IconAction
-          label={t('clearSelection')}
-          icon={IconX}
-          variant="subtle"
+          label={t('proposal.accept')}
+          icon={IconFlagCheck}
+          disabledReason={
+            noSelection ?? (waypoint?.status === 'proposed' ? undefined : t('proposal.none'))
+          }
+          onClick={() => {
+            if (waypoint !== undefined) onAcceptWaypoint(waypoint.id);
+          }}
+        />
+        <IconAction
+          label={t('markReviewed')}
+          icon={IconEyeCheck}
+          disabledReason={
+            noSelection ?? (waypoint?.status === 'needsReview' ? undefined : t('nothingToReview'))
+          }
+          onClick={() => {
+            if (waypoint !== undefined) onMarkReviewed(waypoint.id);
+          }}
+        />
+        {/* The secondary role: removing a point is a routine edit, not an error. */}
+        <IconAction
+          label={t('removePoint')}
+          icon={IconTrash}
+          color="secondary"
           disabledReason={noSelection}
-          onClick={onClearSelection}
+          onClick={() => {
+            if (at !== undefined) onRemovePoint(at);
+          }}
         />
       </Group>
-      <ReviewNotice waypoint={waypoint} onMarkReviewed={onMarkReviewed} />
-    </Stack>
+      <IconAction
+        label={t('clearSelection')}
+        icon={IconX}
+        variant="subtle"
+        disabledReason={noSelection}
+        onClick={onClearSelection}
+      />
+    </Group>
   );
 }
 
@@ -151,39 +157,5 @@ function WaypointToggle({ waypoint, disabledReason, onSet, onRemove }: WaypointT
         onRemove(waypoint.id);
       }}
     />
-  );
-}
-
-/** Props of {@link ReviewNotice}. */
-interface ReviewNoticeProps {
-  /** The waypoint on the point, if it is one. */
-  readonly waypoint: Waypoint | undefined;
-  readonly onMarkReviewed: (id: WaypointId) => void;
-}
-
-/**
- * Says that the waypoint needs review, because its point moved, with a button to mark it
- * as reviewed. Shows nothing for a plain point or a waypoint that needs no review.
- */
-function ReviewNotice({ waypoint, onMarkReviewed }: ReviewNoticeProps) {
-  const t = useTranslations('sidePanel.review');
-  if (waypoint?.status !== 'needsReview') return null;
-  return (
-    <ToneAlert tone="warning" title={t('title')}>
-      <Stack gap="xs" align="flex-start">
-        <Text size="sm">{t('message')}</Text>
-        {/* The action of the alert, in its role (editor README, Buttons). */}
-        <Button
-          size="compact-sm"
-          color="secondary"
-          leftSection={<IconCheck size={16} />}
-          onClick={() => {
-            onMarkReviewed(waypoint.id);
-          }}
-        >
-          {t('markReviewed')}
-        </Button>
-      </Stack>
-    </ToneAlert>
   );
 }

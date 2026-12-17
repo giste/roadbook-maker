@@ -91,7 +91,13 @@ const SELECTED_MIDDLE: Selection = { at: MIDDLE_REF, position: MIDDLE };
 
 describe('SidePanel', () => {
   /** The toolbar's buttons, by name, in their order. */
-  const BUTTONS = ['Make waypoint', 'Accept waypoint', 'Remove point', 'Clear selection'];
+  const BUTTONS = [
+    'Make waypoint',
+    'Accept waypoint',
+    'Mark as reviewed',
+    'Remove point',
+    'Clear selection',
+  ];
 
   it.each([
     { case: 'nothing is selected', selection: null },
@@ -221,32 +227,42 @@ describe('SidePanel', () => {
     });
   });
 
-  describe('review notice', () => {
-    it('asks to review a waypoint whose point moved, and marks it as reviewed', () => {
+  describe('mark as reviewed button', () => {
+    it('marks a waypoint whose point moved as reviewed', () => {
       const moved = markForReview(W1);
       const withRoute = setWaypoint(route(), { control: MADRID.id, offset: 0 }, moved);
       const { onMarkReviewed } = renderPanel(selectedControlPoint(MADRID), { withRoute });
 
-      expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
       fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
 
       expect(onMarkReviewed).toHaveBeenCalledWith(W1.id);
     });
 
-    it('asks to review a calculated point too', () => {
+    it('marks a calculated point too, in the app language', () => {
       const moved = markForReview(W1);
-      const withRoute = setWaypoint(route(), { control: MADRID.id, offset: 1 }, moved);
-      renderPanel(SELECTED_MIDDLE, { withRoute, locale: 'es' });
+      const withRoute = setWaypoint(route(), MIDDLE_REF, moved);
+      const { onMarkReviewed } = renderPanel(SELECTED_MIDDLE, { withRoute, locale: 'es' });
 
-      expect(screen.getByRole('status')).toHaveTextContent('Este waypoint se ha movido');
+      fireEvent.click(screen.getByRole('button', { name: 'Marcar como revisado' }));
+
+      expect(onMarkReviewed).toHaveBeenCalledWith(W1.id);
     });
 
-    it('says nothing about a waypoint that needs no review', () => {
-      const withRoute = setWaypoint(route(), { control: MADRID.id, offset: 0 }, W1);
-      renderPanel(selectedControlPoint(MADRID), { withRoute });
+    it.each([
+      { case: 'a waypoint that did not move', withRoute: setWaypoint(route(), MIDDLE_REF, W1) },
+      { case: 'a plain point', withRoute: route() },
+    ])('is disabled for $case, and says why', async ({ withRoute }) => {
+      const { onMarkReviewed } = renderPanel(SELECTED_MIDDLE, { withRoute });
+      const button = screen.getByRole('button', { name: 'Mark as reviewed' });
 
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).not.toBeInTheDocument();
+      fireEvent.click(button);
+      fireEvent.focus(button);
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(onMarkReviewed).not.toHaveBeenCalled();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Only a waypoint that moved needs review.',
+      );
     });
   });
 
@@ -283,7 +299,13 @@ describe('SidePanel', () => {
 
       expect(
         screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
-      ).toEqual(['Dismiss waypoint', 'Accept waypoint', 'Remove point', 'Clear selection']);
+      ).toEqual([
+        'Dismiss waypoint',
+        'Accept waypoint',
+        'Mark as reviewed',
+        'Remove point',
+        'Clear selection',
+      ]);
     });
 
     it('speaks the app language', () => {

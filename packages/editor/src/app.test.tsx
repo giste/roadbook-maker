@@ -958,12 +958,12 @@ describe('App', () => {
       FakeMarker.placed()[0]?.drop(lngLat(-3.75, 40.35));
     });
     clickMarker(0);
+    const markReviewed = screen.getByRole('button', { name: 'Mark as reviewed' });
+    expect(markReviewed).not.toHaveAttribute('aria-disabled');
 
-    expect(screen.getByRole('status')).toHaveTextContent('This waypoint moved');
+    fireEvent.click(markReviewed);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
-
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(markReviewed).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('has a settings button in the title bar', () => {
