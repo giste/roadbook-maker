@@ -4,6 +4,7 @@
 import { type Road, TULIP_CANVAS, type Tulip } from '@roadbook-maker/core';
 import { Layer, Line, Stage } from 'react-konva';
 
+import { arrowHead } from './road-ends';
 import { roadPoints } from './road-points';
 
 /** Width of a road, in canvas units: Roadbook Navigator's ordinary track. */
@@ -20,7 +21,8 @@ export interface TulipViewProps {
 
 /**
  * Draws a tulip, read-only: its other roads, and on top of them its track, the way in and the
- * way out. The canvas, in canvas units (see `TULIP_CANVAS`), is scaled to `width` pixels.
+ * way out, which ends in an arrow head. The canvas, in canvas units (see `TULIP_CANVAS`), is
+ * scaled to `width` pixels.
  *
  * For now every road is drawn as a plain track, and a road with handles as straight lines.
  */
@@ -48,6 +50,7 @@ export function TulipView({ tulip, width, color }: TulipViewProps) {
         {tulip.roads.map((road, index) => roadLine(road, `road-${String(index)}`))}
         {roadLine(roadIn, 'road-in')}
         {roadLine(roadOut, 'road-out')}
+        <Line points={arrowHead(roadPoints(roadOut))} closed fill={color} />
       </Layer>
     </Stage>
   );

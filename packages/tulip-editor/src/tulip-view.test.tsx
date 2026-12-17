@@ -43,7 +43,8 @@ describe('TulipView', () => {
     render(<TulipView tulip={tulip} width={200} color="#000000" />);
 
     // In canvas units, from the top-left corner: the junction is at (100, 85).
-    expect(renderedLines().map((line) => line.points())).toEqual([
+    const roads = renderedLines().filter((line) => !line.closed());
+    expect(roads.map((line) => line.points())).toEqual([
       [100, 85, 40, 85],
       [100, 85, 100, 120],
       [100, 85, 160, 85],
@@ -55,9 +56,19 @@ describe('TulipView', () => {
 
     render(<TulipView tulip={tulip} width={200} color="#123456" />);
 
-    for (const line of renderedLines()) {
+    for (const line of renderedLines().filter((road) => !road.closed())) {
       expect(line.stroke()).toBe('#123456');
       expect(line.strokeWidth()).toBe(6);
     }
+  });
+
+  it('ends the way out in an arrow head, filled in the given colour, on top', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={200} color="#123456" />);
+
+    const arrow = renderedLines().at(-1);
+    expect(arrow?.closed()).toBe(true);
+    expect(arrow?.fill()).toBe('#123456');
+    // The way out goes straight up to (100, 25): the arrow's base is centred there.
+    expect(arrow?.points().slice(2)).toEqual([110, 25, 90, 25]);
   });
 });
