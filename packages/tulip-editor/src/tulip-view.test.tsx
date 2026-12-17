@@ -25,6 +25,13 @@ function renderedLines(): Konva.Line[] {
   return renderedStage().find<Konva.Line>('Line');
 }
 
+/** The roads on the stage, in drawing order: the lines after the junction mark, but the arrow. */
+function renderedRoads(): Konva.Line[] {
+  return renderedLines()
+    .slice(1)
+    .filter((line) => !line.closed());
+}
+
 const SIDE_ROAD: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 
 describe('TulipView', () => {
@@ -43,8 +50,7 @@ describe('TulipView', () => {
     render(<TulipView tulip={tulip} width={200} color="#000000" />);
 
     // In canvas units, from the top-left corner: the junction is at (100, 85).
-    const roads = renderedLines().filter((line) => !line.closed());
-    expect(roads.map((line) => line.points())).toEqual([
+    expect(renderedRoads().map((line) => line.points())).toEqual([
       [100, 85, 40, 85],
       [100, 85, 100, 120],
       [100, 85, 160, 85],
@@ -56,7 +62,7 @@ describe('TulipView', () => {
 
     render(<TulipView tulip={tulip} width={200} color="#123456" />);
 
-    for (const line of renderedLines().filter((road) => !road.closed())) {
+    for (const line of renderedRoads()) {
       expect(line.stroke()).toBe('#123456');
       expect(line.strokeWidth()).toBe(6);
     }
@@ -70,5 +76,18 @@ describe('TulipView', () => {
     expect(arrow?.fill()).toBe('#123456');
     // The way out goes straight up to (100, 25): the arrow's base is centred there.
     expect(arrow?.points().slice(2)).toEqual([110, 25, 90, 25]);
+  });
+
+  it('draws the junction mark first, down and to the right of the junction', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={200} color="#123456" />);
+
+    const [mark] = renderedLines();
+    expect(mark?.points()).toEqual([100, 85, 115, 100]);
+    expect(mark?.stroke()).toBe('#123456');
+    expect(mark?.strokeWidth()).toBe(2);
+    const dot = renderedStage().findOne<Konva.Circle>('Circle');
+    expect(dot?.position()).toEqual({ x: 115, y: 100 });
+    expect(dot?.radius()).toBe(3);
+    expect(dot?.fill()).toBe('#123456');
   });
 });
