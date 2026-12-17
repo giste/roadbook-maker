@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 
 import { useRouteStore } from '../../state/route-store-context';
 import { DEFAULT_BASE_MAP } from '../map/base-maps';
+import type { MapFocusPoint } from '../map/map-types';
 import { MapView } from '../map/map-view';
 import { useMapColorScheme } from '../map/use-map-color-scheme';
 import type { SelectedPoint } from '../selection';
@@ -37,6 +38,8 @@ export interface RouteMapProps {
   readonly selection: RouteSelection;
   /** The area to move the map to, such as an opened route: a new object each time. */
   readonly focusBounds: LngLatBoundsLike | undefined;
+  /** The point to move the map to, such as a waypoint picked in the list: a new object each time. */
+  readonly focusPoint?: MapFocusPoint;
 }
 
 /**
@@ -51,7 +54,7 @@ export interface RouteMapProps {
  * selects it. Double-clicking a routed line elsewhere inserts a point there, or takes the
  * point already there, and selects it.
  */
-export function RouteMap({ selection, focusBounds }: RouteMapProps) {
+export function RouteMap({ selection, focusBounds, focusPoint }: RouteMapProps) {
   // Routing a segment keeps the same `controlPoints` array, so the markers are not drawn
   // again for it.
   const route = useRouteStore((state) => state.route);
@@ -161,6 +164,7 @@ export function RouteMap({ selection, focusBounds }: RouteMapProps) {
         colorScheme={mapColorScheme}
         initialBounds={INITIAL_BOUNDS}
         focusBounds={focusBounds}
+        focusPoint={focusPoint}
         markers={markers}
         lines={lines}
         points={calculatedPoints}
