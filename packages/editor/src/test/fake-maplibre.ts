@@ -13,6 +13,7 @@
 import type {
   AddLayerObject,
   ControlPosition,
+  EaseToOptions,
   FitBoundsOptions,
   IControl,
   LngLatBoundsLike,
@@ -61,6 +62,8 @@ export class FakeMapLibreMap {
   readonly styles: { style: unknown; options: unknown }[] = [];
   /** Every {@link FakeMapLibreMap.fitBounds} call, oldest first. */
   readonly fittedBounds: { bounds: LngLatBoundsLike; options: FitBoundsOptions | undefined }[] = [];
+  /** Every {@link FakeMapLibreMap.easeTo} call's options, oldest first. */
+  readonly easedTo: EaseToOptions[] = [];
   private readonly listeners: Record<string, ((event: unknown) => void)[]> = {};
 
   constructor(readonly options: MapOptions) {
@@ -127,6 +130,11 @@ export class FakeMapLibreMap {
 
   fitBounds(bounds: LngLatBoundsLike, options?: FitBoundsOptions): this {
     this.fittedBounds.push({ bounds, options });
+    return this;
+  }
+
+  easeTo(options: EaseToOptions): this {
+    this.easedTo.push(options);
     return this;
   }
 

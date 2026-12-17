@@ -11,7 +11,7 @@ import { useTranslations } from 'use-intl';
 
 import { useLogger } from '../logger-context';
 import { type BaseMap, type MapColorScheme, styleUrlFor } from './base-maps';
-import type { MapLine, MapMarker, MapPoint } from './map-types';
+import type { MapFocusPoint, MapLine, MapMarker, MapPoint } from './map-types';
 import { useMapInteractions } from './use-map-interactions';
 import { useMapMarkers } from './use-map-markers';
 import { useMapOverlays } from './use-map-overlays';
@@ -34,6 +34,12 @@ export interface MapViewProps {
    * again. It does not zoom in past {@link FOCUS_MAX_ZOOM}.
    */
   readonly focusBounds?: LngLatBoundsLike;
+  /**
+   * A point to move to, with an animation: the map centres it, and turns and zooms in if
+   * asked (see {@link MapFocusPoint}). Like `focusBounds`, once loaded and again each time
+   * a new object is given.
+   */
+  readonly focusPoint?: MapFocusPoint;
   /** The markers drawn on the map, if any. */
   readonly markers?: readonly MapMarker[];
   /** The lines drawn on the map, under the markers, if any. */
@@ -121,6 +127,7 @@ export function MapView({
   colorScheme = 'light',
   initialBounds,
   focusBounds,
+  focusPoint,
   markers,
   lines,
   points,
@@ -234,6 +241,18 @@ export function MapView({
     if (loadedMap === null || focusBounds === undefined) return;
     loadedMap.fitBounds(focusBounds, { padding: BOUNDS_PADDING, maxZoom: FOCUS_MAX_ZOOM });
   }, [loadedMap, focusBounds]);
+
+  // Moves the map to focusPoint, as above. MapLibre animates it, unless the user asked
+  // their system for reduced motion.
+  useEffect(() => {
+    if (loadedMap === null || focusPoint === undefined) return;
+    const { position, bearing, minZoom } = focusPoint;
+    loadedMap.easeTo({
+      center: [position.lon, position.lat],
+      bearing,
+      zoom: minZoom === undefined ? undefined : Math.max(loadedMap.getZoom(), minZoom),
+    });
+  }, [loadedMap, focusPoint]);
 
   useMapOverlays(
     loadedMap,
