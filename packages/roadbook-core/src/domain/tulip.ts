@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+/**
+ * The size of a tulip's canvas, in canvas units, and where its junction is: the point where
+ * its roads meet. The same as Roadbook Navigator and `.rn2` files, so a tulip looks the same
+ * in both apps.
+ */
+export const TULIP_CANVAS = {
+  width: 200,
+  height: 135,
+  junction: { x: 100, y: 85 },
+} as const;
+
+/**
+ * A point on a tulip's canvas, in canvas units. It is not a geographic position (that is a
+ * `GeoPoint`). As on a screen, x grows to the right and y grows downwards.
+ *
+ * The points of a {@link Road} are relative to the junction (see {@link TULIP_CANVAS}):
+ * negative values are left of it and above it.
+ */
+export interface CanvasPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * The kind of a {@link Road}, from the least to the most important. It decides how the road
+ * is drawn (dashed, thin, double line, …).
+ */
+export type RoadType =
+  'lowVisibilityTrack' | 'offTrack' | 'smallTrack' | 'track' | 'tarmacRoad' | 'dualCarriageway';
+
+/**
+ * A road drawn in a tulip: a line, or a curve when it has handles, from `start` to `end`.
+ * Its points are relative to the junction.
+ */
+export interface Road {
+  /** Where the road starts. Absent: at the junction, as most roads do. */
+  readonly start?: CanvasPoint;
+  /** Where the road ends. */
+  readonly end: CanvasPoint;
+  readonly type: RoadType;
+  /**
+   * The control points that bend the road between `start` and `end`, in order. Empty for a
+   * straight road.
+   */
+  readonly handles: readonly CanvasPoint[];
+}
+
+/**
+ * The way the rider follows through the junction: the road they arrive on, from the bottom
+ * of the tulip, and the road they leave on. It is drawn on top of the other roads.
+ */
+export interface Track {
+  readonly roadIn: Road;
+  readonly roadOut: Road;
+}
+
+/**
+ * The diagram of a waypoint: its {@link Track}, and the other roads at the junction that the
+ * rider does not take. Icons and texts come later.
+ */
+export interface Tulip {
+  readonly track: Track;
+  readonly roads: readonly Road[];
+}

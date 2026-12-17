@@ -55,6 +55,14 @@ export {
 } from './domain/segment-geometry';
 export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
+  type CanvasPoint,
+  type Road,
+  type RoadType,
+  type Track,
+  TULIP_CANVAS,
+  type Tulip,
+} from './domain/tulip';
+export {
   createWaypoint,
   markForReview,
   type PlacedWaypoint,
