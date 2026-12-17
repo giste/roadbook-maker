@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
 import type { Selection } from '../selection';
-import { WaypointList } from './waypoint-list';
+import { Roadbook } from './roadbook';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {
@@ -55,14 +55,15 @@ const PROPOSED: WaypointDetails = {
 };
 const WAYPOINTS = [START, MIDDLE, PROPOSED];
 
-/** Renders the list of WAYPOINTS with `selection`, and returns its callbacks. */
-function renderList(selection: Selection = null, locale: 'en' | 'es' = 'en') {
+/** Renders the roadbook of WAYPOINTS with `selection`, and returns its callbacks. */
+function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en') {
   const onSelect = vi.fn();
   const onZoomIn = vi.fn();
   renderWithProviders(
-    <WaypointList
+    <Roadbook
       waypoints={WAYPOINTS}
       selection={selection}
+      width={539}
       onSelect={onSelect}
       onZoomIn={onZoomIn}
     />,
@@ -71,62 +72,69 @@ function renderList(selection: Selection = null, locale: 'en' | 'es' = 'en') {
   return { onSelect, onZoomIn };
 }
 
-/** The texts of the cells of each body row. */
-function rowTexts(): string[][] {
-  const [, ...bodyRows] = screen.getAllByRole('row');
-  return bodyRows.map((row) =>
-    within(row)
-      .getAllByRole('cell')
-      .map((cell) => cell.textContent),
-  );
+/** The rows of the roadbook, one per waypoint. */
+function rows(): HTMLElement[] {
+  return screen.getAllByRole('row');
 }
 
-describe('WaypointList', () => {
-  it('lists the waypoints in order, with their total, distance from the previous one and turn', () => {
-    renderList();
+/** The row of the waypoint numbered `number`. */
+function row(number: number): HTMLElement {
+  const found = rows()[number - 1];
+  if (found === undefined) throw new Error(`No row ${String(number)}`);
+  return found;
+}
 
-    expect(screen.getByRole('heading', { name: 'Waypoints' })).toBeInTheDocument();
-    expect(rowTexts()).toEqual([
-      ['1', '0.00 km', '0.00 km', '0°'],
-      ['2', '1.23 km', '1.23 km', '+90°'],
-      ['3', 'Calculating…', '2.00 km', 'Calculating…'],
-    ]);
+describe('Roadbook', () => {
+  it('has a row per waypoint, in order, with its distances, tulip and notes', () => {
+    renderRoadbook();
+
+    expect(screen.getByRole('table', { name: 'Roadbook' })).toBeInTheDocument();
+    expect(rows().map((r) => within(r).getAllByRole('cell').length)).toEqual([3, 3, 3]);
+    expect(row(2)).toHaveTextContent('Total 1.23');
+    expect(row(2)).toHaveTextContent('From previous 1.23');
+    expect(within(row(2)).getByRole('img', { name: 'Tulip of waypoint 2' })).toBeInTheDocument();
+  });
+
+  it('keeps Roadbook Navigator proportions: a square, then two canvases', () => {
+    // 539 pixels: 4 for the lines, and 1 per canvas unit (135 + 200 + 200).
+    renderRoadbook();
+
+    const tulip = within(row(1)).getByRole('img', { name: 'Tulip of waypoint 1' });
+    expect(tulip.querySelector('canvas')).toHaveStyle({ width: '200px', height: '135px' });
+  });
+
+  it('says what is being calculated while a segment is routed', () => {
+    renderRoadbook();
+
+    expect(within(row(3)).getAllByText('Calculating…')).toHaveLength(2);
   });
 
   it('formats the distances in the app language', () => {
-    renderList(null, 'es');
+    renderRoadbook(null, 'es');
 
-    expect(rowTexts()[1]).toEqual(['2', '1,23 km', '1,23 km', '+90°']);
-    expect(screen.getByRole('columnheader', { name: 'Desde el anterior' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Giro' })).toBeInTheDocument();
+    expect(row(2)).toHaveTextContent('Desde el anterior 1,23');
   });
 
   it('marks a waypoint that needs review', () => {
-    renderList();
+    renderRoadbook();
 
-    const [, middleRow] = screen.getAllByRole('row').slice(1);
-    if (middleRow === undefined) throw new Error('No second row');
-    expect(within(middleRow).getByRole('img', { name: 'Needs review' })).toBeInTheDocument();
+    expect(within(row(2)).getByRole('img', { name: 'Needs review' })).toBeInTheDocument();
   });
 
   it('highlights the selected control point or calculated point', () => {
-    renderList({ at: MIDDLE.at, position: MIDDLE.position });
+    renderRoadbook({ at: MIDDLE.at, position: MIDDLE.position });
 
-    const selected = screen
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => row.getAttribute('aria-selected'));
-    expect(selected).toEqual(['false', 'true', 'false']);
+    expect(rows().map((r) => r.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
   });
 
   it('highlights nothing for a calculated point that is no longer there', () => {
-    renderList({ at: MIDDLE.at, position: START.position });
+    renderRoadbook({ at: MIDDLE.at, position: START.position });
 
     expect(screen.queryByRole('row', { selected: true })).not.toBeInTheDocument();
   });
 
   it('calls onSelect with the waypoint whose row is clicked', () => {
-    const { onSelect, onZoomIn } = renderList();
+    const { onSelect, onZoomIn } = renderRoadbook();
 
     fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
 
@@ -135,7 +143,7 @@ describe('WaypointList', () => {
   });
 
   it('calls onZoomIn with the waypoint whose row is double-clicked', () => {
-    const { onZoomIn } = renderList();
+    const { onZoomIn } = renderRoadbook();
 
     fireEvent.doubleClick(screen.getByRole('button', { name: 'Select waypoint 3' }));
 
@@ -144,7 +152,13 @@ describe('WaypointList', () => {
 
   it('shows nothing with no waypoints', () => {
     renderWithProviders(
-      <WaypointList waypoints={[]} selection={null} onSelect={vi.fn()} onZoomIn={vi.fn()} />,
+      <Roadbook
+        waypoints={[]}
+        selection={null}
+        width={539}
+        onSelect={vi.fn()}
+        onZoomIn={vi.fn()}
+      />,
     );
 
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();

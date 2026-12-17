@@ -885,25 +885,19 @@ describe('App', () => {
     }
   });
 
-  it('lists the waypoints with their distances and turns, and selects one picked in the list', async () => {
+  it('shows the roadbook with the waypoints and their tulips, and selects one picked in it', async () => {
     try {
       await renderRoutedWithOnePoint();
+
+      const roadbook = screen.getByRole('table', { name: 'Roadbook' });
+      const [start, finish] = within(roadbook).getAllByRole('row');
+      if (start === undefined || finish === undefined) throw new Error('Missing rows');
+      expect(start).toHaveTextContent('Total 0.00');
       // The routed line from the start to the finish, through one point: two stretches of
       // about 7 km each.
-      const km = '13.97 km';
-
-      const [, start, finish] = screen.getAllByRole('row');
-      if (start === undefined || finish === undefined) throw new Error('Missing rows');
-      expect(
-        within(start)
-          .getAllByRole('cell')
-          .map((cell) => cell.textContent),
-      ).toEqual(['1', '0.00 km', '0.00 km', '0°']);
-      expect(
-        within(finish)
-          .getAllByRole('cell')
-          .map((cell) => cell.textContent),
-      ).toEqual(['2', km, km, '0°']);
+      expect(finish).toHaveTextContent('Total 13.97');
+      expect(finish).toHaveTextContent('From previous 13.97');
+      expect(within(finish).getByRole('img', { name: 'Tulip of waypoint 2' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
 

@@ -97,6 +97,7 @@
     "close": "Cerrar"
   },
   "roadbook": {
+    "title": "Roadbook",
     "total": "Total",
     "fromPrevious": "Desde el anterior",
     "calculating": "Calculando…",
@@ -105,15 +106,6 @@
     "tulip": {
       "label": "Tulipa del waypoint {number}"
     }
-  },
-  "waypointList": {
-    "title": "Waypoints",
-    "total": "Total",
-    "fromPrevious": "Desde el anterior",
-    "turn": "Giro",
-    "calculating": "Calculando…",
-    "select": "Seleccionar waypoint {number}",
-    "needsReview": "Hay que revisarlo"
   },
   "roadbookFile": {
     "open": "Abrir roadbook",
