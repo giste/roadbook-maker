@@ -3,7 +3,7 @@
 
 import './app.css';
 
-import { AppShell, ScrollArea, Stack } from '@mantine/core';
+import { AppShell, Box, ScrollArea, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { type Route, type WaypointDetails, waypointDetails } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
@@ -37,7 +37,7 @@ const SIDE_PANEL_WIDTH = 360;
  * The root component of the editor: a title bar, with the buttons to open and save the
  * roadbook and the settings button, a side panel on the left, and the map, which fills the
  * rest of the window. Opening a file clears the selection and moves the map to its route; a
- * file that cannot be opened is explained at the top of the side panel.
+ * file that cannot be opened is explained in an alert over the map.
  *
  * The first and last control points are always waypoints (automatic ones, which move to
  * the new end when a point is added or removed).
@@ -69,7 +69,7 @@ export function App() {
   // The area the map moves to: the route of the last file opened, a new object each time.
   const [focusBounds, setFocusBounds] = useState<LngLatBoundsLike | undefined>(undefined);
   // Routes the segments that need it, and gives each its line. The segments that failed
-  // are shown at the top of the side panel.
+  // are shown in alerts over the map.
   const routingFailures = useSegmentRouting(route, applyRouting);
   const waypoints = useMemo(() => waypointDetails(route), [route]);
 
@@ -111,33 +111,20 @@ export function App() {
         <AppHeader onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
       </AppShell.Header>
       <AppShell.Navbar p="md">
-        {/* The selection on top, as tall as its content up to half the panel, scrolling
-            on its own past that. The waypoint list takes the rest and scrolls on its own,
-            so a long list never pushes the selection out of view. */}
-        <AppShell.Section component={ScrollArea.Autosize} mah="50%">
-          <Stack>
-            <OpenRoadbookAlert
-              error={openError}
-              onClose={() => {
-                setOpenError(null);
-              }}
-            />
-            <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
-            <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
-            <SidePanel
-              route={route}
-              selection={selection}
-              onRemoveControlPoint={(id) => {
-                removeOrAsk({ control: id, offset: 0 });
-              }}
-              onRemoveRoutePoint={removeOrAsk}
-              onClearSelection={clearSelection}
-              onSetWaypoint={setWaypoint}
-              onRemoveWaypoint={removeWaypoint}
-              onMarkReviewed={markWaypointReviewed}
-              onAcceptWaypoint={acceptWaypoint}
-            />
-          </Stack>
+        {/* The toolbar of the selected point on top, always the same height, so the
+            waypoint list below never moves. The list takes the rest and scrolls on its
+            own. */}
+        <AppShell.Section>
+          <SidePanel
+            route={route}
+            selection={selection}
+            onRemovePoint={removeOrAsk}
+            onClearSelection={clearSelection}
+            onSetWaypoint={setWaypoint}
+            onRemoveWaypoint={removeWaypoint}
+            onMarkReviewed={markWaypointReviewed}
+            onAcceptWaypoint={acceptWaypoint}
+          />
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} mt="md">
           <WaypointList
@@ -150,7 +137,21 @@ export function App() {
       {/* The main area is the whole window height, and AppShell pads it below the
           header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
-        <RouteMap selection={routeSelection} focusBounds={focusBounds} />
+        <Box pos="relative" h="100%">
+          <RouteMap selection={routeSelection} focusBounds={focusBounds} />
+          {/* The alerts float over the map, so they never move the side panel. Top left:
+              the zoom buttons are on the right. See .map-alerts in app.css. */}
+          <Stack className="map-alerts" gap="xs">
+            <OpenRoadbookAlert
+              error={openError}
+              onClose={() => {
+                setOpenError(null);
+              }}
+            />
+            <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
+            <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
+          </Stack>
+        </Box>
       </AppShell.Main>
       <ConfirmRemovePointModal {...removalDialog} />
     </AppShell>

@@ -52,25 +52,18 @@
     }
   },
   "sidePanel": {
-    "hint": "Haz clic en el mapa para añadir un punto de control.",
-    "controlPoint": "Punto de control {number} de {total}",
-    "routePoint": "Punto de la ruta entre los puntos de control {from} y {to}",
-    "latitude": "Latitud",
-    "longitude": "Longitud",
+    "selectPointFirst": "Selecciona antes un punto.",
     "setWaypoint": "Hacer waypoint",
     "removeWaypoint": "Quitar waypoint",
     "endsAreWaypoints": "La salida y la llegada siempre son waypoints.",
-    "removeControlPoint": "Quitar punto",
-    "removeRoutePoint": "Quitar punto",
+    "removePoint": "Quitar punto",
     "clearSelection": "Quitar selección",
-    "review": {
-      "title": "Este waypoint se ha movido",
-      "message": "Comprueba que sigue estando en el sitio correcto.",
-      "markReviewed": "Marcar como revisado"
-    },
+    "markReviewed": "Marcar como revisado",
+    "nothingToReview": "Solo hay que revisar un waypoint que se ha movido.",
     "proposal": {
       "accept": "Aceptar waypoint",
-      "dismiss": "Descartar waypoint"
+      "dismiss": "Descartar waypoint",
+      "none": "Solo se puede aceptar un waypoint propuesto."
     }
   },
   "routeFailures": {
