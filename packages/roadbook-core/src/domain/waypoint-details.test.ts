@@ -70,6 +70,8 @@ describe('waypointDetails', () => {
       fromPrevious: 0,
       total: 0,
       turn: 0,
+      inBearing: undefined,
+      outBearing: expect.any(Number) as number,
     });
   });
 
@@ -227,6 +229,106 @@ describe('waypointDetails', () => {
       );
 
       expect(middle?.turn).toBeCloseTo(0, 3);
+    });
+  });
+
+  describe('bearings', () => {
+    // On the equator, the bearings between these points are exactly the cardinal directions.
+    const WEST: ControlPoint = {
+      id: controlPointId('west'),
+      position: at(-0.01, 0),
+      waypoint: START,
+    };
+    const CENTER: ControlPoint = {
+      id: controlPointId('center'),
+      position: at(0, 0),
+      waypoint: MIDDLE,
+    };
+    const NORTH: ControlPoint = {
+      id: controlPointId('north'),
+      position: at(0, 0.01),
+      waypoint: FINISH,
+    };
+    const toCenter = [WEST.position, CENTER.position];
+    const toNorth = [CENTER.position, NORTH.position];
+
+    /** A route through WEST, CENTER and NORTH, with these lines; `null` needs routing. */
+    function bearingRoute(lines: readonly (GeoPoint[] | null)[]): Route {
+      let result = [WEST, CENTER, NORTH].reduce(addControlPoint, EMPTY_ROUTE);
+      pendingSegments(result).forEach((ends, i) => {
+        const line = lines[i];
+        if (line) result = setSegmentGeometry(result, ends, line);
+      });
+      return result;
+    }
+
+    /** The `[inBearing, outBearing]` of each waypoint of `route`, in route order. */
+    function bearings(route: Route) {
+      return waypointDetails(route).map(({ inBearing, outBearing }) => [inBearing, outBearing]);
+    }
+
+    /** Checks each bearing against `expected`, to a precision of `digits` decimals. */
+    function expectBearings(
+      actual: (number | undefined)[][],
+      expected: (number | undefined)[][],
+      digits = 3,
+    ) {
+      expect(actual).toHaveLength(expected.length);
+      expected.forEach((pair, i) => {
+        pair.forEach((value, j) => {
+          const bearing = actual[i]?.[j];
+          if (value === undefined) expect(bearing).toBeUndefined();
+          else expect(bearing).toBeCloseTo(value, digits);
+        });
+      });
+    }
+
+    it('are the directions of the way in and the way out, with none past the ends', () => {
+      // East from WEST to CENTER, then north to NORTH.
+      expectBearings(bearings(bearingRoute([toCenter, toNorth])), [
+        [undefined, 90],
+        [90, 0],
+        [0, undefined],
+      ]);
+    });
+
+    it('are measured at a calculated point', () => {
+      // From WEST south-east to a corner, then north-east to CENTER.
+      const corner = at(-0.005, -0.005);
+      const withCorner = setWaypoint(
+        bearingRoute([[WEST.position, corner, CENTER.position], toNorth]),
+        { control: WEST.id, offset: 1 },
+        createWaypoint(waypointId('corner')),
+      );
+
+      const [, atCorner] = bearings(withCorner);
+
+      expectBearings([atCorner ?? []], [[135, 45]], 0);
+    });
+
+    it('take a segment that needs routing as a straight line', () => {
+      expectBearings(bearings(bearingRoute([null, null])), [
+        [undefined, 90],
+        [90, 0],
+        [0, undefined],
+      ]);
+    });
+
+    it('look past points at the same position as the waypoint', () => {
+      const [, middle] = bearings(
+        bearingRoute([
+          [...toCenter, CENTER.position],
+          [CENTER.position, ...toNorth],
+        ]),
+      );
+
+      expectBearings([middle ?? []], [[90, 0]]);
+    });
+
+    it('are unknown for a route of one point, which has no direction', () => {
+      const single = addControlPoint(EMPTY_ROUTE, WEST);
+
+      expect(bearings(single)).toEqual([[undefined, undefined]]);
     });
   });
 });

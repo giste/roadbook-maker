@@ -30,6 +30,8 @@ const START: WaypointDetails = {
   fromPrevious: 0,
   total: 0,
   turn: 0,
+  inBearing: undefined,
+  outBearing: 45,
 };
 const MIDDLE: WaypointDetails = {
   waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
@@ -38,6 +40,8 @@ const MIDDLE: WaypointDetails = {
   fromPrevious: 1234,
   total: 1234,
   turn: 90,
+  inBearing: 45,
+  outBearing: 135,
 };
 const PROPOSED: WaypointDetails = {
   waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
@@ -46,6 +50,8 @@ const PROPOSED: WaypointDetails = {
   fromPrevious: 2000,
   total: undefined,
   turn: undefined,
+  inBearing: 135,
+  outBearing: undefined,
 };
 const WAYPOINTS = [START, MIDDLE, PROPOSED];
 
