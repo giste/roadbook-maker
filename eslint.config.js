@@ -169,4 +169,27 @@ export default defineConfig(
     ...ROUTING_ADAPTERS,
   ]),
   editorLayer('infrastructure', ['**/ui/**', '**/state/**', '**/application/**']),
+  // i18n gives the UI its messages, so it imports none of the editor's layers.
+  editorLayer('i18n', [
+    '**/ui/**',
+    '**/state/**',
+    '**/application/**',
+    '**/ports/**',
+    '**/infrastructure/**',
+    '**/routing/**',
+  ]),
+  // routing is self-contained, a future package (editor README, Routing): no React, no UI
+  // library and no other folder of the editor.
+  editorLayer('routing', [
+    'react',
+    'react-*',
+    'react/*',
+    '@mantine/*',
+    '**/ui/**',
+    '**/state/**',
+    '**/application/**',
+    '**/ports/**',
+    '**/infrastructure/**',
+    '**/i18n/**',
+  ]),
 );
