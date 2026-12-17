@@ -96,6 +96,12 @@
     "message": "Su carretera ya no está en la ruta.",
     "close": "Cerrar"
   },
+  "roadbook": {
+    "tulip": {
+      "label": "Tulipa del waypoint {number}",
+      "calculating": "Calculando…"
+    }
+  },
   "waypointList": {
     "title": "Waypoints",
     "total": "Total",

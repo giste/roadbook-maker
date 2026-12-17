@@ -96,6 +96,12 @@
     "message": "Their road is no longer on the route.",
     "close": "Close"
   },
+  "roadbook": {
+    "tulip": {
+      "label": "Tulip of waypoint {number}",
+      "calculating": "Calculating…"
+    }
+  },
   "waypointList": {
     "title": "Waypoints",
     "total": "Total",

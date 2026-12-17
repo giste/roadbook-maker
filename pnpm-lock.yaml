@@ -224,9 +224,15 @@ importers:
       '@roadbook-maker/core':
         specifier: workspace:*
         version: link:../roadbook-core
+      '@roadbook-maker/tulip-editor':
+        specifier: workspace:*
+        version: link:../tulip-editor
       '@tabler/icons-react':
         specifier: ^3.55.0
         version: 3.55.0(react@19.3.1)
+      konva:
+        specifier: ^10.14.0
+        version: 10.14.0(@napi-rs/canvas@1.2.1)
       maplibre-gl:
         specifier: ^6.21.0
         version: 6.21.0(@types/react@19.3.3)(react@19.3.1)
@@ -236,6 +242,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      react-konva:
+        specifier: ^19.3.2
+        version: 19.3.2(@types/react@19.3.3)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       use-intl:
         specifier: ^4.15.1
         version: 4.15.1(@types/react@19.3.3)(react@19.3.1)
@@ -248,7 +257,7 @@ importers:
         version: 10.4.2
       '@testing-library/jest-dom':
         specifier: ^8.0.0
-        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1))
+        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1))
       '@testing-library/react':
         specifier: ^16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -263,19 +272,19 @@ importers:
         version: 6.3.1(vite@8.4.1)
       jsdom:
         specifier: ^31.0.1
-        version: 31.0.1
+        version: 31.0.1(@napi-rs/canvas@1.2.1)
       vite:
         specifier: ^8.4.1
         version: 8.4.1
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(jsdom@31.0.1)(vite@8.4.1)
+        version: 5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1)
 
   packages/logger:
     devDependencies:
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(jsdom@31.0.1)(vite@8.4.1)
+        version: 5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1)
 
   packages/roadbook-core:
     dependencies:
@@ -304,7 +313,7 @@ importers:
         version: 0.3.0
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(jsdom@31.0.1)(vite@8.4.1)
+        version: 5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1)
 
   packages/tulip-editor:
     dependencies:
@@ -2340,7 +2349,7 @@ snapshots:
       picocolors: 1.1.1
       pretty-format: 27.5.1
 
-  '@testing-library/jest-dom@8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1))':
+  '@testing-library/jest-dom@8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1))':
     dependencies:
       '@adobe/css-tools': 4.5.0
       '@testing-library/dom': 10.4.2
@@ -2350,7 +2359,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(jsdom@31.0.1)(vite@8.4.1)
+      vitest: 5.1.2(jsdom@31.0.1(@napi-rs/canvas@1.2.1))(vite@8.4.1)
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -2857,29 +2866,6 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  jsdom@31.0.1:
-    dependencies:
-      '@exodus/bytes': 1.16.0
-      bcp-47: 2.1.2
-      bcp-47-match: 2.0.3
-      data-urls: 8.0.0
-      decimal.js: 10.6.0
-      html-encoding-sniffer: 7.0.0
-      is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.5.4
-      parse5: 8.1.1
-      parse5-parser-stream: 8.1.1
-      saxes: 6.0.0
-      tough-cookie: 6.1.0
-      undici: 8.14.1
-      w3c-xmlserializer: 6.0.0
-      webidl-conversions: 8.0.1
-      whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.0
-      xml-name-validator: 5.0.0
-    transitivePeerDependencies:
-      - '@noble/hashes'
-
   jsdom@31.0.1(@napi-rs/canvas@1.2.1):
     dependencies:
       '@exodus/bytes': 1.16.0
@@ -3347,27 +3333,6 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       jsdom: 31.0.1(@napi-rs/canvas@1.2.1)
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(jsdom@31.0.1)(vite@8.4.1):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.1)
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.5.0
-      tinyglobby: 0.2.17
-      vite: 8.4.1
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      jsdom: 31.0.1
     transitivePeerDependencies:
       - msw
 
