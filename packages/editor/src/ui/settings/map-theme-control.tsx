@@ -4,7 +4,7 @@
 import { type Icon, IconAppWindow, IconMoon, IconSun } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
-import { MAP_THEME_SETTINGS, type MapThemeSetting } from '../../ports/settings-storage';
+import { type MapThemeSetting, SETTING_OPTIONS } from '../../ports/settings-storage';
 import { useSettingsStore } from '../../state/settings-store-context';
 import { IconChoiceSetting } from './icon-choice-setting';
 
@@ -25,7 +25,7 @@ export function MapThemeControl() {
     <IconChoiceSetting
       label={t('label')}
       description={t('description')}
-      options={MAP_THEME_SETTINGS.map((theme) => ({
+      options={SETTING_OPTIONS.mapTheme.map((theme) => ({
         value: theme,
         icon: MAP_THEME_ICONS[theme],
         name: t(theme),

@@ -5,9 +5,9 @@ import type { Result } from '@roadbook-maker/core';
 
 import {
   type AppSettings,
-  COLOR_SCHEME_SETTINGS,
   DEFAULT_SETTINGS,
-  MAP_THEME_SETTINGS,
+  SETTING_OPTIONS,
+  type SettingName,
   type SettingsStorage,
   type SettingsStorageError,
 } from '../../ports/settings-storage';
@@ -35,23 +35,21 @@ export type GetSettingsStorage = () => SettingsEntryStorage;
 const browserStorage: GetSettingsStorage = () => localStorage;
 
 /**
- * Reads a setting whose value is one of a list.
- *
- * @param data - The stored object.
- * @param key - The setting's name.
- * @param allowed - The values it may have.
- * @param fallback - Its default, given when it is missing or not one of `allowed`.
- * @returns The stored value if it is allowed, else `fallback`.
+ * Every setting's name. `Object.keys` gives `string[]`, because TypeScript cannot know that
+ * an object has no other keys; this one is a constant, so it has none.
  */
-function readOneOf<T extends string>(
-  data: object,
-  key: string,
-  allowed: readonly T[],
-  fallback: T,
-): T {
-  // Any object can be read by key; a missing key gives `undefined`, which is not allowed.
-  const value = (data as Record<string, unknown>)[key];
-  return allowed.find((option) => option === value) ?? fallback;
+const SETTING_NAMES = Object.keys(SETTING_OPTIONS) as SettingName[];
+
+/**
+ * Tells whether a stored value is one of a setting's options.
+ *
+ * @param name - The setting.
+ * @param value - The stored value, of any type.
+ * @returns `true` if `value` is one of `SETTING_OPTIONS[name]`.
+ */
+function isOption(name: SettingName, value: unknown): boolean {
+  const options: readonly unknown[] = SETTING_OPTIONS[name];
+  return options.includes(value);
 }
 
 /**
@@ -77,15 +75,14 @@ export function parseStoredSettings(text: string | null): AppSettings {
   // `in` checks that the property exists, and lets TypeScript read it.
   if (!('version' in data) || data.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS;
 
-  return {
-    colorScheme: readOneOf(
-      data,
-      'colorScheme',
-      COLOR_SCHEME_SETTINGS,
-      DEFAULT_SETTINGS.colorScheme,
-    ),
-    mapTheme: readOneOf(data, 'mapTheme', MAP_THEME_SETTINGS, DEFAULT_SETTINGS.mapTheme),
-  };
+  // Any object can be read by key; a missing key gives `undefined`, which is no option.
+  const stored = data as Record<string, unknown>;
+  const entries = SETTING_NAMES.map((name) => {
+    const value = stored[name];
+    return [name, isOption(name, value) ? value : DEFAULT_SETTINGS[name]];
+  });
+  // `fromEntries` loses which value type goes with which name; `isOption` has checked it.
+  return Object.fromEntries(entries) as AppSettings;
 }
 
 /**
