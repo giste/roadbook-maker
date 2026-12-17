@@ -22,7 +22,7 @@ const SCHEME_ICONS: Record<ColorSchemeSetting, Icon> = {
 export function ColorSchemeControl() {
   const t = useTranslations('settings.appearance.appTheme');
   const colorScheme = useSettingsStore((state) => state.settings.colorScheme);
-  const setColorScheme = useSettingsStore((state) => state.setColorScheme);
+  const setSetting = useSettingsStore((state) => state.setSetting);
 
   return (
     <IconChoiceSetting
@@ -34,7 +34,7 @@ export function ColorSchemeControl() {
         name: t(scheme),
       }))}
       value={colorScheme}
-      onChange={setColorScheme}
+      onChange={(scheme) => setSetting('colorScheme', scheme)}
       saveFailedMessage={t('saveFailed')}
     />
   );

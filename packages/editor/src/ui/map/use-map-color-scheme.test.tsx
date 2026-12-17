@@ -46,7 +46,7 @@ describe('useMapColorScheme', () => {
     const store = renderMapScheme({ mapTheme: 'app', colorScheme: 'light' });
 
     act(() => {
-      store.getState().setColorScheme('dark');
+      store.getState().setSetting('colorScheme', 'dark');
     });
 
     expect(screen.getByText('Map: dark')).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe('useMapColorScheme', () => {
     const store = renderMapScheme({ mapTheme: 'light', colorScheme: 'light' });
 
     act(() => {
-      store.getState().setMapTheme('dark');
+      store.getState().setSetting('mapTheme', 'dark');
     });
 
     expect(screen.getByText('Map: dark')).toBeInTheDocument();

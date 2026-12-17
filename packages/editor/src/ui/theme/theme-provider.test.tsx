@@ -48,7 +48,7 @@ describe('ThemeProvider', () => {
     const store = renderTheme(<PrimaryColor />, { colorScheme: 'dark' });
 
     act(() => {
-      store.getState().setColorScheme('light');
+      store.getState().setSetting('colorScheme', 'light');
     });
 
     expect(appliedScheme()).toBe('light');

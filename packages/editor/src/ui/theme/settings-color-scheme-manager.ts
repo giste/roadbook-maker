@@ -28,7 +28,7 @@ export function settingsColorSchemeManager(
     // Only called if something uses Mantine's own setColorScheme. The app changes the scheme
     // through the store, which also reports when saving fails.
     set: (colorScheme) => {
-      store.getState().setColorScheme(colorScheme);
+      store.getState().setSetting('colorScheme', colorScheme);
     },
 
     subscribe: (onUpdate) => {
@@ -46,7 +46,7 @@ export function settingsColorSchemeManager(
     },
 
     clear: () => {
-      store.getState().setColorScheme(DEFAULT_SETTINGS.colorScheme);
+      store.getState().setSetting('colorScheme', DEFAULT_SETTINGS.colorScheme);
     },
   };
 }

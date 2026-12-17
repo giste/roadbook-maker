@@ -19,49 +19,47 @@ describe('createSettingsStore', () => {
   });
 });
 
-describe('setColorScheme', () => {
-  it('changes the colour scheme and saves it', () => {
+describe('setSetting', () => {
+  it('changes a setting and saves it', () => {
     const storage = new FakeSettingsStorage();
     const store = createSettingsStore(storage);
 
-    const result = store.getState().setColorScheme('light');
+    const result = store.getState().setSetting('colorScheme', 'light');
 
     expect(result.ok).toBe(true);
     expect(store.getState().settings.colorScheme).toBe('light');
     expect(storage.settings.colorScheme).toBe('light');
   });
 
-  it('changes the colour scheme even when saving fails, and tells why', () => {
+  it('changes a setting even when saving fails, and tells why', () => {
     const storage = new FakeSettingsStorage();
     storage.blocked = true;
     const store = createSettingsStore(storage);
 
-    const result = store.getState().setColorScheme('dark');
+    const result = store.getState().setSetting('colorScheme', 'dark');
 
     expect(result).toEqual({ ok: false, error: { kind: 'storageUnavailable' } });
     expect(store.getState().settings.colorScheme).toBe('dark');
     expect(storage.settings).toEqual(DEFAULT_SETTINGS);
   });
-});
 
-describe('setMapTheme', () => {
-  it('changes the map theme and saves it, keeping the colour scheme', () => {
+  it('keeps the other settings', () => {
     const storage = new FakeSettingsStorage({ colorScheme: 'dark' });
     const store = createSettingsStore(storage);
 
-    const result = store.getState().setMapTheme('light');
+    const result = store.getState().setSetting('mapTheme', 'light');
 
     expect(result.ok).toBe(true);
     expect(store.getState().settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
     expect(storage.settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
   });
 
-  it('changes the map theme even when saving fails, and tells why', () => {
+  it('changes the map theme even when saving fails', () => {
     const storage = new FakeSettingsStorage();
     storage.blocked = true;
     const store = createSettingsStore(storage);
 
-    const result = store.getState().setMapTheme('dark');
+    const result = store.getState().setSetting('mapTheme', 'dark');
 
     expect(result).toEqual({ ok: false, error: { kind: 'storageUnavailable' } });
     expect(store.getState().settings.mapTheme).toBe('dark');

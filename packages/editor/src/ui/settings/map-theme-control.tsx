@@ -19,7 +19,7 @@ const MAP_THEME_ICONS: Record<MapThemeSetting, Icon> = {
 export function MapThemeControl() {
   const t = useTranslations('settings.appearance.mapTheme');
   const mapTheme = useSettingsStore((state) => state.settings.mapTheme);
-  const setMapTheme = useSettingsStore((state) => state.setMapTheme);
+  const setSetting = useSettingsStore((state) => state.setSetting);
 
   return (
     <IconChoiceSetting
@@ -31,7 +31,7 @@ export function MapThemeControl() {
         name: t(theme),
       }))}
       value={mapTheme}
-      onChange={setMapTheme}
+      onChange={(theme) => setSetting('mapTheme', theme)}
       saveFailedMessage={t('saveFailed')}
     />
   );
