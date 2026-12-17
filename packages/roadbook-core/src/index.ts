@@ -62,6 +62,7 @@ export {
   TULIP_CANVAS,
   type Tulip,
 } from './domain/tulip';
+export { defaultTulip } from './domain/default-tulip';
 export {
   createWaypoint,
   markForReview,
