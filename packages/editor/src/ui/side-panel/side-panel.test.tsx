@@ -50,8 +50,7 @@ function renderPanel(
   selection: Selection,
   { locale = 'en', withRoute = route() }: { locale?: 'en' | 'es'; withRoute?: Route } = {},
 ) {
-  const onRemoveControlPoint = vi.fn();
-  const onRemoveRoutePoint = vi.fn();
+  const onRemovePoint = vi.fn();
   const onClearSelection = vi.fn();
   const onSetWaypoint = vi.fn();
   const onRemoveWaypoint = vi.fn();
@@ -61,8 +60,7 @@ function renderPanel(
     <SidePanel
       route={withRoute}
       selection={selection}
-      onRemoveControlPoint={onRemoveControlPoint}
-      onRemoveRoutePoint={onRemoveRoutePoint}
+      onRemovePoint={onRemovePoint}
       onClearSelection={onClearSelection}
       onSetWaypoint={onSetWaypoint}
       onRemoveWaypoint={onRemoveWaypoint}
@@ -72,8 +70,7 @@ function renderPanel(
     { locale },
   );
   return {
-    onRemoveControlPoint,
-    onRemoveRoutePoint,
+    onRemovePoint,
     onClearSelection,
     onSetWaypoint,
     onRemoveWaypoint,
@@ -93,64 +90,58 @@ function selectedControlPoint(point: ControlPoint): Selection {
 const SELECTED_MIDDLE: Selection = { at: MIDDLE_REF, position: MIDDLE };
 
 describe('SidePanel', () => {
-  it('shows a hint when nothing is selected', () => {
-    renderPanel(null);
+  /** The toolbar's buttons, by name, in their order. */
+  const BUTTONS = ['Make waypoint', 'Accept waypoint', 'Remove point', 'Clear selection'];
 
-    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+  it.each([
+    { case: 'nothing is selected', selection: null },
+    {
+      case: 'the selected point no longer exists',
+      selection: { at: { control: controlPointId('gone'), offset: 0 }, position: MADRID.position },
+    },
+    {
+      case: 'the selected calculated point is no longer there',
+      selection: { at: MIDDLE_REF, position: at(0, 0) },
+    },
+  ])('shows every button, disabled, when $case', async ({ selection }) => {
+    const { onRemovePoint, onClearSelection, onSetWaypoint } = renderPanel(selection);
+    const buttons = screen.getAllByRole('button');
+
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(BUTTONS);
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
+    }
+    expect(onSetWaypoint).not.toHaveBeenCalled();
+    expect(onRemovePoint).not.toHaveBeenCalled();
+    expect(onClearSelection).not.toHaveBeenCalled();
+    // Each says why in its tooltip.
+    fireEvent.focus(screen.getByRole('button', { name: 'Remove point' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Select a point first.');
   });
 
-  it('shows a selected calculated point: its segment', () => {
-    renderPanel({ at: MIDDLE_REF, position: MIDDLE });
+  it('keeps the buttons in the same places with a point selected', () => {
+    renderPanel(SELECTED_MIDDLE);
 
     expect(
-      screen.getByRole('heading', { name: 'Route point between control points 1 and 2' }),
-    ).toBeInTheDocument();
-  });
-
-  it('shows the hint when the selected calculated point is no longer there', () => {
-    renderPanel({ at: MIDDLE_REF, position: at(0, 0) });
-
-    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
-  });
-
-  it('asks to clear the selection of a calculated point', () => {
-    const { onClearSelection } = renderPanel(SELECTED_MIDDLE);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
-
-    expect(onClearSelection).toHaveBeenCalledOnce();
+      screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
+    ).toEqual(BUTTONS);
   });
 
   it('asks to remove the selected calculated point', () => {
-    const { onRemoveRoutePoint, onRemoveControlPoint } = renderPanel(SELECTED_MIDDLE);
+    const { onRemovePoint } = renderPanel(SELECTED_MIDDLE);
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
-    expect(onRemoveRoutePoint).toHaveBeenCalledWith(MIDDLE_REF);
-    expect(onRemoveControlPoint).not.toHaveBeenCalled();
+    expect(onRemovePoint).toHaveBeenCalledWith(MIDDLE_REF);
   });
 
-  it('shows the hint when the selected point no longer exists', () => {
-    renderPanel({
-      at: { control: controlPointId('gone'), offset: 0 },
-      position: MADRID.position,
-    });
-
-    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
-  });
-
-  it('shows which control point is selected', () => {
-    renderPanel(selectedControlPoint(TOLEDO));
-
-    expect(screen.getByRole('heading', { name: 'Control point 2 of 2' })).toBeInTheDocument();
-  });
-
-  it('asks to remove the selected point', () => {
-    const { onRemoveControlPoint } = renderPanel(selectedControlPoint(TOLEDO));
+  it('asks to remove the selected control point', () => {
+    const { onRemovePoint } = renderPanel(selectedControlPoint(TOLEDO));
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
-    expect(onRemoveControlPoint).toHaveBeenCalledWith(TOLEDO.id);
+    expect(onRemovePoint).toHaveBeenCalledWith({ control: TOLEDO.id, offset: 0 });
   });
 
   it('asks to clear the selection', () => {
@@ -159,6 +150,12 @@ describe('SidePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
 
     expect(onClearSelection).toHaveBeenCalledOnce();
+  });
+
+  it('speaks the app language', () => {
+    renderPanel(null, { locale: 'es' });
+
+    expect(screen.getByRole('button', { name: 'Quitar punto' })).toBeInTheDocument();
   });
 
   describe('waypoint button', () => {
@@ -192,6 +189,9 @@ describe('SidePanel', () => {
 
       expect(onRemoveWaypoint).toHaveBeenCalledWith(W1.id);
       expect(screen.queryByRole('button', { name: 'Make waypoint' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove waypoint' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
     });
 
     it('keeps the waypoint of the first or last control point: its button is disabled', async () => {
@@ -278,10 +278,12 @@ describe('SidePanel', () => {
       expect(onRemoveWaypoint).toHaveBeenCalledWith(PROPOSAL.id);
     });
 
-    it('shows accept and dismiss instead of remove', () => {
+    it('shows dismiss in place of remove', () => {
       renderProposal();
 
-      expect(screen.queryByRole('button', { name: 'Remove waypoint' })).not.toBeInTheDocument();
+      expect(
+        screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Dismiss waypoint', 'Accept waypoint', 'Remove point', 'Clear selection']);
     });
 
     it('speaks the app language', () => {
@@ -291,11 +293,21 @@ describe('SidePanel', () => {
       expect(screen.getByRole('button', { name: 'Descartar waypoint' })).toBeInTheDocument();
     });
 
-    it('has no accept button for a confirmed waypoint', () => {
-      const withRoute = setWaypoint(route(), { control: MADRID.id, offset: 1 }, W1);
-      renderPanel(SELECTED_MIDDLE, { withRoute });
+    it.each([
+      { case: 'a confirmed waypoint', withRoute: setWaypoint(route(), MIDDLE_REF, W1) },
+      { case: 'a plain point', withRoute: route() },
+    ])('cannot accept $case, and says why', async ({ withRoute }) => {
+      const { onAcceptWaypoint } = renderPanel(SELECTED_MIDDLE, { withRoute });
+      const button = screen.getByRole('button', { name: 'Accept waypoint' });
 
-      expect(screen.queryByRole('button', { name: 'Accept waypoint' })).not.toBeInTheDocument();
+      fireEvent.click(button);
+      fireEvent.focus(button);
+
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(onAcceptWaypoint).not.toHaveBeenCalled();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Only a proposed waypoint can be accepted.',
+      );
     });
   });
 });

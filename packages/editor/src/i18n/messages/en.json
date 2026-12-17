@@ -52,14 +52,11 @@
     }
   },
   "sidePanel": {
-    "hint": "Click the map to add a control point.",
-    "controlPoint": "Control point {number} of {total}",
-    "routePoint": "Route point between control points {from} and {to}",
+    "selectPointFirst": "Select a point first.",
     "setWaypoint": "Make waypoint",
     "removeWaypoint": "Remove waypoint",
     "endsAreWaypoints": "The start and the finish are always waypoints.",
-    "removeControlPoint": "Remove point",
-    "removeRoutePoint": "Remove point",
+    "removePoint": "Remove point",
     "clearSelection": "Clear selection",
     "review": {
       "title": "This waypoint moved",
@@ -68,7 +65,8 @@
     },
     "proposal": {
       "accept": "Accept waypoint",
-      "dismiss": "Dismiss waypoint"
+      "dismiss": "Dismiss waypoint",
+      "none": "Only a proposed waypoint can be accepted."
     }
   },
   "routeFailures": {

@@ -218,12 +218,14 @@ describe('App', () => {
     expect(selectedFlags()).toEqual([true]);
   });
 
-  it('shows the selected point in the side panel', () => {
+  it('enables the side panel actions when a point is selected', () => {
     renderWithPoints([-3.7, 40.4], [-3.6, 40.5]);
+    const removePoint = screen.getByRole('button', { name: 'Remove point' });
+    expect(removePoint).toHaveAttribute('aria-disabled', 'true');
 
     clickMarker(0);
 
-    expect(screen.getByRole('heading', { name: 'Control point 1 of 2' })).toBeInTheDocument();
+    expect(removePoint).not.toHaveAttribute('aria-disabled');
   });
 
   it('makes the first and last points waypoints, moving the last one as points are added', () => {
@@ -324,7 +326,11 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
     expect(FakeMarker.placed().map((marker) => marker.lngLat)).toEqual([[-3.6, 40.5]]);
-    expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+    // Nothing is selected any more.
+    expect(screen.getByRole('button', { name: 'Remove point' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each(['Delete', 'Backspace'])('removes the selected point with %s', (key) => {
@@ -750,7 +756,11 @@ describe('App', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove point' }));
 
       expect(pointProperties()).toEqual([]);
-      expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
+      // Nothing is selected any more.
+      expect(screen.getByRole('button', { name: 'Remove point' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
       expect(map?.getSource('map-view-lines')?.data).toMatchObject({
         features: [{ properties: { dashed: false } }],
       });
@@ -897,8 +907,8 @@ describe('App', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
 
-      expect(screen.getByText('Control point 2 of 2')).toBeInTheDocument();
       expect(finish).toHaveAttribute('aria-selected', 'true');
+      expect(selectedFlags()).toEqual([false, true]);
     } finally {
       vi.useRealTimers();
     }

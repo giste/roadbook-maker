@@ -111,11 +111,22 @@ export function App() {
         <AppHeader onOpened={handleRoadbookOpened} onOpenFailed={setOpenError} />
       </AppShell.Header>
       <AppShell.Navbar p="md">
-        {/* The selection on top, as tall as its content up to half the panel, scrolling
-            on its own past that. The waypoint list takes the rest and scrolls on its own,
-            so a long list never pushes the selection out of view. */}
+        {/* The toolbar of the selected point on top, first so alerts never push it down,
+            then the alerts; as tall as its content up to half the panel, scrolling on its
+            own past that. The waypoint list takes the rest and scrolls on its own, so a
+            long list never pushes the toolbar out of view. */}
         <AppShell.Section component={ScrollArea.Autosize} mah="50%">
           <Stack>
+            <SidePanel
+              route={route}
+              selection={selection}
+              onRemovePoint={removeOrAsk}
+              onClearSelection={clearSelection}
+              onSetWaypoint={setWaypoint}
+              onRemoveWaypoint={removeWaypoint}
+              onMarkReviewed={markWaypointReviewed}
+              onAcceptWaypoint={acceptWaypoint}
+            />
             <OpenRoadbookAlert
               error={openError}
               onClose={() => {
@@ -124,19 +135,6 @@ export function App() {
             />
             <DroppedWaypointsAlert count={droppedCount} onClose={clearDroppedCount} />
             <RouteFailures controlPoints={controlPoints} failures={routingFailures} />
-            <SidePanel
-              route={route}
-              selection={selection}
-              onRemoveControlPoint={(id) => {
-                removeOrAsk({ control: id, offset: 0 });
-              }}
-              onRemoveRoutePoint={removeOrAsk}
-              onClearSelection={clearSelection}
-              onSetWaypoint={setWaypoint}
-              onRemoveWaypoint={removeWaypoint}
-              onMarkReviewed={markWaypointReviewed}
-              onAcceptWaypoint={acceptWaypoint}
-            />
           </Stack>
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} mt="md">
