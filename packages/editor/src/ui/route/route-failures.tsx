@@ -6,7 +6,7 @@ import type { ControlPoint } from '@roadbook-maker/core';
 import { useTranslations } from 'use-intl';
 
 import { ToneAlert } from '../tone-alert';
-import type { SegmentFailure } from './use-segment-routing';
+import type { SegmentFailure } from '../../application/segment-routing';
 
 /** Props of {@link RouteFailures}. */
 export interface RouteFailuresProps {
