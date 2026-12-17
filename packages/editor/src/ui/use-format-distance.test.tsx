@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import type { AppLocale } from '../i18n/locales';
 import { useFormatDistance } from './use-format-distance';
 
-/** The distance formatter of `locale`. */
-function formatterIn(locale: AppLocale) {
+/** The distance formatter of `locale`, with the unit unless `unit` is `false`. */
+function formatterIn(locale: AppLocale, unit?: boolean) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
       <IntlProvider locale={locale} messages={{}}>
@@ -18,7 +18,7 @@ function formatterIn(locale: AppLocale) {
       </IntlProvider>
     );
   }
-  return renderHook(() => useFormatDistance(), { wrapper }).result.current;
+  return renderHook(() => useFormatDistance({ unit }), { wrapper }).result.current;
 }
 
 describe('useFormatDistance', () => {
@@ -37,5 +37,10 @@ describe('useFormatDistance', () => {
 
   it('formats in the app language', () => {
     expect(formatterIn('es')(1234)).toBe('1,23 km');
+  });
+
+  it('leaves out the unit and the thousands separators when asked', () => {
+    expect(formatterIn('en', false)(1234567)).toBe('1234.56');
+    expect(formatterIn('es', false)(1234567)).toBe('1234,56');
   });
 });

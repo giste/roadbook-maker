@@ -97,9 +97,13 @@
     "close": "Close"
   },
   "roadbook": {
+    "total": "Total",
+    "fromPrevious": "From previous",
+    "calculating": "Calculating…",
+    "select": "Select waypoint {number}",
+    "needsReview": "Needs review",
     "tulip": {
-      "label": "Tulip of waypoint {number}",
-      "calculating": "Calculating…"
+      "label": "Tulip of waypoint {number}"
     }
   },
   "waypointList": {

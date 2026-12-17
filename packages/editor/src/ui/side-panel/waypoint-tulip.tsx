@@ -23,7 +23,7 @@ export interface WaypointTulipProps {
  * known yet it says so, in the same space, so the rows do not change height.
  */
 export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
-  const t = useTranslations('roadbook.tulip');
+  const t = useTranslations('roadbook');
   // Konva draws on a canvas, which cannot read CSS variables: it needs the colour itself.
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: false });
   const ink = (scheme === 'dark' ? DARK_COLOR_SCHEME : LIGHT_COLOR_SCHEME).onSurface;
@@ -41,7 +41,7 @@ export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
 
   return (
     // The canvas has no text, so the box tells assistive technology what it shows.
-    <Box w={width} h={height} role="img" aria-label={t('label', { number })}>
+    <Box w={width} h={height} role="img" aria-label={t('tulip.label', { number })}>
       <TulipView tulip={defaultTulip(turn)} width={width} color={ink} />
     </Box>
   );

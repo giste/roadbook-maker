@@ -8,14 +8,18 @@ import { useFormatter } from 'use-intl';
  * the app language: `1.23 km` in English, `1,23 km` in Spanish. Two decimals are a hundredth
  * of a kilometre, the step of a rally odometer. Like an odometer, it rounds down: it shows
  * a hundredth only once it has been covered.
+ *
+ * @param options - `unit: false` leaves out the unit and the thousands separators (`1234.56`),
+ *   as a roadbook's narrow distance boxes show them.
  */
-export function useFormatDistance(): (metres: number) => string {
+export function useFormatDistance({ unit = true }: { unit?: boolean } = {}): (
+  metres: number,
+) => string {
   const format = useFormatter();
   return (metres) =>
     // Floored here, in whole tens of metres: the formatter would round to the nearest.
     format.number(Math.floor(metres / 10) / 100, {
-      style: 'unit',
-      unit: 'kilometer',
+      ...(unit ? { style: 'unit', unit: 'kilometer' } : { useGrouping: false }),
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
