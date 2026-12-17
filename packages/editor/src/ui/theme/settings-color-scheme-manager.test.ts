@@ -37,7 +37,7 @@ describe('settingsColorSchemeManager', () => {
     const onUpdate = vi.fn();
     manager.subscribe(onUpdate);
 
-    store.getState().setColorScheme('light');
+    store.getState().setSetting('colorScheme', 'light');
 
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith('light');
   });
@@ -47,7 +47,7 @@ describe('settingsColorSchemeManager', () => {
     const onUpdate = vi.fn();
     manager.subscribe(onUpdate);
 
-    store.getState().setColorScheme('dark');
+    store.getState().setSetting('colorScheme', 'dark');
 
     expect(onUpdate).not.toHaveBeenCalled();
   });
@@ -58,7 +58,7 @@ describe('settingsColorSchemeManager', () => {
     manager.subscribe(onUpdate);
     manager.unsubscribe();
 
-    store.getState().setColorScheme('light');
+    store.getState().setSetting('colorScheme', 'light');
 
     expect(onUpdate).not.toHaveBeenCalled();
   });

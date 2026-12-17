@@ -25,7 +25,7 @@ describe('useSettingsStore', () => {
     expect(screen.getByText('Scheme: auto')).toBeInTheDocument();
 
     act(() => {
-      store.getState().setColorScheme('dark');
+      store.getState().setSetting('colorScheme', 'dark');
     });
 
     expect(screen.getByText('Scheme: dark')).toBeInTheDocument();

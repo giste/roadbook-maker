@@ -6,8 +6,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type {
   AppSettings,
-  ColorSchemeSetting,
-  MapThemeSetting,
+  SettingName,
   SettingsStorage,
   SettingsStorageError,
 } from '../ports/settings-storage';
@@ -18,19 +17,17 @@ export interface SettingsState {
   readonly settings: AppSettings;
 
   /**
-   * Changes the colour scheme and saves the settings. The app uses the new scheme even when
-   * saving fails: it only is not remembered for the next visit.
+   * Changes one setting and saves the settings. The app uses the new value even when saving
+   * fails: it only is not remembered for the next visit.
    *
+   * @param name - The setting, for example `'colorScheme'`.
+   * @param value - Its new value: one of the setting's options, checked by its type.
    * @returns `ok` once saved, or why the settings could not be saved.
    */
-  readonly setColorScheme: (colorScheme: ColorSchemeSetting) => Result<void, SettingsStorageError>;
-
-  /**
-   * Changes the map theme and saves the settings, as {@link SettingsState.setColorScheme}.
-   *
-   * @returns `ok` once saved, or why the settings could not be saved.
-   */
-  readonly setMapTheme: (mapTheme: MapThemeSetting) => Result<void, SettingsStorageError>;
+  readonly setSetting: <Name extends SettingName>(
+    name: Name,
+    value: AppSettings[Name],
+  ) => Result<void, SettingsStorageError>;
 }
 
 /**
@@ -39,17 +36,11 @@ export interface SettingsState {
  * @param storage - Where the settings are read from now and saved to on every change.
  */
 export function createSettingsStore(storage: SettingsStorage): StoreApi<SettingsState> {
-  return createStore<SettingsState>()((set, get) => {
-    /** Changes some settings at once, then saves them all. */
-    function update(change: Partial<AppSettings>): Result<void, SettingsStorageError> {
-      set((state) => ({ settings: { ...state.settings, ...change } }));
+  return createStore<SettingsState>()((set, get) => ({
+    settings: storage.load(),
+    setSetting: (name, value) => {
+      set((state) => ({ settings: { ...state.settings, [name]: value } }));
       return storage.save(get().settings);
-    }
-
-    return {
-      settings: storage.load(),
-      setColorScheme: (colorScheme) => update({ colorScheme }),
-      setMapTheme: (mapTheme) => update({ mapTheme }),
-    };
-  });
+    },
+  }));
 }

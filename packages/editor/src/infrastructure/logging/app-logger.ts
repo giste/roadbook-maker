@@ -5,6 +5,8 @@
 
 import { createConsoleLogger, type Logger, type LogLevel } from '@giste/logger';
 
+import { readEntry } from '../storage/safe-storage';
+
 /**
  * The localStorage entry that turns on debug logging in the production build. To turn it
  * on, run `localStorage.setItem('roadbook-maker.debug', 'true')` in the browser console and
@@ -39,11 +41,7 @@ export function chooseLogLevel(options: {
 export function isDebugEnabled(
   getStorage: () => Pick<Storage, 'getItem'> = () => localStorage,
 ): boolean {
-  try {
-    return getStorage().getItem(DEBUG_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
+  return readEntry(getStorage, DEBUG_STORAGE_KEY) === 'true';
 }
 
 /**

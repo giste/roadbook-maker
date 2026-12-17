@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { err, ok, type Result } from '@roadbook-maker/core';
+import type { Result } from '@roadbook-maker/core';
 
 import type { ApiKeyStorage, KeyStorageError } from '../../ports/api-key-storage';
 import type { RoutingProviderId } from '../../routing/routing-providers';
+import { readEntry, writeEntries } from './safe-storage';
 
 /**
  * The name of the browser storage entry that holds a provider's API key, one per provider.
@@ -48,15 +49,9 @@ export function loadKey(
   getStorage: GetStorage = browserStorage,
 ): string | null {
   const entry = apiKeyStorageKey(providerId);
-  for (const kind of ['local', 'session'] as const) {
-    try {
-      const key = getStorage(kind).getItem(entry);
-      if (key !== null) return key;
-    } catch {
-      // This storage cannot be read: try the next one.
-    }
-  }
-  return null;
+  return (
+    readEntry(() => getStorage('local'), entry) ?? readEntry(() => getStorage('session'), entry)
+  );
 }
 
 /**
@@ -80,13 +75,10 @@ export function saveKey(
   const target: StorageKind = remember ? 'local' : 'session';
   const other: StorageKind = remember ? 'session' : 'local';
   const entry = apiKeyStorageKey(providerId);
-  try {
+  return writeEntries(() => {
     getStorage(other).removeItem(entry);
     getStorage(target).setItem(entry, key);
-    return ok(undefined);
-  } catch {
-    return err({ kind: 'storageUnavailable' });
-  }
+  });
 }
 
 /**
@@ -101,13 +93,10 @@ export function clearKey(
   getStorage: GetStorage = browserStorage,
 ): Result<void, KeyStorageError> {
   const entry = apiKeyStorageKey(providerId);
-  try {
+  return writeEntries(() => {
     getStorage('local').removeItem(entry);
     getStorage('session').removeItem(entry);
-    return ok(undefined);
-  } catch {
-    return err({ kind: 'storageUnavailable' });
-  }
+  });
 }
 
 /**

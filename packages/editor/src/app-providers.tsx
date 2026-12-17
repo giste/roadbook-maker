@@ -62,7 +62,7 @@ export function AppProviders({ dependencies, children }: AppProvidersProps) {
   } = dependencies;
   return (
     <LoggerProvider logger={logger}>
-      <I18nProvider locale={locale}>
+      <I18nProvider locale={locale} logger={logger}>
         <SettingsStoreProvider store={settingsStore}>
           <ThemeProvider>
             <ApiKeyProvider storage={apiKeyStorage}>

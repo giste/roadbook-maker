@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { RoutingError } from '../../routing/routing-service';
 import { renderWithProviders } from '../../test/render';
 import { RouteFailures } from './route-failures';
-import type { SegmentFailure } from './use-segment-routing';
+import type { SegmentFailure } from '../../application/segment-routing';
 
 /** A valid point for the tests. */
 function at(lon: number, lat: number): GeoPoint {

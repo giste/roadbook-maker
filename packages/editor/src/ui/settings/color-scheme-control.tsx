@@ -4,7 +4,7 @@
 import { type Icon, IconDeviceDesktop, IconMoon, IconSun } from '@tabler/icons-react';
 import { useTranslations } from 'use-intl';
 
-import { COLOR_SCHEME_SETTINGS, type ColorSchemeSetting } from '../../ports/settings-storage';
+import { type ColorSchemeSetting, SETTING_OPTIONS } from '../../ports/settings-storage';
 import { useSettingsStore } from '../../state/settings-store-context';
 import { IconChoiceSetting } from './icon-choice-setting';
 
@@ -22,19 +22,19 @@ const SCHEME_ICONS: Record<ColorSchemeSetting, Icon> = {
 export function ColorSchemeControl() {
   const t = useTranslations('settings.appearance.appTheme');
   const colorScheme = useSettingsStore((state) => state.settings.colorScheme);
-  const setColorScheme = useSettingsStore((state) => state.setColorScheme);
+  const setSetting = useSettingsStore((state) => state.setSetting);
 
   return (
     <IconChoiceSetting
       label={t('label')}
       description={t('description')}
-      options={COLOR_SCHEME_SETTINGS.map((scheme) => ({
+      options={SETTING_OPTIONS.colorScheme.map((scheme) => ({
         value: scheme,
         icon: SCHEME_ICONS[scheme],
         name: t(scheme),
       }))}
       value={colorScheme}
-      onChange={setColorScheme}
+      onChange={(scheme) => setSetting('colorScheme', scheme)}
       saveFailedMessage={t('saveFailed')}
     />
   );

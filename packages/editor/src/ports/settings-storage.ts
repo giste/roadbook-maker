@@ -4,30 +4,36 @@
 import type { Result } from '@roadbook-maker/core';
 
 /**
- * The colour schemes the user can choose: always light, always dark, or `auto` to follow
- * the system setting. The same values as Mantine's color schemes.
+ * Every setting the user can choose (AGENTS.md §7.2), with the values it may have. The
+ * types below come from this table, and the storage reads every setting in it. A new
+ * setting is a new entry here and its default in {@link DEFAULT_SETTINGS}.
  */
-export const COLOR_SCHEME_SETTINGS = ['light', 'dark', 'auto'] as const;
+export const SETTING_OPTIONS = {
+  /**
+   * The app's colour scheme: always light, always dark, or `auto` to follow the system
+   * setting. The same values as Mantine's color schemes.
+   */
+  colorScheme: ['light', 'dark', 'auto'],
+  /**
+   * Whether the map is drawn light or dark: always light, always dark, or `app` to follow
+   * the app's colour scheme, as it is shown (light or dark).
+   */
+  mapTheme: ['light', 'dark', 'app'],
+} as const;
 
-/** One of {@link COLOR_SCHEME_SETTINGS}. */
-export type ColorSchemeSetting = (typeof COLOR_SCHEME_SETTINGS)[number];
+/** The name of a setting: a key of {@link SETTING_OPTIONS}. */
+export type SettingName = keyof typeof SETTING_OPTIONS;
 
-/**
- * The map themes the user can choose: always light, always dark, or `app` to follow the
- * app's colour scheme, as it is shown (light or dark).
- */
-export const MAP_THEME_SETTINGS = ['light', 'dark', 'app'] as const;
+/** The user's settings: one of its options for each setting of {@link SETTING_OPTIONS}. */
+export type AppSettings = {
+  readonly [Name in SettingName]: (typeof SETTING_OPTIONS)[Name][number];
+};
 
-/** One of {@link MAP_THEME_SETTINGS}. */
-export type MapThemeSetting = (typeof MAP_THEME_SETTINGS)[number];
+/** A value of the `colorScheme` setting. */
+export type ColorSchemeSetting = AppSettings['colorScheme'];
 
-/** The user's settings (AGENTS.md §7.2). Each one has a default in {@link DEFAULT_SETTINGS}. */
-export interface AppSettings {
-  /** The app's colour scheme. */
-  readonly colorScheme: ColorSchemeSetting;
-  /** Whether the map is drawn light or dark. */
-  readonly mapTheme: MapThemeSetting;
-}
+/** A value of the `mapTheme` setting. */
+export type MapThemeSetting = AppSettings['mapTheme'];
 
 /** The settings the app uses until the user changes them. */
 export const DEFAULT_SETTINGS: AppSettings = {
