@@ -26,6 +26,6 @@ export function turnInDegrees(previous: GeoPoint, current: GeoPoint, next: GeoPo
  * The compass direction from one point to another, in degrees clockwise from north, between
  * -180 and 180. Turf takes `[lon, lat]` positions, so the points are converted here.
  */
-function bearingInDegrees(from: GeoPoint, to: GeoPoint): number {
+export function bearingInDegrees(from: GeoPoint, to: GeoPoint): number {
   return bearing([from.lon, from.lat], [to.lon, to.lat]);
 }

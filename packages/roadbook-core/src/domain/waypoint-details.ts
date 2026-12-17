@@ -3,7 +3,7 @@
 
 import { distanceInMetres } from './geo-distance';
 import { type GeoPoint, isSamePosition } from './geo-point';
-import { turnInDegrees } from './geo-turn';
+import { bearingInDegrees, turnInDegrees } from './geo-turn';
 import { innerPoints, linePositions, type Route, type Segment } from './route';
 import type { RoutePointRef } from './route-waypoints';
 import type { Waypoint } from './waypoint';
@@ -35,6 +35,19 @@ export interface WaypointDetails {
    * route, which have only one way. `undefined` while a segment next to it needs routing.
    */
   readonly turn: number | undefined;
+  /**
+   * The compass direction of the way in, as the route arrives at the waypoint, in degrees
+   * clockwise from north, above -180 and up to 180. A segment that needs routing counts as
+   * the straight line between its control points. `undefined` at the first waypoint, which
+   * has no way in.
+   */
+  readonly inBearing: number | undefined;
+  /**
+   * The compass direction of the way out, as the route leaves the waypoint: a roadbook's
+   * CAP. In degrees as {@link inBearing}, and measured the same way. `undefined` at the last
+   * waypoint, which has no way out.
+   */
+  readonly outBearing: number | undefined;
 }
 
 /**
@@ -68,6 +81,8 @@ export function waypointDetails(route: Route): WaypointDetails[] {
       fromPrevious: odometerFromPrevious(stop, total, previous),
       total,
       turn: stop.turn,
+      inBearing: stop.inBearing,
+      outBearing: stop.outBearing,
     });
   }
   return result;
@@ -79,6 +94,8 @@ interface WaypointStop {
   readonly at: RoutePointRef;
   readonly position: GeoPoint;
   readonly turn: number | undefined;
+  readonly inBearing: number | undefined;
+  readonly outBearing: number | undefined;
   /** Metres from the start, or `undefined` if a segment before it needs routing. */
   readonly fromStart: number | undefined;
   /** Metres from the previous waypoint, or `undefined` if a segment in between needs routing. */
@@ -111,6 +128,7 @@ function waypointStops(route: Route): WaypointStop[] {
         at: { control: controlPoint.id, offset: 0 },
         position: controlPoint.position,
         turn: turnBetweenSegments(route.segments[i - 1], segment),
+        ...bearingsBetween(segmentPositions(route, i - 1) ?? [], segmentPositions(route, i) ?? []),
       });
     }
     if (segment === undefined) return;
@@ -134,11 +152,14 @@ function waypointStops(route: Route): WaypointStop[] {
       // Point `index` of the line is inner point `index - 1`; the last point is none.
       const waypoint = inner[index - 1]?.waypoint;
       if (waypoint !== undefined) {
+        const wayIn = positions.slice(0, index + 1);
+        const wayOut = positions.slice(index);
         stopAt({
           waypoint,
           at: { control: controlPoint.id, offset: index },
           position,
-          turn: turnBetween(positions.slice(0, index + 1), positions.slice(index)),
+          turn: turnBetween(wayIn, wayOut),
+          ...bearingsBetween(wayIn, wayOut),
         });
       }
     }
@@ -175,19 +196,67 @@ function turnBetweenSegments(
 }
 
 /**
+ * The positions of segment `index` of `route`: its line, or, while it needs routing, the
+ * straight line between its control points. `undefined` if there is no such segment.
+ */
+function segmentPositions(route: Route, index: number): readonly GeoPoint[] | undefined {
+  const segment = route.segments[index];
+  if (segment === undefined) return undefined;
+  if (segment.line !== null) return linePositions(segment);
+  const from = route.controlPoints[index];
+  const to = route.controlPoints[index + 1];
+  return from === undefined || to === undefined ? undefined : [from.position, to.position];
+}
+
+/** The points around a waypoint, where the lines `wayIn` and `wayOut` meet. */
+interface Neighbours {
+  /** The last point of the way in that is not at the waypoint, if any. */
+  readonly previous: GeoPoint | undefined;
+  /** Where the lines meet: the end of the way in, or the start of the way out. */
+  readonly current: GeoPoint | undefined;
+  /** The first point of the way out that is not at the waypoint, if any. */
+  readonly next: GeoPoint | undefined;
+}
+
+/**
+ * The points around the waypoint where the line `wayIn` ends and the line `wayOut` starts.
+ * It uses the points where the lines meet, not the control point, which can be off the road.
+ * Points at that same position give no direction, so it looks past them.
+ */
+function neighbours(wayIn: readonly GeoPoint[], wayOut: readonly GeoPoint[]): Neighbours {
+  const current = wayIn.at(-1) ?? wayOut[0];
+  if (current === undefined) return { previous: undefined, current, next: undefined };
+  const isElsewhere = (position: GeoPoint) => !isSamePosition(position, current);
+  return { previous: wayIn.findLast(isElsewhere), current, next: wayOut.find(isElsewhere) };
+}
+
+/**
  * The turn from the end of the line `wayIn` to the start of the line `wayOut`, which meet at
- * a waypoint. It uses the points where the lines meet, not the control point, which can be
- * off the road. Points at that same position give no direction, so it looks past them; if
- * there are no others, the turn is 0.
+ * a waypoint (see {@link neighbours}). With no point before or after it, the turn is 0.
  */
 function turnBetween(wayIn: readonly GeoPoint[], wayOut: readonly GeoPoint[]): number {
-  const current = wayIn.at(-1);
-  if (current === undefined) return 0;
-  const isElsewhere = (position: GeoPoint) => !isSamePosition(position, current);
-  const previous = wayIn.findLast(isElsewhere);
-  const next = wayOut.find(isElsewhere);
-  if (previous === undefined || next === undefined) return 0;
+  const { previous, current, next } = neighbours(wayIn, wayOut);
+  if (previous === undefined || current === undefined || next === undefined) return 0;
   return turnInDegrees(previous, current, next);
+}
+
+/**
+ * The compass directions of the way in and the way out at the waypoint where `wayIn` meets
+ * `wayOut` (see {@link neighbours}). Each is `undefined` when there is no point on its side.
+ */
+function bearingsBetween(
+  wayIn: readonly GeoPoint[],
+  wayOut: readonly GeoPoint[],
+): Pick<WaypointStop, 'inBearing' | 'outBearing'> {
+  const { previous, current, next } = neighbours(wayIn, wayOut);
+  return {
+    inBearing:
+      previous === undefined || current === undefined
+        ? undefined
+        : bearingInDegrees(previous, current),
+    outBearing:
+      next === undefined || current === undefined ? undefined : bearingInDegrees(current, next),
+  };
 }
 
 /**

@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 
 import { useRouteStore } from './state/route-store-context';
 import { AppHeader } from './ui/app-header';
+import type { MapFocusPoint } from './ui/map/map-types';
 import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
 import type { OpenRoadbookError } from './ui/roadbook-file/roadbook-file-actions';
 import { ConfirmRemovePointModal } from './ui/route/confirm-remove-point-modal';
@@ -34,6 +35,23 @@ const HEADER_HEIGHT = 56;
 const SIDE_PANEL_WIDTH = 360;
 
 /**
+ * The zoom a double-clicked waypoint is shown at, at least: street level, where junctions
+ * and roundabouts are clear enough to draw its tulip.
+ */
+const WAYPOINT_ZOOM = 18;
+
+/**
+ * Where the map moves to show a waypoint: centred on it, and turned so its way in comes from
+ * the bottom (the way out at the first waypoint, which has none), at `minZoom` at least.
+ */
+function waypointFocus(
+  { position, inBearing, outBearing }: WaypointDetails,
+  minZoom?: number,
+): MapFocusPoint {
+  return { position, bearing: inBearing ?? outBearing, minZoom };
+}
+
+/**
  * The root component of the editor: a title bar, with the buttons to open and save the
  * roadbook and the settings button, a side panel on the left, and the map, which fills the
  * rest of the window. Opening a file clears the selection and moves the map to its route; a
@@ -43,7 +61,8 @@ const SIDE_PANEL_WIDTH = 360;
  * the new end when a point is added or removed).
  *
  * What the user does on the map is in {@link RouteMap}. Picking a waypoint in the side
- * panel's list selects its point too. Escape clears the selection too. The side panel shows the
+ * panel's list selects its point too, and shows it on the map, turned so its way in comes
+ * from the bottom; double-clicking it also zooms in. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
  * made or accepted, or if the route next to it has changes made by hand.
  */
@@ -68,6 +87,8 @@ export function App() {
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
   const [focusBounds, setFocusBounds] = useState<LngLatBoundsLike | undefined>(undefined);
+  // The point the map moves to: the last waypoint picked in the list, a new object each time.
+  const [focusPoint, setFocusPoint] = useState<MapFocusPoint | undefined>(undefined);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown in alerts over the map.
   const routingFailures = useSegmentRouting(route, applyRouting);
@@ -86,9 +107,17 @@ export function App() {
     ['Backspace', removeSelected],
   ]);
 
-  // Picking a waypoint in the list selects its point, as a click on the map does.
-  function handleWaypointSelect({ at, position }: WaypointDetails) {
-    select({ at, position });
+  // Picking a waypoint in the list selects its point, as a click on the map does, and shows
+  // it on the map.
+  function handleWaypointSelect(waypoint: WaypointDetails) {
+    select({ at: waypoint.at, position: waypoint.position });
+    setFocusPoint(waypointFocus(waypoint));
+  }
+
+  // A double-click in the list, after the two clicks that selected it: closer, to see how
+  // to draw its tulip.
+  function handleWaypointZoomIn(waypoint: WaypointDetails) {
+    setFocusPoint(waypointFocus(waypoint, WAYPOINT_ZOOM));
   }
 
   // The selection was about the route that was replaced. The map moves to the new route,
@@ -131,6 +160,7 @@ export function App() {
             waypoints={waypoints}
             selection={selection}
             onSelect={handleWaypointSelect}
+            onZoomIn={handleWaypointZoomIn}
           />
         </AppShell.Section>
       </AppShell.Navbar>
@@ -138,7 +168,7 @@ export function App() {
           header and beside the panel, so the map fills exactly the space left. */}
       <AppShell.Main h="100dvh">
         <Box pos="relative" h="100%">
-          <RouteMap selection={routeSelection} focusBounds={focusBounds} />
+          <RouteMap selection={routeSelection} focusBounds={focusBounds} focusPoint={focusPoint} />
           {/* The alerts float over the map, so they never move the side panel. Top left:
               the zoom buttons are on the right. See .map-alerts in app.css. */}
           <Stack className="map-alerts" gap="xs">

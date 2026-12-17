@@ -914,6 +914,31 @@ describe('App', () => {
     }
   });
 
+  it('shows a waypoint picked in the list on the map, turned to its way in, and closer on a double-click', async () => {
+    try {
+      const { map } = await renderRoutedWithOnePoint();
+      if (map !== undefined) map.zoom = 12;
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
+
+      // The finish, reached heading north-east: that direction goes to the top of the map.
+      const centred = map?.easedTo.at(-1);
+      expect(centred).toMatchObject({ center: [-3.6, 40.5], zoom: undefined });
+      expect(centred?.bearing).toBeGreaterThan(0);
+      expect(centred?.bearing).toBeLessThan(90);
+
+      fireEvent.doubleClick(screen.getByRole('button', { name: 'Select waypoint 2' }));
+
+      expect(map?.easedTo.at(-1)).toMatchObject({
+        center: [-3.6, 40.5],
+        bearing: centred?.bearing,
+        zoom: 18,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says how many waypoints routing removed, until the user closes it', async () => {
     try {
       const { map, routingServices } = await renderRoutedWithOnePoint();

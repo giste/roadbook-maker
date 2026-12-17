@@ -137,6 +137,89 @@ describe('MapView', () => {
     expect(FakeMapLibreMap.instances[0]?.fittedBounds).toEqual([]);
   });
 
+  describe('focusPoint', () => {
+    const MADRID = at(-3.7, 40.4);
+
+    it('centres the point once the map has loaded, keeping rotation and zoom', () => {
+      renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          focusPoint={{ position: MADRID }}
+        />,
+      );
+      const map = FakeMapLibreMap.instances[0];
+      expect(map?.easedTo).toEqual([]);
+
+      loadMap();
+
+      expect(map?.easedTo).toEqual([{ center: [-3.7, 40.4], bearing: undefined, zoom: undefined }]);
+    });
+
+    it('turns the map to the bearing', () => {
+      renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          focusPoint={{ position: MADRID, bearing: -90 }}
+        />,
+      );
+
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.easedTo[0]?.bearing).toBe(-90);
+    });
+
+    it.each([
+      { case: 'zooms in to minZoom from further out', current: 12, expected: 17 },
+      { case: 'keeps a closer zoom', current: 18, expected: 18 },
+    ])('$case', ({ current, expected }) => {
+      renderWithProviders(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          focusPoint={{ position: MADRID, minZoom: 17 }}
+        />,
+      );
+      const map = FakeMapLibreMap.instances[0];
+      if (map !== undefined) map.zoom = current;
+
+      loadMap();
+
+      expect(map?.easedTo[0]?.zoom).toBe(expected);
+    });
+
+    it('moves again to each new focusPoint, keeping the same map', () => {
+      const focus = { position: MADRID };
+      const { rerender } = renderWithProviders(
+        <MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusPoint={focus} />,
+      );
+      loadMap();
+
+      // The same object: the map stays where the user moved it.
+      rerender(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} focusPoint={focus} />);
+      // A new object, even with the same point: the map moves again.
+      rerender(
+        <MapView
+          baseMap={DEFAULT_BASE_MAP}
+          initialBounds={BOUNDS}
+          focusPoint={{ position: MADRID }}
+        />,
+      );
+
+      expect(FakeMapLibreMap.instances).toHaveLength(1);
+      expect(FakeMapLibreMap.instances[0]?.easedTo).toHaveLength(2);
+    });
+
+    it('does not move without focusPoint', () => {
+      renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
+
+      loadMap();
+
+      expect(FakeMapLibreMap.instances[0]?.easedTo).toEqual([]);
+    });
+  });
+
   it('adds the navigation control at the top right', () => {
     renderWithProviders(<MapView baseMap={DEFAULT_BASE_MAP} initialBounds={BOUNDS} />);
 

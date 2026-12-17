@@ -43,3 +43,22 @@ export interface MapPoint {
   /** How it is drawn if it is emphasized; ignored otherwise. */
   readonly variant?: MapVariant;
 }
+
+/**
+ * A place for the map to move to: its centre, and optionally a rotation and a closest zoom.
+ * What is not given stays as the user left it.
+ */
+export interface MapFocusPoint {
+  /** The new centre of the map. */
+  readonly position: GeoPoint;
+  /**
+   * The compass direction to show at the top of the map, in degrees clockwise from north.
+   * The rotation does not change if absent.
+   */
+  readonly bearing?: number;
+  /**
+   * The zoom to show at least: the map zooms in to it if it is further out, and stays as it
+   * is if it is closer. The zoom does not change if absent.
+   */
+  readonly minZoom?: number;
+}

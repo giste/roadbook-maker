@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads, adjust its line by hand, mark waypoints on it or accept those proposed at its turns, see the distances and the turn at each waypoint, and save the roadbook as a JSON file to open it again later.
+Early development. You can draw a route that follows roads, adjust its line by hand, mark waypoints on it or accept those proposed at its turns, see the distances and the turn at each waypoint, show a waypoint on the map turned the way the route arrives at it, and save the roadbook as a JSON file to open it again later.
 
 ## Roadmap
 
@@ -34,6 +34,7 @@ After the MVP:
 - [x] **9.** Map theme: a dark base map (OpenFreeMap Fiord) and route colours to match, chosen in the settings: light, dark or the same as the app.
 - [x] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
 - [x] **11.** Edit the points of a calculated route, for example to add a roundabout the road data lacks: double-click the line to insert a point, drag a point to move it, delete it from the side panel. Moving a control point next to an edited segment asks before calculating it again, because that discards the edits.
+- [x] **12.** Show a waypoint on the map from the list: a click centres the map on it and turns it so the way in comes from the bottom, keeping the zoom; a double-click also zooms in, to see how to draw its tulip.
 
 Later: satellite base maps, tulip editor, PDF and GPX export, offline use (PWA).
 

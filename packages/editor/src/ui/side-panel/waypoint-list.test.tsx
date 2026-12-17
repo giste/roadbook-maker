@@ -30,6 +30,8 @@ const START: WaypointDetails = {
   fromPrevious: 0,
   total: 0,
   turn: 0,
+  inBearing: undefined,
+  outBearing: 45,
 };
 const MIDDLE: WaypointDetails = {
   waypoint: createWaypoint(waypointId('middle'), { status: 'needsReview' }),
@@ -38,6 +40,8 @@ const MIDDLE: WaypointDetails = {
   fromPrevious: 1234,
   total: 1234,
   turn: 90,
+  inBearing: 45,
+  outBearing: 135,
 };
 const PROPOSED: WaypointDetails = {
   waypoint: createWaypoint(waypointId('proposed'), { status: 'proposed' }),
@@ -46,17 +50,25 @@ const PROPOSED: WaypointDetails = {
   fromPrevious: 2000,
   total: undefined,
   turn: undefined,
+  inBearing: 135,
+  outBearing: undefined,
 };
 const WAYPOINTS = [START, MIDDLE, PROPOSED];
 
-/** Renders the list of WAYPOINTS with `selection`, and returns the select callback. */
+/** Renders the list of WAYPOINTS with `selection`, and returns its callbacks. */
 function renderList(selection: Selection = null, locale: 'en' | 'es' = 'en') {
   const onSelect = vi.fn();
+  const onZoomIn = vi.fn();
   renderWithProviders(
-    <WaypointList waypoints={WAYPOINTS} selection={selection} onSelect={onSelect} />,
+    <WaypointList
+      waypoints={WAYPOINTS}
+      selection={selection}
+      onSelect={onSelect}
+      onZoomIn={onZoomIn}
+    />,
     { locale },
   );
-  return onSelect;
+  return { onSelect, onZoomIn };
 }
 
 /** The texts of the cells of each body row. */
@@ -114,15 +126,26 @@ describe('WaypointList', () => {
   });
 
   it('calls onSelect with the waypoint whose row is clicked', () => {
-    const onSelect = renderList();
+    const { onSelect, onZoomIn } = renderList();
 
     fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
 
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(MIDDLE);
+    expect(onZoomIn).not.toHaveBeenCalled();
+  });
+
+  it('calls onZoomIn with the waypoint whose row is double-clicked', () => {
+    const { onZoomIn } = renderList();
+
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Select waypoint 3' }));
+
+    expect(onZoomIn).toHaveBeenCalledExactlyOnceWith(PROPOSED);
   });
 
   it('shows nothing with no waypoints', () => {
-    renderWithProviders(<WaypointList waypoints={[]} selection={null} onSelect={vi.fn()} />);
+    renderWithProviders(
+      <WaypointList waypoints={[]} selection={null} onSelect={vi.fn()} onZoomIn={vi.fn()} />,
+    );
 
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

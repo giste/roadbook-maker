@@ -18,6 +18,8 @@ export interface WaypointListProps {
   readonly selection: Selection;
   /** Called with a waypoint when the user picks its row. */
   readonly onSelect: (waypoint: WaypointDetails) => void;
+  /** Called with a waypoint when the user double-clicks its row, to see it closer. */
+  readonly onZoomIn: (waypoint: WaypointDetails) => void;
 }
 
 /**
@@ -25,9 +27,10 @@ export interface WaypointListProps {
  * start (total) and from the previous waypoint, and the turn, or "Calculating…" while a
  * segment they depend on is being routed. Proposed waypoints are dimmed, and those that need review have a
  * warning icon. The selected one is highlighted. Clicking a row, or its number button with
- * the keyboard, calls `onSelect`. Nothing is shown with no waypoints.
+ * the keyboard, calls `onSelect`; double-clicking a row also calls `onZoomIn`, after the two
+ * clicks it starts with. Nothing is shown with no waypoints.
  */
-export function WaypointList({ waypoints, selection, onSelect }: WaypointListProps) {
+export function WaypointList({ waypoints, selection, onSelect, onZoomIn }: WaypointListProps) {
   const t = useTranslations('waypointList');
   const formatDistance = useFormatDistance();
   const formatTurn = useFormatTurn();
@@ -65,6 +68,9 @@ export function WaypointList({ waypoints, selection, onSelect }: WaypointListPro
                 style={{ cursor: 'pointer' }}
                 onClick={() => {
                   onSelect(entry);
+                }}
+                onDoubleClick={() => {
+                  onZoomIn(entry);
                 }}
               >
                 <Table.Td>
