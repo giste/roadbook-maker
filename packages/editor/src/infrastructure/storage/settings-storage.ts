@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { err, ok, type Result } from '@roadbook-maker/core';
+import type { Result } from '@roadbook-maker/core';
 
 import {
   type AppSettings,
@@ -11,6 +11,7 @@ import {
   type SettingsStorage,
   type SettingsStorageError,
 } from '../../ports/settings-storage';
+import { readEntry, writeEntries } from './safe-storage';
 
 /** The name of the localStorage entry that holds the settings. */
 export const SETTINGS_STORAGE_KEY = 'roadbook-maker.settings';
@@ -94,11 +95,7 @@ export function parseStoredSettings(text: string | null): AppSettings {
  * @returns The settings, with defaults for what is missing or unreadable.
  */
 export function loadSettings(getStorage: GetSettingsStorage = browserStorage): AppSettings {
-  try {
-    return parseStoredSettings(getStorage().getItem(SETTINGS_STORAGE_KEY));
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  return parseStoredSettings(readEntry(getStorage, SETTINGS_STORAGE_KEY));
 }
 
 /**
@@ -113,13 +110,10 @@ export function saveSettings(
   settings: AppSettings,
   getStorage: GetSettingsStorage = browserStorage,
 ): Result<void, SettingsStorageError> {
-  try {
-    const text = JSON.stringify({ version: SETTINGS_VERSION, ...settings });
+  const text = JSON.stringify({ version: SETTINGS_VERSION, ...settings });
+  return writeEntries(() => {
     getStorage().setItem(SETTINGS_STORAGE_KEY, text);
-    return ok(undefined);
-  } catch {
-    return err({ kind: 'storageUnavailable' });
-  }
+  });
 }
 
 /**
