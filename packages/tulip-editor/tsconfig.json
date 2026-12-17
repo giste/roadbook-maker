@@ -8,5 +8,5 @@
     // No automatic @types packages (e.g. Node's): only what the package imports.
     "types": []
   },
-  "include": ["src"]
+  "include": ["src", "vitest.config.ts"]
 }

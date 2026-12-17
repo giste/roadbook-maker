@@ -17,4 +17,13 @@ ESLint forbids importing the editor app, Zustand, MapLibre and storage libraries
 
 ## Public API
 
-None yet: the package is being built (roadmap step 13).
+| Export                               | Description                                                                                                                                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TulipView({ tulip, width, color })` | Draws a tulip, read-only. The canvas (200 × 135 canvas units, see core's `TULIP_CANVAS`) is scaled to `width` pixels. The other roads are drawn first, then the track on top. For now every road is a plain track, and handles are joined by straight lines. |
+| `TulipViewProps`                     | Its props. `color` is a CSS colour from the app's theme: the package has no theme of its own (AGENTS.md §7.1).                                                                                                                                               |
+
+Inside the package, `roadPoints(road)` turns a road into the flat list of points Konva draws, from the canvas's top-left corner, as Roadbook Navigator's `canvasPoints` does.
+
+## Testing
+
+Tests run in jsdom (`vitest.config.ts`). jsdom has no canvas of its own, so `@napi-rs/canvas` (a dev dependency) gives it a real one: Konva runs as in the browser, and the tests look at the shapes it holds (`Konva.stages`, `stage.find('Line')`) instead of at pixels.
