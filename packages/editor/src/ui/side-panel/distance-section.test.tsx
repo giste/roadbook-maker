@@ -10,7 +10,13 @@ import { DistanceSection } from './distance-section';
 describe('DistanceSection', () => {
   it('shows the distances in kilometres with no unit, each named for screen readers', () => {
     renderWithProviders(
-      <DistanceSection number={3} total={12345} fromPrevious={1500} needsReview={false} />,
+      <DistanceSection
+        size={135}
+        number={3}
+        total={12345}
+        fromPrevious={1500}
+        needsReview={false}
+      />,
     );
 
     expect(screen.getByText('12.34')).toHaveTextContent('Total 12.34');
@@ -19,7 +25,13 @@ describe('DistanceSection', () => {
 
   it('says a distance is being calculated while it is not known', () => {
     renderWithProviders(
-      <DistanceSection number={3} total={undefined} fromPrevious={undefined} needsReview={false} />,
+      <DistanceSection
+        size={135}
+        number={3}
+        total={undefined}
+        fromPrevious={undefined}
+        needsReview={false}
+      />,
     );
 
     expect(screen.getAllByText('Calculating…')).toHaveLength(2);
@@ -27,7 +39,7 @@ describe('DistanceSection', () => {
 
   it('shows the number as a button that names the waypoint', () => {
     renderWithProviders(
-      <DistanceSection number={3} total={0} fromPrevious={0} needsReview={false} />,
+      <DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview={false} />,
     );
 
     expect(screen.getByRole('button', { name: 'Select waypoint 3' })).toHaveTextContent('3');
@@ -35,11 +47,11 @@ describe('DistanceSection', () => {
 
   it('shows a warning by the number when the waypoint needs review', () => {
     const { rerender } = renderWithProviders(
-      <DistanceSection number={3} total={0} fromPrevious={0} needsReview={false} />,
+      <DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview={false} />,
     );
     expect(screen.queryByRole('img', { name: 'Needs review' })).not.toBeInTheDocument();
 
-    rerender(<DistanceSection number={3} total={0} fromPrevious={0} needsReview />);
+    rerender(<DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview />);
     expect(screen.getByRole('img', { name: 'Needs review' })).toBeInTheDocument();
   });
 });

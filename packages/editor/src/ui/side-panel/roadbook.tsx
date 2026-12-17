@@ -86,6 +86,7 @@ export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: Ro
               >
                 <Table.Td w={rowHeight} h={rowHeight} p={0}>
                   <DistanceSection
+                    size={rowHeight}
                     number={number}
                     total={total}
                     fromPrevious={fromPrevious}
