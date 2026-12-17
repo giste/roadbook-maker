@@ -10,4 +10,4 @@
  * @packageDocumentation
  */
 
-export { TulipView, type TulipViewProps } from './tulip-view';
+export { type TulipColors, TulipView, type TulipViewProps } from './tulip-view';

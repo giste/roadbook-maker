@@ -32,11 +32,14 @@ function renderedRoads(): Konva.Line[] {
     .filter((line) => !line.closed());
 }
 
+/** Ink and track colours that the tests can tell apart. */
+const COLORS = { ink: '#111111', track: '#2222ff' };
+
 const SIDE_ROAD: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 
 describe('TulipView', () => {
   it('scales the canvas to the given width, keeping its proportions', () => {
-    render(<TulipView tulip={defaultTulip(0)} width={400} color="#000000" />);
+    render(<TulipView tulip={defaultTulip(0)} width={400} colors={COLORS} />);
 
     const stage = renderedStage();
     expect(stage.width()).toBe(400);
@@ -47,7 +50,7 @@ describe('TulipView', () => {
   it('draws the other roads first, then the way in and the way out on top', () => {
     const tulip: Tulip = { ...defaultTulip(90), roads: [SIDE_ROAD] };
 
-    render(<TulipView tulip={tulip} width={200} color="#000000" />);
+    render(<TulipView tulip={tulip} width={200} colors={COLORS} />);
 
     // In canvas units, from the top-left corner: the junction is at (100, 85).
     expect(renderedRoads().map((line) => line.points())).toEqual([
@@ -57,37 +60,36 @@ describe('TulipView', () => {
     ]);
   });
 
-  it('draws every road in the given colour, as a track', () => {
+  it('draws the other roads in ink, and the track in its own colour', () => {
     const tulip: Tulip = { ...defaultTulip(0), roads: [SIDE_ROAD] };
 
-    render(<TulipView tulip={tulip} width={200} color="#123456" />);
+    render(<TulipView tulip={tulip} width={200} colors={COLORS} />);
 
-    for (const line of renderedRoads()) {
-      expect(line.stroke()).toBe('#123456');
-      expect(line.strokeWidth()).toBe(6);
-    }
+    const roads = renderedRoads();
+    expect(roads.map((line) => line.stroke())).toEqual([COLORS.ink, COLORS.track, COLORS.track]);
+    for (const line of roads) expect(line.strokeWidth()).toBe(6);
   });
 
-  it('ends the way out in an arrow head, filled in the given colour, on top', () => {
-    render(<TulipView tulip={defaultTulip(0)} width={200} color="#123456" />);
+  it('ends the way out in an arrow head, in the track colour, on top', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} />);
 
     const arrow = renderedLines().at(-1);
     expect(arrow?.closed()).toBe(true);
-    expect(arrow?.fill()).toBe('#123456');
+    expect(arrow?.fill()).toBe(COLORS.track);
     // The way out goes straight up to (100, 25): the arrow's base is centred there.
     expect(arrow?.points().slice(2)).toEqual([110, 25, 90, 25]);
   });
 
-  it('draws the junction mark first, down and to the right of the junction', () => {
-    render(<TulipView tulip={defaultTulip(0)} width={200} color="#123456" />);
+  it('draws the junction mark first, in ink, down and to the right of the junction', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} />);
 
     const [mark] = renderedLines();
     expect(mark?.points()).toEqual([100, 85, 115, 100]);
-    expect(mark?.stroke()).toBe('#123456');
+    expect(mark?.stroke()).toBe(COLORS.ink);
     expect(mark?.strokeWidth()).toBe(2);
     const dot = renderedStage().findOne<Konva.Circle>('Circle');
     expect(dot?.position()).toEqual({ x: 115, y: 100 });
     expect(dot?.radius()).toBe(3);
-    expect(dot?.fill()).toBe('#123456');
+    expect(dot?.fill()).toBe(COLORS.ink);
   });
 });

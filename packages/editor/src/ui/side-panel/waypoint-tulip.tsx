@@ -24,9 +24,11 @@ export interface WaypointTulipProps {
  */
 export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
   const t = useTranslations('roadbook');
-  // Konva draws on a canvas, which cannot read CSS variables: it needs the colour itself.
+  // Konva draws on a canvas, which cannot read CSS variables: it needs the colours themselves.
+  // As in Roadbook Navigator's app theme style: ink in the text colour, the track in primary.
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: false });
-  const ink = (scheme === 'dark' ? DARK_COLOR_SCHEME : LIGHT_COLOR_SCHEME).onSurface;
+  const palette = scheme === 'dark' ? DARK_COLOR_SCHEME : LIGHT_COLOR_SCHEME;
+  const colors = { ink: palette.onSurface, track: palette.primary };
   const height = (width * TULIP_CANVAS.height) / TULIP_CANVAS.width;
 
   if (turn === undefined) {
@@ -42,7 +44,7 @@ export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
   return (
     // The canvas has no text, so the box tells assistive technology what it shows.
     <Box w={width} h={height} role="img" aria-label={t('tulip.label', { number })}>
-      <TulipView tulip={defaultTulip(turn)} width={width} color={ink} />
+      <TulipView tulip={defaultTulip(turn)} width={width} colors={colors} />
     </Box>
   );
 }
