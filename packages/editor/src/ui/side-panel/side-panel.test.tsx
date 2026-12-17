@@ -99,14 +99,12 @@ describe('SidePanel', () => {
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
   });
 
-  it('shows a selected calculated point: its segment and where it is', () => {
+  it('shows a selected calculated point: its segment', () => {
     renderPanel({ at: MIDDLE_REF, position: MIDDLE });
 
     expect(
       screen.getByRole('heading', { name: 'Route point between control points 1 and 2' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Latitude: 40\.10000/)).toBeInTheDocument();
-    expect(screen.getByText(/Longitude: -3\.80000/)).toBeInTheDocument();
   });
 
   it('shows the hint when the selected calculated point is no longer there', () => {
@@ -141,19 +139,10 @@ describe('SidePanel', () => {
     expect(screen.getByText('Click the map to add a control point.')).toBeInTheDocument();
   });
 
-  it('shows which control point is selected and where it is', () => {
+  it('shows which control point is selected', () => {
     renderPanel(selectedControlPoint(TOLEDO));
 
     expect(screen.getByRole('heading', { name: 'Control point 2 of 2' })).toBeInTheDocument();
-    expect(screen.getByText(/Latitude: 39\.86280/)).toBeInTheDocument();
-    expect(screen.getByText(/Longitude: -4\.02730/)).toBeInTheDocument();
-  });
-
-  it('formats the coordinates in the app language', () => {
-    renderPanel(selectedControlPoint(MADRID), { locale: 'es' });
-
-    expect(screen.getByRole('heading', { name: 'Punto de control 1 de 2' })).toBeInTheDocument();
-    expect(screen.getByText(/Latitud: 40,41680/)).toBeInTheDocument();
   });
 
   it('asks to remove the selected point', () => {

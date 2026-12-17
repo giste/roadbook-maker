@@ -3,9 +3,7 @@
 
 import { Button, CloseButton, Group, Stack, Text, Title } from '@mantine/core';
 import type {
-  ControlPoint,
   ControlPointId,
-  GeoPoint,
   Route,
   RoutePointRef,
   Waypoint,
@@ -20,7 +18,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import { type Selection, selectedPoint } from '../selection';
 import { IconAction } from '../icon-action';
@@ -79,7 +77,6 @@ export function SidePanel({
     if (point === undefined) return hint;
     return (
       <ControlPointDetails
-        point={point}
         number={index + 1}
         total={controlPoints.length}
         onRemove={() => {
@@ -110,7 +107,6 @@ export function SidePanel({
         title={t('routePoint', { from: index + 1, to: index + 2 })}
         onClose={onClearSelection}
       />
-      <Coordinates position={selected.position} />
       <ReviewNotice waypoint={selected.waypoint} onMarkReviewed={onMarkReviewed} />
       <Group gap="xs">
         <WaypointActions
@@ -242,25 +238,8 @@ function DetailsHeader({ title, onClose }: { title: string; onClose: () => void 
   );
 }
 
-/** A position, in degrees, in the app language. */
-function Coordinates({ position }: { position: GeoPoint }) {
-  const t = useTranslations('sidePanel');
-  const format = useFormatter();
-  // Five decimals of a degree are about one metre, as precise as a click on the map.
-  const degrees = (value: number) =>
-    format.number(value, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
-  return (
-    <Text>
-      {t('latitude')}: {degrees(position.lat)}
-      <br />
-      {t('longitude')}: {degrees(position.lon)}
-    </Text>
-  );
-}
-
 /** Props of {@link ControlPointDetails}. */
 interface ControlPointDetailsProps {
-  readonly point: ControlPoint;
   /** Its place in the route, from 1. */
   readonly number: number;
   /** How many control points the route has. */
@@ -274,11 +253,10 @@ interface ControlPointDetailsProps {
 }
 
 /**
- * Which control point is selected, where it is, and its actions: a row of icon buttons to
+ * Which control point is selected, and its actions: a row of icon buttons to
  * make it a waypoint or a plain point, and to remove it.
  */
 function ControlPointDetails({
-  point,
   number,
   total,
   onRemove,
@@ -291,7 +269,6 @@ function ControlPointDetails({
   return (
     <Stack>
       <DetailsHeader title={t('controlPoint', { number, total })} onClose={onClose} />
-      <Coordinates position={point.position} />
       {reviewNotice}
       <Group gap="xs">
         {waypointActions}

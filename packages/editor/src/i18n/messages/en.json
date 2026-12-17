@@ -55,8 +55,6 @@
     "hint": "Click the map to add a control point.",
     "controlPoint": "Control point {number} of {total}",
     "routePoint": "Route point between control points {from} and {to}",
-    "latitude": "Latitude",
-    "longitude": "Longitude",
     "setWaypoint": "Make waypoint",
     "removeWaypoint": "Remove waypoint",
     "endsAreWaypoints": "The start and the finish are always waypoints.",
