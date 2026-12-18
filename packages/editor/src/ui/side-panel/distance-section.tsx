@@ -24,8 +24,8 @@ const BOTTOM_WEIGHT = 0.2;
 const BOTTOM_TOP =
   TOTAL_WEIGHT + RESET_LINE_WEIGHT + DANGER_BAR_WEIGHT + RESET_PARTIAL_WEIGHT + GAP_WEIGHT;
 
-// Shares of the bottom row's width: the distance from the previous waypoint, a gap (where the
-// review warning goes), and the number.
+// Shares of the bottom row's width: the distance from the previous waypoint, a gap, and the
+// number.
 
 const FROM_PREVIOUS_WEIGHT = 0.5;
 const BOTTOM_GAP_WEIGHT = 0.25;
@@ -35,6 +35,9 @@ const NUMBER_WEIGHT = 0.25;
 
 const NUMBER_TOP_GAP_WEIGHT = 0.3;
 const NUMBER_HEIGHT_WEIGHT = 0.7;
+
+/** How visible the review warning is behind the texts, from 0 to 1. */
+const REVIEW_ICON_OPACITY = 0.5;
 
 /** The width of the box around the distance from the previous waypoint, in pixels. */
 const BOX_LINE = 1;
@@ -49,7 +52,7 @@ export interface DistanceSectionProps {
   readonly total: number | undefined;
   /** Its distance from the previous waypoint, in metres, or `undefined` as above. */
   readonly fromPrevious: number | undefined;
-  /** Whether the waypoint needs review, to show a warning icon by its number. */
+  /** Whether the waypoint needs review, to show a warning icon behind the section. */
   readonly needsReview: boolean;
 }
 
@@ -64,7 +67,7 @@ function placed(left: number, top: number, width: number, height: number): CSSPr
  * waypoint, in a box, and the waypoint's number, light on dark (or dark on light). Each text is
  * as large as its place allows, as there (see {@link fitFontSize}). Distances are kilometres with
  * no unit, as in a paper roadbook; a hidden label names each one for screen readers. A waypoint
- * that needs review has a warning icon left of its number.
+ * that needs review has a large warning icon behind the texts.
  *
  * The number is a button, so the row can be reached by keyboard; it does nothing itself:
  * the row handles the click.
@@ -105,6 +108,23 @@ export function DistanceSection({
 
   return (
     <Box pos="relative" style={{ width: size, height: size }}>
+      {needsReview && (
+        <Text
+          component="span"
+          c="secondary"
+          role="img"
+          aria-label={t('needsReview')}
+          style={{
+            ...placed(0, 0, size, size),
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: REVIEW_ICON_OPACITY,
+          }}
+        >
+          <IconAlertTriangle size={size} aria-hidden />
+        </Text>
+      )}
       <Text
         fw={700}
         style={{ ...placed(0, 0, size, totalHeight), ...fitted(totalText, size, totalHeight) }}
@@ -126,22 +146,6 @@ export function DistanceSection({
         <VisuallyHidden>{t('fromPrevious')} </VisuallyHidden>
         {fromPreviousText}
       </Text>
-      {needsReview && (
-        <Text
-          component="span"
-          c="secondary"
-          role="img"
-          aria-label={t('needsReview')}
-          style={{
-            ...placed(fromPreviousWidth, numberTop, numberLeft - fromPreviousWidth, numberHeight),
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <IconAlertTriangle size={numberHeight} aria-hidden />
-        </Text>
-      )}
       <UnstyledButton
         aria-label={t('select', { number })}
         bg="var(--beer-inverse-surface)"

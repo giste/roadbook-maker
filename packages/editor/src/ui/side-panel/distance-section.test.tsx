@@ -45,7 +45,7 @@ describe('DistanceSection', () => {
     expect(screen.getByRole('button', { name: 'Select waypoint 3' })).toHaveTextContent('3');
   });
 
-  it('shows a warning by the number when the waypoint needs review', () => {
+  it('shows a warning when the waypoint needs review', () => {
     const { rerender } = renderWithProviders(
       <DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview={false} />,
     );
