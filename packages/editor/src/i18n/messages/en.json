@@ -29,6 +29,20 @@
         "saveFailed": "This map theme will not be remembered next time: the browser does not let the app save its settings."
       }
     },
+    "roadbook": {
+      "title": "Roadbook",
+      "shortDistance": {
+        "label": "Highlight close waypoints",
+        "description": "Waypoints closer than this to the previous one are highlighted.",
+        "shorter": "Shorter",
+        "longer": "Longer",
+        "restore": "Restore the default",
+        "shortest": "This is the shortest distance",
+        "longest": "This is the longest distance",
+        "isDefault": "This is already the default",
+        "saveFailed": "This distance will not be remembered next time: the browser does not let the app save its settings."
+      }
+    },
     "routing": {
       "title": "Routing",
       "credentials": {
