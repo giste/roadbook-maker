@@ -50,8 +50,9 @@ describe('setSetting', () => {
     const result = store.getState().setSetting('mapTheme', 'light');
 
     expect(result.ok).toBe(true);
-    expect(store.getState().settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
-    expect(storage.settings).toEqual({ colorScheme: 'dark', mapTheme: 'light' });
+    const expected = { ...DEFAULT_SETTINGS, colorScheme: 'dark', mapTheme: 'light' };
+    expect(store.getState().settings).toEqual(expected);
+    expect(storage.settings).toEqual(expected);
   });
 
   it('changes the map theme even when saving fails', () => {

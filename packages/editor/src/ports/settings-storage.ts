@@ -19,6 +19,12 @@ export const SETTING_OPTIONS = {
    * the app's colour scheme, as it is shown (light or dark).
    */
   mapTheme: ['light', 'dark', 'app'],
+  /**
+   * The distance from the previous waypoint, in metres, below which the roadbook highlights
+   * a waypoint, as one that comes soon: from 100 m to 500 m, in steps of 50 m, as Roadbook
+   * Navigator's settings offer.
+   */
+  shortDistance: [100, 150, 200, 250, 300, 350, 400, 450, 500],
 } as const;
 
 /** The name of a setting: a key of {@link SETTING_OPTIONS}. */
@@ -35,10 +41,14 @@ export type ColorSchemeSetting = AppSettings['colorScheme'];
 /** A value of the `mapTheme` setting. */
 export type MapThemeSetting = AppSettings['mapTheme'];
 
+/** A value of the `shortDistance` setting, in metres. */
+export type ShortDistanceSetting = AppSettings['shortDistance'];
+
 /** The settings the app uses until the user changes them. */
 export const DEFAULT_SETTINGS: AppSettings = {
   colorScheme: 'auto',
   mapTheme: 'app',
+  shortDistance: 250,
 };
 
 /** Why the settings could not be saved. */
