@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { Table } from '@mantine/core';
-import { TULIP_CANVAS, type WaypointDetails } from '@roadbook-maker/core';
+import { comesSoonAfterPrevious, TULIP_CANVAS, type WaypointDetails } from '@roadbook-maker/core';
 import { useTranslations } from 'use-intl';
 
 import { isSelected, type Selection } from '../selection';
@@ -27,6 +27,11 @@ export interface RoadbookProps {
   readonly selection: Selection;
   /** The width of the roadbook, in pixels. Its rows keep Roadbook Navigator's proportions. */
   readonly width: number;
+  /**
+   * The distance from the previous waypoint, in metres, up to which a waypoint's distances are
+   * highlighted: the user's short distance setting.
+   */
+  readonly shortDistance: number;
   /** Called with a waypoint when the user picks its row. */
   readonly onSelect: (waypoint: WaypointDetails) => void;
   /** Called with a waypoint when the user double-clicks its row, to see it closer. */
@@ -36,12 +41,20 @@ export interface RoadbookProps {
 /**
  * The roadbook: its header (see {@link RoadbookHeader}), then a row per waypoint, in route
  * order, with its distance section (see {@link DistanceSection}), its tulip and its notes, which
- * are empty for now. Proposed waypoints are dimmed, and the selected one is highlighted.
+ * are empty for now. The distances of a waypoint no farther than `shortDistance` from the previous
+ * one are highlighted. Proposed waypoints are dimmed, and the selected one is highlighted.
  * Clicking a row, or its number button with the keyboard, calls `onSelect`; double-clicking a
  * row also calls `onZoomIn`, after the two clicks it starts with. Nothing is shown with no
  * waypoints.
  */
-export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: RoadbookProps) {
+export function Roadbook({
+  waypoints,
+  selection,
+  width,
+  shortDistance,
+  onSelect,
+  onZoomIn,
+}: RoadbookProps) {
   const t = useTranslations('roadbook');
   const first = waypoints[0];
   const last = waypoints.at(-1);
@@ -97,6 +110,7 @@ export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: Ro
                     total={total}
                     fromPrevious={fromPrevious}
                     needsReview={waypoint.status === 'needsReview'}
+                    comesSoon={comesSoonAfterPrevious(fromPrevious, shortDistance)}
                   />
                 </Table.Td>
                 <Table.Td w={canvasWidth} p={0}>

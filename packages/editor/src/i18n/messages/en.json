@@ -33,7 +33,7 @@
       "title": "Roadbook",
       "shortDistance": {
         "label": "Highlight close waypoints",
-        "description": "Waypoints closer than this to the previous one are highlighted.",
+        "description": "Waypoints no farther than this from the previous one are highlighted.",
         "shorter": "Shorter",
         "longer": "Longer",
         "restore": "Restore the default",

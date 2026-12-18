@@ -20,7 +20,7 @@ export const SETTING_OPTIONS = {
    */
   mapTheme: ['light', 'dark', 'app'],
   /**
-   * The distance from the previous waypoint, in metres, below which the roadbook highlights
+   * The distance from the previous waypoint, in metres, up to which the roadbook highlights
    * a waypoint, as one that comes soon: from 100 m to 500 m, in steps of 50 m, as Roadbook
    * Navigator's settings offer.
    */

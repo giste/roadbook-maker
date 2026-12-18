@@ -12,6 +12,7 @@
 
 export { type ControlPoint, controlPointId, type ControlPointId } from './domain/control-point';
 export { geoPoint, type GeoPoint, type GeoPointError, isSamePosition } from './domain/geo-point';
+export { comesSoonAfterPrevious } from './domain/short-distance';
 export { type GeoBounds, routeBounds } from './domain/route-bounds';
 export { type RoutePoint } from './domain/route-point';
 export {

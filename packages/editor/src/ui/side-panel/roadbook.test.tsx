@@ -64,6 +64,7 @@ function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en')
       waypoints={WAYPOINTS}
       selection={selection}
       width={539}
+      shortDistance={250}
       onSelect={onSelect}
       onZoomIn={onZoomIn}
     />,
@@ -156,6 +157,7 @@ describe('Roadbook', () => {
         waypoints={[]}
         selection={null}
         width={539}
+        shortDistance={250}
         onSelect={vi.fn()}
         onZoomIn={vi.fn()}
       />,

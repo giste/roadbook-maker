@@ -45,6 +45,30 @@ describe('DistanceSection', () => {
     expect(screen.getByRole('button', { name: 'Select waypoint 3' })).toHaveTextContent('3');
   });
 
+  it('is highlighted when the waypoint comes soon after the previous one', () => {
+    const { rerender } = renderWithProviders(
+      <DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview={false} />,
+    );
+    // The section is the number button's parent. Its inline style is read as written: jsdom
+    // does not resolve CSS variables, so `toHaveStyle` cannot compare them.
+    const style = () =>
+      screen.getByRole('button', { name: 'Select waypoint 3' }).parentElement?.style;
+    expect(style()?.background).toBe('');
+
+    rerender(
+      <DistanceSection
+        size={135}
+        number={3}
+        total={0}
+        fromPrevious={0}
+        needsReview={false}
+        comesSoon
+      />,
+    );
+    expect(style()?.background).toBe('var(--beer-tertiary-container)');
+    expect(style()?.color).toBe('var(--beer-on-tertiary-container)');
+  });
+
   it('shows a warning when the waypoint needs review', () => {
     const { rerender } = renderWithProviders(
       <DistanceSection size={135} number={3} total={0} fromPrevious={0} needsReview={false} />,

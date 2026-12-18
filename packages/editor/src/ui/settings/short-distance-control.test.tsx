@@ -29,7 +29,7 @@ describe('ShortDistanceControl', () => {
 
     const group = screen.getByRole('group', { name: 'Highlight close waypoints' });
     expect(group).toHaveAccessibleDescription(
-      'Waypoints closer than this to the previous one are highlighted.',
+      'Waypoints no farther than this from the previous one are highlighted.',
     );
     expect(group).toHaveTextContent('300 m');
   });

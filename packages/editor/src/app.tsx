@@ -10,6 +10,7 @@ import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
 import { useRouteStore } from './state/route-store-context';
+import { useSettingsStore } from './state/settings-store-context';
 import { AppHeader } from './ui/app-header';
 import type { MapFocusPoint } from './ui/map/map-types';
 import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
@@ -79,6 +80,8 @@ function waypointFocus(
  * made or accepted, or if the route next to it has changes made by hand.
  */
 export function App() {
+  // The roadbook highlights the waypoints no farther from the previous one than this setting.
+  const shortDistance = useSettingsStore((state) => state.settings.shortDistance);
   // The route and its actions come from the route store (src/state/route-store.ts). App
   // keeps only the UI state that its parts share: the selection, and the opened file's.
   const route = useRouteStore((state) => state.route);
@@ -172,6 +175,7 @@ export function App() {
             waypoints={waypoints}
             selection={selection}
             width={ROADBOOK_WIDTH}
+            shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
           />

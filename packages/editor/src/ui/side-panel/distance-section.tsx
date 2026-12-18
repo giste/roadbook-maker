@@ -54,6 +54,11 @@ export interface DistanceSectionProps {
   readonly fromPrevious: number | undefined;
   /** Whether the waypoint needs review, to show a warning icon behind the section. */
   readonly needsReview: boolean;
+  /**
+   * Whether the waypoint comes soon after the previous one, to highlight the section (see
+   * `comesSoonAfterPrevious` in core). `false` if absent.
+   */
+  readonly comesSoon?: boolean;
 }
 
 /** A box at a place of the section, in pixels from its top-left corner. */
@@ -67,7 +72,8 @@ function placed(left: number, top: number, width: number, height: number): CSSPr
  * waypoint, in a box, and the waypoint's number, light on dark (or dark on light). Each text is
  * as large as its place allows, as there (see {@link fitFontSize}). Distances are kilometres with
  * no unit, as in a paper roadbook; a hidden label names each one for screen readers. A waypoint
- * that needs review has a large warning icon behind the texts.
+ * that needs review has a large warning icon behind the texts, and one that comes soon after the
+ * previous one is highlighted.
  *
  * The number is a button, so the row can be reached by keyboard; it does nothing itself:
  * the row handles the click.
@@ -78,6 +84,7 @@ export function DistanceSection({
   total,
   fromPrevious,
   needsReview,
+  comesSoon = false,
 }: DistanceSectionProps) {
   const t = useTranslations('roadbook');
   const formatDistance = useFormatDistance({ unit: false });
@@ -107,7 +114,14 @@ export function DistanceSection({
   });
 
   return (
-    <Box pos="relative" style={{ width: size, height: size }}>
+    <Box
+      pos="relative"
+      // Highlighted in the tertiary container role, as Roadbook Navigator's app theme does; the
+      // texts and the box take its content colour, as `currentColor`.
+      bg={comesSoon ? 'var(--beer-tertiary-container)' : undefined}
+      c={comesSoon ? 'var(--beer-on-tertiary-container)' : undefined}
+      style={{ width: size, height: size }}
+    >
       {needsReview && (
         <Text
           component="span"

@@ -16,7 +16,7 @@ import { IconAction } from '../icon-action';
 import { ToneAlert } from '../tone-alert';
 
 /**
- * Chooses the short distance: the distance from the previous waypoint below which the roadbook
+ * Chooses the short distance: the distance from the previous waypoint up to which the roadbook
  * highlights a waypoint. As in Roadbook Navigator's settings, a stepper: a button for a shorter
  * distance, the distance, a button for a longer one, each a step of the setting's options, filled
  * in the primary role, and a button that restores the default, filled in the secondary role, so it

@@ -33,7 +33,7 @@
       "title": "Roadbook",
       "shortDistance": {
         "label": "Resaltar waypoints cercanos",
-        "description": "Se resaltan los waypoints a menos de esta distancia del anterior.",
+        "description": "Se resaltan los waypoints a esta distancia del anterior o menos.",
         "shorter": "Más corta",
         "longer": "Más larga",
         "restore": "Restaurar el valor por defecto",
