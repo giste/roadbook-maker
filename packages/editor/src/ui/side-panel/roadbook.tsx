@@ -43,7 +43,9 @@ export interface RoadbookProps {
  */
 export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: RoadbookProps) {
   const t = useTranslations('roadbook');
-  if (waypoints.length === 0) return null;
+  const first = waypoints[0];
+  const last = waypoints.at(-1);
+  if (first === undefined || last === undefined) return null;
 
   // Each canvas unit of the row, in pixels, after its lines.
   const scale = (width - ROW_LINES) / ROW_UNITS;
@@ -54,8 +56,10 @@ export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: Ro
     <>
       <RoadbookHeader
         waypointCount={waypoints.length}
-        length={waypoints.at(-1)?.total}
+        length={last.total}
         width={width}
+        start={first.position}
+        end={last.position}
       />
       {/* The lines between rows and sections are the roadbook's, in the text colour. */}
       <Table

@@ -105,6 +105,8 @@
     "needsReview": "Hay que revisarlo",
     "header": {
       "untitled": "Roadbook sin título",
+      "start": "Salida",
+      "end": "Llegada",
       "waypoints": "{count, plural, one {# waypoint} other {# waypoints}}"
     },
     "tulip": {

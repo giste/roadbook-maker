@@ -105,6 +105,8 @@
     "needsReview": "Needs review",
     "header": {
       "untitled": "Untitled roadbook",
+      "start": "Start",
+      "end": "End",
       "waypoints": "{count, plural, one {# waypoint} other {# waypoints}}"
     },
     "tulip": {
