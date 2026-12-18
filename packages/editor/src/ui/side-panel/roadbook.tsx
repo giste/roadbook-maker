@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { Table, Title } from '@mantine/core';
+import { Table } from '@mantine/core';
 import { TULIP_CANVAS, type WaypointDetails } from '@roadbook-maker/core';
-import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { isSelected, type Selection } from '../selection';
 import { DistanceSection } from './distance-section';
+import { RoadbookHeader } from './roadbook-header';
 import { WaypointTulip } from './waypoint-tulip';
 
 /**
@@ -34,15 +34,15 @@ export interface RoadbookProps {
 }
 
 /**
- * The roadbook: a row per waypoint, in route order, with its distance section (see
- * {@link DistanceSection}), its tulip and its notes, which are empty for now. Proposed
- * waypoints are dimmed, and the selected one is highlighted. Clicking a row, or its number
- * button with the keyboard, calls `onSelect`; double-clicking a row also calls `onZoomIn`,
- * after the two clicks it starts with. Nothing is shown with no waypoints.
+ * The roadbook: its header (see {@link RoadbookHeader}), then a row per waypoint, in route
+ * order, with its distance section (see {@link DistanceSection}), its tulip and its notes, which
+ * are empty for now. Proposed waypoints are dimmed, and the selected one is highlighted.
+ * Clicking a row, or its number button with the keyboard, calls `onSelect`; double-clicking a
+ * row also calls `onZoomIn`, after the two clicks it starts with. Nothing is shown with no
+ * waypoints.
  */
 export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: RoadbookProps) {
   const t = useTranslations('roadbook');
-  const titleId = useId();
   if (waypoints.length === 0) return null;
 
   // Each canvas unit of the row, in pixels, after its lines.
@@ -52,12 +52,14 @@ export function Roadbook({ waypoints, selection, width, onSelect, onZoomIn }: Ro
 
   return (
     <>
-      <Title order={2} size="h4" id={titleId}>
-        {t('title')}
-      </Title>
+      <RoadbookHeader
+        waypointCount={waypoints.length}
+        length={waypoints.at(-1)?.total}
+        width={width}
+      />
       {/* The lines between rows and sections are the roadbook's, in the text colour. */}
       <Table
-        aria-labelledby={titleId}
+        aria-label={t('title')}
         w={width}
         layout="fixed"
         withTableBorder

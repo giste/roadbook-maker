@@ -103,6 +103,10 @@
     "calculating": "Calculating…",
     "select": "Select waypoint {number}",
     "needsReview": "Needs review",
+    "header": {
+      "untitled": "Untitled roadbook",
+      "waypoints": "{count, plural, one {# waypoint} other {# waypoints}}"
+    },
     "tulip": {
       "label": "Tulip of waypoint {number}"
     }
