@@ -68,9 +68,9 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
-  // The Rules of Hooks and other React checks, and no direct console, for the editor.
+  // The Rules of Hooks and other React checks, and no direct console, for the React packages.
   {
-    files: ['packages/editor/**/*.{ts,tsx}'],
+    files: ['packages/editor/**/*.{ts,tsx}', 'packages/tulip-editor/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
     rules: {
       // Log through the Logger of @giste/logger, never with console directly (AGENTS.md §7.3).
@@ -119,8 +119,37 @@ export default defineConfig(
                 'dexie',
                 '@roadbook-maker/editor',
                 '@roadbook-maker/editor/*',
+                '@roadbook-maker/tulip-editor',
+                '@roadbook-maker/tulip-editor/*',
               ],
               message: 'roadbook-core must not depend on UI, map, storage or editor code.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // tulip-editor is a component that only draws a tulip and reports the user's changes
+  // (AGENTS.md §4): it knows nothing of the editor app, its state, the map or storage.
+  {
+    files: ['packages/tulip-editor/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@roadbook-maker/editor',
+                '@roadbook-maker/editor/*',
+                'maplibre-gl',
+                'zustand',
+                'zustand/*',
+                'idb',
+                'dexie',
+              ],
+              message: 'tulip-editor must not depend on the editor app, state, map or storage.',
             },
           ],
         },

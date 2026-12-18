@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { type CanvasPoint, type Road, TULIP_CANVAS } from '@roadbook-maker/core';
+
+/**
+ * The points a road goes through on the canvas, measured from its top-left corner, as Konva
+ * draws a line: one flat list `[x1, y1, x2, y2, …]`. They are its start (the junction when it
+ * has none), its handles and its end, as in Roadbook Navigator's `canvasPoints`.
+ *
+ * The road's own points are relative to the junction, so each one is moved by the junction's
+ * position.
+ */
+export function roadPoints(road: Road): number[] {
+  const { junction } = TULIP_CANVAS;
+  const points: CanvasPoint[] = [road.start ?? { x: 0, y: 0 }, ...road.handles, road.end];
+  return points.flatMap(({ x, y }) => [junction.x + x, junction.y + y]);
+}

@@ -10,6 +10,7 @@ import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
 import { useRouteStore } from './state/route-store-context';
+import { useSettingsStore } from './state/settings-store-context';
 import { AppHeader } from './ui/app-header';
 import type { MapFocusPoint } from './ui/map/map-types';
 import { OpenRoadbookAlert } from './ui/roadbook-file/open-roadbook-alert';
@@ -21,8 +22,8 @@ import { RouteMap } from './ui/route/route-map';
 import { routeMapBounds } from './ui/route/route-map-presenter';
 import { usePointRemoval } from './ui/route/use-point-removal';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
+import { Roadbook } from './ui/side-panel/roadbook';
 import { SidePanel } from './ui/side-panel/side-panel';
-import { WaypointList } from './ui/side-panel/waypoint-list';
 import { useRouteSelection } from './ui/use-route-selection';
 
 /**
@@ -31,8 +32,20 @@ import { useRouteSelection } from './ui/use-route-selection';
  */
 const HEADER_HEIGHT = 56;
 
-/** The width of the side panel, in pixels at the browser's default font size, as above. */
-const SIDE_PANEL_WIDTH = 360;
+/**
+ * The width of the side panel, in pixels at the browser's default font size, as above: wide
+ * enough for the roadbook's rows, with their distances, tulip and notes.
+ */
+const SIDE_PANEL_WIDTH = 480;
+
+/** The padding of the side panel on each side, in pixels: Mantine's `md` spacing. */
+const SIDE_PANEL_PADDING = 16;
+
+/** The border on the right of the side panel, in pixels, inside its width. */
+const SIDE_PANEL_BORDER = 1;
+
+/** The width of the roadbook, in pixels: what the side panel leaves inside its padding. */
+const ROADBOOK_WIDTH = SIDE_PANEL_WIDTH - 2 * SIDE_PANEL_PADDING - SIDE_PANEL_BORDER;
 
 /**
  * The zoom a double-clicked waypoint is shown at, at least: street level, where junctions
@@ -61,12 +74,14 @@ function waypointFocus(
  * the new end when a point is added or removed).
  *
  * What the user does on the map is in {@link RouteMap}. Picking a waypoint in the side
- * panel's list selects its point too, and shows it on the map, turned so its way in comes
+ * panel's roadbook selects its point too, and shows it on the map, turned so its way in comes
  * from the bottom; double-clicking it also zooms in. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
  * made or accepted, or if the route next to it has changes made by hand.
  */
 export function App() {
+  // The roadbook highlights the waypoints no farther from the previous one than this setting.
+  const shortDistance = useSettingsStore((state) => state.settings.shortDistance);
   // The route and its actions come from the route store (src/state/route-store.ts). App
   // keeps only the UI state that its parts share: the selection, and the opened file's.
   const route = useRouteStore((state) => state.route);
@@ -87,7 +102,7 @@ export function App() {
   const [openError, setOpenError] = useState<OpenRoadbookError | null>(null);
   // The area the map moves to: the route of the last file opened, a new object each time.
   const [focusBounds, setFocusBounds] = useState<LngLatBoundsLike | undefined>(undefined);
-  // The point the map moves to: the last waypoint picked in the list, a new object each time.
+  // The point the map moves to: the last waypoint picked in the roadbook, a new object each time.
   const [focusPoint, setFocusPoint] = useState<MapFocusPoint | undefined>(undefined);
   // Routes the segments that need it, and gives each its line. The segments that failed
   // are shown in alerts over the map.
@@ -107,14 +122,14 @@ export function App() {
     ['Backspace', removeSelected],
   ]);
 
-  // Picking a waypoint in the list selects its point, as a click on the map does, and shows
+  // Picking a waypoint in the roadbook selects its point, as a click on the map does, and shows
   // it on the map.
   function handleWaypointSelect(waypoint: WaypointDetails) {
     select({ at: waypoint.at, position: waypoint.position });
     setFocusPoint(waypointFocus(waypoint));
   }
 
-  // A double-click in the list, after the two clicks that selected it: closer, to see how
+  // A double-click in the roadbook, after the two clicks that selected it: closer, to see how
   // to draw its tulip.
   function handleWaypointZoomIn(waypoint: WaypointDetails) {
     setFocusPoint(waypointFocus(waypoint, WAYPOINT_ZOOM));
@@ -141,7 +156,7 @@ export function App() {
       </AppShell.Header>
       <AppShell.Navbar p="md">
         {/* The toolbar of the selected point on top, always the same height, so the
-            waypoint list below never moves. The list takes the rest and scrolls on its
+            roadbook below never moves. The roadbook takes the rest and scrolls on its
             own. */}
         <AppShell.Section>
           <SidePanel
@@ -156,9 +171,11 @@ export function App() {
           />
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} mt="md">
-          <WaypointList
+          <Roadbook
             waypoints={waypoints}
             selection={selection}
+            width={ROADBOOK_WIDTH}
+            shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
           />

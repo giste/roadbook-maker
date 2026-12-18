@@ -208,6 +208,9 @@ function schemeVariables(scheme: ColorScheme): Record<string, string> {
       onContainer: scheme.onErrorContainer,
     }),
     '--beer-outline': scheme.outline,
+    // Dark on a light scheme and light on a dark one: the roadbook's waypoint numbers.
+    '--beer-inverse-surface': scheme.inverseSurface,
+    '--beer-inverse-on-surface': scheme.inverseOnSurface,
     // The "default" variant: inputs and neutral buttons.
     '--mantine-color-default': scheme.surface,
     '--mantine-color-default-hover': scheme.surfaceContainerHigh,

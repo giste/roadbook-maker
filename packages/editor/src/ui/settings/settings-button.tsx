@@ -11,6 +11,7 @@ import { IconAction } from '../icon-action';
 import { ColorSchemeControl } from './color-scheme-control';
 import { MapThemeControl } from './map-theme-control';
 import { SettingsSection } from './settings-section';
+import { ShortDistanceControl } from './short-distance-control';
 import { ProviderCredentialsForm } from './provider-credentials-form';
 
 /**
@@ -43,6 +44,9 @@ export function SettingsButton() {
           <SettingsSection title={t('appearance.title')}>
             <ColorSchemeControl />
             <MapThemeControl />
+          </SettingsSection>
+          <SettingsSection title={t('roadbook.title')}>
+            <ShortDistanceControl />
           </SettingsSection>
           <SettingsSection title={t('routing.title')}>
             {Object.values(ROUTING_PROVIDERS).map((provider) => (

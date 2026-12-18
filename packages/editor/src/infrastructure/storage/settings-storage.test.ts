@@ -41,10 +41,11 @@ describe('SETTINGS_STORAGE_KEY', () => {
 
 describe('parseStoredSettings', () => {
   it('reads valid settings', () => {
-    expect(parseStoredSettings('{"version":1,"colorScheme":"dark","mapTheme":"light"}')).toEqual({
-      colorScheme: 'dark',
-      mapTheme: 'light',
-    });
+    expect(
+      parseStoredSettings(
+        '{"version":1,"colorScheme":"dark","mapTheme":"light","shortDistance":400}',
+      ),
+    ).toEqual({ colorScheme: 'dark', mapTheme: 'light', shortDistance: 400 });
   });
 
   // `it.each` runs the same test once for each row of the table.
@@ -72,9 +73,19 @@ describe('parseStoredSettings', () => {
     ['unknown', '{"version":1,"colorScheme":"dark","mapTheme":"auto"}'],
   ])('gives the default map theme when it is %s, and keeps the colour scheme', (_case, text) => {
     expect(parseStoredSettings(text)).toEqual({
+      ...DEFAULT_SETTINGS,
       colorScheme: 'dark',
-      mapTheme: DEFAULT_SETTINGS.mapTheme,
     });
+  });
+
+  it.each([
+    ['missing', '{"version":1}'],
+    ['not a step of 50 m', '{"version":1,"shortDistance":275}'],
+    ['too short', '{"version":1,"shortDistance":50}'],
+    ['too long', '{"version":1,"shortDistance":550}'],
+    ['text', '{"version":1,"shortDistance":"250"}'],
+  ])('gives the default short distance when it is %s', (_case, text) => {
+    expect(parseStoredSettings(text).shortDistance).toBe(DEFAULT_SETTINGS.shortDistance);
   });
 });
 
@@ -84,8 +95,8 @@ describe('loadSettings', () => {
       [SETTINGS_STORAGE_KEY]: '{"version":1,"colorScheme":"light"}',
     });
     expect(loadSettings(getMemoryStorage(items))).toEqual({
+      ...DEFAULT_SETTINGS,
       colorScheme: 'light',
-      mapTheme: 'app',
     });
   });
 
@@ -99,7 +110,7 @@ describe('saveSettings', () => {
     const items = memoryStorage();
     const getStorage = getMemoryStorage(items);
 
-    const settings = { colorScheme: 'dark', mapTheme: 'light' } as const;
+    const settings = { colorScheme: 'dark', mapTheme: 'light', shortDistance: 500 } as const;
 
     expect(saveSettings(settings, getStorage).ok).toBe(true);
     expect(JSON.parse(items.get(SETTINGS_STORAGE_KEY) ?? '')).toEqual({ version: 1, ...settings });

@@ -29,6 +29,20 @@
         "saveFailed": "This map theme will not be remembered next time: the browser does not let the app save its settings."
       }
     },
+    "roadbook": {
+      "title": "Roadbook",
+      "shortDistance": {
+        "label": "Highlight close waypoints",
+        "description": "Waypoints no farther than this from the previous one are highlighted.",
+        "shorter": "Shorter",
+        "longer": "Longer",
+        "restore": "Restore the default",
+        "shortest": "This is the shortest distance",
+        "longest": "This is the longest distance",
+        "isDefault": "This is already the default",
+        "saveFailed": "This distance will not be remembered next time: the browser does not let the app save its settings."
+      }
+    },
     "routing": {
       "title": "Routing",
       "credentials": {
@@ -96,14 +110,28 @@
     "message": "Their road is no longer on the route.",
     "close": "Close"
   },
-  "waypointList": {
-    "title": "Waypoints",
+  "roadbook": {
+    "title": "Roadbook",
     "total": "Total",
     "fromPrevious": "From previous",
-    "turn": "Turn",
     "calculating": "Calculating…",
     "select": "Select waypoint {number}",
-    "needsReview": "Needs review"
+    "needsReview": "Needs review",
+    "header": {
+      "untitled": "Untitled roadbook",
+      "start": "Start",
+      "end": "End",
+      "waypoints": "{count, plural, one {# waypoint} other {# waypoints}}"
+    },
+    "tulip": {
+      "label": "Tulip of waypoint {number}"
+    }
+  },
+  "coordinates": {
+    "north": "{degrees}°{minutes}'N",
+    "south": "{degrees}°{minutes}'S",
+    "east": "{degrees}°{minutes}'E",
+    "west": "{degrees}°{minutes}'W"
   },
   "roadbookFile": {
     "open": "Open roadbook",

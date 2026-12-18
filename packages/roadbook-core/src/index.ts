@@ -12,6 +12,7 @@
 
 export { type ControlPoint, controlPointId, type ControlPointId } from './domain/control-point';
 export { geoPoint, type GeoPoint, type GeoPointError, isSamePosition } from './domain/geo-point';
+export { comesSoonAfterPrevious } from './domain/short-distance';
 export { type GeoBounds, routeBounds } from './domain/route-bounds';
 export { type RoutePoint } from './domain/route-point';
 export {
@@ -54,6 +55,15 @@ export {
   type WaypointProposals,
 } from './domain/segment-geometry';
 export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
+export {
+  type CanvasPoint,
+  type Road,
+  type RoadType,
+  type Track,
+  TULIP_CANVAS,
+  type Tulip,
+} from './domain/tulip';
+export { defaultTulip } from './domain/default-tulip';
 export {
   createWaypoint,
   markForReview,

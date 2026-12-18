@@ -29,6 +29,20 @@
         "saveFailed": "Este tema del mapa no se recordará la próxima vez: el navegador no deja a la aplicación guardar sus ajustes."
       }
     },
+    "roadbook": {
+      "title": "Roadbook",
+      "shortDistance": {
+        "label": "Resaltar waypoints cercanos",
+        "description": "Se resaltan los waypoints a esta distancia del anterior o menos.",
+        "shorter": "Más corta",
+        "longer": "Más larga",
+        "restore": "Restaurar el valor por defecto",
+        "shortest": "Es la distancia más corta",
+        "longest": "Es la distancia más larga",
+        "isDefault": "Ya es el valor por defecto",
+        "saveFailed": "Esta distancia no se recordará la próxima vez: el navegador no deja a la aplicación guardar sus ajustes."
+      }
+    },
     "routing": {
       "title": "Rutas",
       "credentials": {
@@ -96,14 +110,28 @@
     "message": "Su carretera ya no está en la ruta.",
     "close": "Cerrar"
   },
-  "waypointList": {
-    "title": "Waypoints",
+  "roadbook": {
+    "title": "Roadbook",
     "total": "Total",
     "fromPrevious": "Desde el anterior",
-    "turn": "Giro",
     "calculating": "Calculando…",
     "select": "Seleccionar waypoint {number}",
-    "needsReview": "Hay que revisarlo"
+    "needsReview": "Hay que revisarlo",
+    "header": {
+      "untitled": "Roadbook sin título",
+      "start": "Salida",
+      "end": "Llegada",
+      "waypoints": "{count, plural, one {# waypoint} other {# waypoints}}"
+    },
+    "tulip": {
+      "label": "Tulipa del waypoint {number}"
+    }
+  },
+  "coordinates": {
+    "north": "{degrees}°{minutes}'N",
+    "south": "{degrees}°{minutes}'S",
+    "east": "{degrees}°{minutes}'E",
+    "west": "{degrees}°{minutes}'O"
   },
   "roadbookFile": {
     "open": "Abrir roadbook",
