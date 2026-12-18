@@ -111,6 +111,12 @@
       "label": "Tulipa del waypoint {number}"
     }
   },
+  "coordinates": {
+    "north": "{degrees}°{minutes}'N",
+    "south": "{degrees}°{minutes}'S",
+    "east": "{degrees}°{minutes}'E",
+    "west": "{degrees}°{minutes}'O"
+  },
   "roadbookFile": {
     "open": "Abrir roadbook",
     "save": "Guardar roadbook",

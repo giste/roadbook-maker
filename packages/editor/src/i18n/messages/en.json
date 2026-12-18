@@ -111,6 +111,12 @@
       "label": "Tulip of waypoint {number}"
     }
   },
+  "coordinates": {
+    "north": "{degrees}°{minutes}'N",
+    "south": "{degrees}°{minutes}'S",
+    "east": "{degrees}°{minutes}'E",
+    "west": "{degrees}°{minutes}'W"
+  },
   "roadbookFile": {
     "open": "Open roadbook",
     "save": "Save roadbook",
