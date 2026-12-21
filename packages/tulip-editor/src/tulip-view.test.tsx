@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Giste
 
 import { defaultTulip, type Road, type Tulip } from '@roadbook-maker/core';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { withRoadOutEnd } from './tulip-edits';
 import { TulipView } from './tulip-view';
 
 // Konva draws on a real canvas in jsdom, thanks to @napi-rs/canvas, so the tests look at the
@@ -91,5 +92,51 @@ describe('TulipView', () => {
     expect(dot?.position()).toEqual({ x: 115, y: 100 });
     expect(dot?.radius()).toBe(3);
     expect(dot?.fill()).toBe(COLORS.ink);
+  });
+
+  it('has no grab point without onChange', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} />);
+
+    expect(renderedStage().find('Group')).toHaveLength(0);
+  });
+
+  it('has a draggable grab point on the end of the way out with onChange', () => {
+    render(<TulipView tulip={defaultTulip(0)} width={400} colors={COLORS} onChange={vi.fn()} />);
+
+    const grab = renderedStage().findOne<Konva.Group>('Group');
+    expect(grab?.draggable()).toBe(true);
+    // The way out goes straight up to (100, 25), in canvas units.
+    expect(grab?.position()).toEqual({ x: 100, y: 25 });
+    // Its sizes are pixels on screen: at scale 2, half as many canvas units.
+    const [area, point] = grab?.find<Konva.Circle>('Circle') ?? [];
+    expect(area?.radius()).toBe(7);
+    expect(point?.radius()).toBe(3);
+  });
+
+  it('moves the way out while the grab point is dragged', () => {
+    const onChange = vi.fn();
+    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} onChange={onChange} />);
+    const grab = renderedStage().findOne<Konva.Group>('Group');
+
+    act(() => {
+      grab?.position({ x: 40, y: 45 });
+      grab?.fire('dragmove');
+    });
+
+    expect(renderedRoads().at(-1)?.points()).toEqual([100, 85, 40, 45]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('gives the edited tulip to onChange when the grab point is dropped', () => {
+    const onChange = vi.fn();
+    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} onChange={onChange} />);
+    const grab = renderedStage().findOne<Konva.Group>('Group');
+
+    act(() => {
+      grab?.position({ x: 40, y: 45 });
+      grab?.fire('dragend');
+    });
+
+    expect(onChange).toHaveBeenCalledWith(withRoadOutEnd(defaultTulip(0), { x: 40, y: 45 }));
   });
 });
