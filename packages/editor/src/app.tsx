@@ -28,9 +28,9 @@ import { useRouteSelection } from './ui/use-route-selection';
 
 /**
  * The height of the title bar: pixels at the browser's default font size. Mantine
- * converts it to rem (56 is 3.5rem), so the bar grows with the user's font size.
+ * converts it to rem (48 is 3rem), so the bar grows with the user's font size.
  */
-const HEADER_HEIGHT = 56;
+const HEADER_HEIGHT = 48;
 
 /**
  * The width of the side panel, in pixels at the browser's default font size, as above: wide
