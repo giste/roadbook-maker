@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { createWaypoint, markForReview, waypointId } from './waypoint';
+import { defaultTulip } from './default-tulip';
+import type { Tulip } from './tulip';
+import { createWaypoint, markForReview, tulipOf, waypointId } from './waypoint';
 
 describe('waypointId', () => {
   it('keeps the given value', () => {
@@ -43,5 +45,26 @@ describe('markForReview', () => {
       automatic: false,
     });
     expect(waypoint.status).toBe('confirmed');
+  });
+});
+
+describe('tulipOf', () => {
+  it('gives the default tulip from the turn while the user has not drawn one', () => {
+    const waypoint = createWaypoint(waypointId('w1'));
+
+    expect(tulipOf(waypoint, 90)).toEqual(defaultTulip(90));
+  });
+
+  it('gives the tulip the user drew, whatever the turn', () => {
+    const drawn: Tulip = {
+      track: {
+        roadIn: { end: { x: 0, y: 35 }, type: 'tarmacRoad', handles: [] },
+        roadOut: { end: { x: -40, y: -40 }, type: 'track', handles: [] },
+      },
+      roads: [],
+    };
+    const waypoint = { ...createWaypoint(waypointId('w1')), tulip: drawn };
+
+    expect(tulipOf(waypoint, 90)).toBe(drawn);
   });
 });

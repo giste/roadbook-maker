@@ -68,6 +68,7 @@ export {
   createWaypoint,
   markForReview,
   type PlacedWaypoint,
+  tulipOf,
   type Waypoint,
   waypointId,
   type WaypointId,
