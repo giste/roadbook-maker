@@ -31,6 +31,7 @@ export {
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
+  setWaypointTulip,
   waypointAt,
 } from './domain/route-waypoints';
 export {

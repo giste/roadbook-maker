@@ -28,6 +28,8 @@ import {
   type SegmentEnds,
   setSegmentGeometry,
   setWaypoint,
+  setWaypointTulip,
+  type Tulip,
   waypointAt,
   waypointId,
   type WaypointId,
@@ -84,6 +86,11 @@ export interface RouteState {
   readonly markWaypointReviewed: (id: WaypointId) => void;
   /** Accepts a proposed waypoint: it becomes one the user wants. */
   readonly acceptWaypoint: (id: WaypointId) => void;
+  /**
+   * Gives a waypoint the tulip the user drew. Drawing it accepts the waypoint, so it becomes
+   * `confirmed` if it was proposed or needed review.
+   */
+  readonly setWaypointTulip: (id: WaypointId, tulip: Tulip) => void;
   /**
    * Gives a segment the line the router found, with proposed waypoints where the router
    * suggests them, and counts the waypoints the new line drops. A line for a segment that
@@ -189,6 +196,10 @@ export function createRouteStore({ newId }: RouteStoreDependencies): StoreApi<Ro
 
       acceptWaypoint: (id) => {
         updateRoute((route) => confirmWaypoint(route, id));
+      },
+
+      setWaypointTulip: (id, tulip) => {
+        updateRoute((route) => setWaypointTulip(route, id, tulip));
       },
 
       applyRouting: (ends, { coordinates, suggestedWaypoints }) => {
