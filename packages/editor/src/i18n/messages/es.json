@@ -165,6 +165,6 @@
       "dualCarriageway": "Autovía / autopista"
     },
     "addRoad": "Añadir: {type}",
-    "changeRoad": "Cambiar camino a: {type}"
+    "changeRoad": "Cambiar a: {type}"
   }
 }

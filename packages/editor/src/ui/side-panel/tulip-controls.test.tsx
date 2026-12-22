@@ -106,8 +106,8 @@ describe('TulipControls', () => {
     it('change the selected road, showing its type pressed', () => {
       const { onRoadType } = renderControls(true, { kind: 'road', index: 0 }, 'en', 'track');
 
-      const current = screen.getByRole('button', { name: 'Change road to: Road' });
-      const other = screen.getByRole('button', { name: 'Change road to: Cross-country' });
+      const current = screen.getByRole('button', { name: 'Change to: Road' });
+      const other = screen.getByRole('button', { name: 'Change to: Cross-country' });
       fireEvent.click(other);
 
       expect(current).toHaveAttribute('aria-pressed', 'true');
@@ -131,10 +131,10 @@ describe('TulipControls', () => {
       renderControls(true, { kind: 'roadOut' }, 'es', 'dualCarriageway');
 
       expect(
-        screen.getByRole('button', { name: 'Cambiar camino a: Autovía / autopista' }),
+        screen.getByRole('button', { name: 'Cambiar a: Autovía / autopista' }),
       ).toHaveAttribute('aria-pressed', 'true');
       expect(
-        screen.getByRole('button', { name: 'Cambiar camino a: Camino poco visible' }),
+        screen.getByRole('button', { name: 'Cambiar a: Camino poco visible' }),
       ).toBeInTheDocument();
     });
   });
