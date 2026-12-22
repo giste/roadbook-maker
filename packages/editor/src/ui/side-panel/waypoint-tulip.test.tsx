@@ -108,4 +108,20 @@ describe('WaypointTulip', () => {
 
     expect(onSelectRoad).toHaveBeenCalledExactlyOnceWith({ kind: 'road', index: 0 });
   });
+
+  it('draws the centre line of a dual carriageway in the ink, half see-through', () => {
+    const waypoint = {
+      ...WAYPOINT,
+      tulip: {
+        ...defaultTulip(0),
+        roads: [{ end: { x: -60, y: 0 }, type: 'dualCarriageway' as const, handles: [] }],
+      },
+    };
+    renderWithProviders(<WaypointTulip number={4} waypoint={waypoint} turn={0} width={200} />);
+
+    // Lines: the junction mark, then the dual carriageway's centre line and its outline.
+    const [, centre, outline] = renderedStage().find<Konva.Line>('Line');
+    expect(centre?.stroke()).toMatch(/^rgba\(.*, 0\.5\)$/);
+    expect(outline?.stroke()).not.toBe(centre?.stroke());
+  });
 });

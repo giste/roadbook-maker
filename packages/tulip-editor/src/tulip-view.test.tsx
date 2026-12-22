@@ -37,7 +37,12 @@ function renderedRoads(): Konva.Line[] {
 }
 
 /** Ink and track colours that the tests can tell apart. */
-const COLORS = { ink: '#111111', track: '#2222ff' };
+const COLORS = {
+  ink: '#111111',
+  track: '#2222ff',
+  inkSecondary: '#888888',
+  trackSecondary: '#ffffff',
+};
 
 /** The grab points on the stage, in drawing order: the last one is on top. */
 function renderedGrabPoints(): Konva.Group[] {

@@ -2,10 +2,13 @@
 // Copyright (C) 2026 Giste
 
 import { DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
-import { Box, Center, Text, useComputedColorScheme } from '@mantine/core';
+import { alpha, Box, Center, Text, useComputedColorScheme } from '@mantine/core';
 import { TULIP_CANVAS, type Tulip, tulipOf, type Waypoint } from '@roadbook-maker/core';
 import { type RoadRef, TulipView } from '@roadbook-maker/tulip-editor';
 import { useTranslations } from 'use-intl';
+
+/** Opacity of the centre line of a dual carriageway among the other roads, as in Navigator. */
+const INK_SECONDARY_ALPHA = 0.5;
 
 /** Props of {@link WaypointTulip}. */
 export interface WaypointTulipProps {
@@ -43,10 +46,16 @@ export function WaypointTulip({
 }: WaypointTulipProps) {
   const t = useTranslations('roadbook');
   // Konva draws on a canvas, which cannot read CSS variables: it needs the colours themselves.
-  // As in Roadbook Navigator's app theme style: ink in the text colour, the track in primary.
+  // As in Roadbook Navigator's app theme style: ink in the text colour, the track in primary,
+  // and a dual carriageway's centre line in the colour on primary, or the ink half see-through.
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: false });
   const palette = scheme === 'dark' ? DARK_COLOR_SCHEME : LIGHT_COLOR_SCHEME;
-  const colors = { ink: palette.onSurface, track: palette.primary };
+  const colors = {
+    ink: palette.onSurface,
+    track: palette.primary,
+    inkSecondary: alpha(palette.onSurface, INK_SECONDARY_ALPHA),
+    trackSecondary: palette.onPrimary,
+  };
   const height = (width * TULIP_CANVAS.height) / TULIP_CANVAS.width;
 
   if (turn === undefined) {

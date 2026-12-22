@@ -33,7 +33,9 @@ const ROAD: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 
 describe('RoadShape', () => {
   it('draws the road from the junction, in canvas units, in its colour', () => {
-    const line = renderLine(<RoadShape road={ROAD} color="#111111" scale={2} />);
+    const line = renderLine(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+    );
 
     // The junction is at (100, 85) of the canvas.
     expect(line.points()).toEqual([100, 85, 40, 85]);
@@ -47,14 +49,18 @@ describe('RoadShape', () => {
     { type: 'lowVisibilityTrack', width: 4, dash: [15, 5, 5, 5] },
     { type: 'offTrack', width: 4, dash: [5, 5] },
   ])('draws a $type $width units wide, dashed $dash', ({ type, width, dash }) => {
-    const line = renderLine(<RoadShape road={{ ...ROAD, type }} color="#111111" scale={2} />);
+    const line = renderLine(
+      <RoadShape road={{ ...ROAD, type }} color="#111111" secondaryColor="#888888" scale={2} />,
+    );
 
     expect(line.strokeWidth()).toBe(width);
     expect(line.dash()).toEqual(dash);
   });
 
   it('draws square ends and sharp corners, as Roadbook Navigator does', () => {
-    const line = renderLine(<RoadShape road={ROAD} color="#111111" scale={2} />);
+    const line = renderLine(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+    );
 
     expect(line.lineCap()).toBe('butt');
     expect(line.lineJoin()).toBe('miter');
@@ -62,7 +68,15 @@ describe('RoadShape', () => {
 
   it('can be tapped in the gaps of a dashed road', () => {
     const offTrack: Road = { ...ROAD, type: 'offTrack' };
-    renderLine(<RoadShape road={offTrack} color="#111111" scale={2} onSelect={vi.fn()} />);
+    renderLine(
+      <RoadShape
+        road={offTrack}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+        onSelect={vi.fn()}
+      />,
+    );
 
     // Dashes of 5 units from the junction (100, 85) leftwards: 95 to 90 is a gap. In pixels, at
     // scale 2, its middle is at (185, 170).
@@ -73,7 +87,9 @@ describe('RoadShape', () => {
   });
 
   it('does not listen to the pointer without onSelect', () => {
-    const line = renderLine(<RoadShape road={ROAD} color="#111111" scale={2} />);
+    const line = renderLine(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+    );
 
     expect(line.listening()).toBe(false);
   });
@@ -81,7 +97,13 @@ describe('RoadShape', () => {
   it('calls onSelect when the road is clicked or tapped', () => {
     const onSelect = vi.fn();
     const line = renderLine(
-      <RoadShape road={ROAD} color="#111111" scale={2} onSelect={onSelect} />,
+      <RoadShape
+        road={ROAD}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+        onSelect={onSelect}
+      />,
     );
 
     line.fire('click');
@@ -92,11 +114,89 @@ describe('RoadShape', () => {
   });
 
   it('catches the pointer in an area wider than the line, sized in pixels on screen', () => {
-    const line = renderLine(<RoadShape road={ROAD} color="#111111" scale={2} onSelect={vi.fn()} />);
+    const line = renderLine(
+      <RoadShape
+        road={ROAD}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+        onSelect={vi.fn()}
+      />,
+    );
 
     // 20 pixels on screen, at scale 2.
     expect(line.hitStrokeWidth()).toBe(10);
     expect(line.hitStrokeWidth()).toBeGreaterThan(line.strokeWidth());
+  });
+});
+
+describe('RoadShape with two edges', () => {
+  it('draws a tarmac road as its outline, 6 units wide, with edges 2 units wide', () => {
+    const line = renderLine(
+      <RoadShape
+        road={{ ...ROAD, type: 'tarmacRoad' }}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+      />,
+    );
+
+    // From the junction (100, 85) leftwards: 3 units to each side, closed across both ends.
+    expect(line.points()).toEqual([100, 88, 40, 88, 40, 82, 100, 82]);
+    expect(line.closed()).toBe(true);
+    expect(line.fillEnabled() && line.fill()).toBeFalsy();
+    expect(line.stroke()).toBe('#111111');
+    expect(line.strokeWidth()).toBe(2);
+  });
+
+  it('draws a dual carriageway as its centre line, then its outline 8 units wide', () => {
+    const [centre, outline] = renderLines(
+      <RoadShape
+        road={{ ...ROAD, type: 'dualCarriageway' }}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+      />,
+    );
+
+    expect(centre?.points()).toEqual([100, 85, 40, 85]);
+    expect(centre?.stroke()).toBe('#888888');
+    expect(centre?.strokeWidth()).toBe(2);
+    expect(outline?.points()).toEqual([100, 89, 40, 89, 40, 81, 100, 81]);
+    expect(outline?.closed()).toBe(true);
+    expect(outline?.stroke()).toBe('#111111');
+  });
+
+  it('selects a dual carriageway tapped on any of its lines', () => {
+    const onSelect = vi.fn();
+    const lines = renderLines(
+      <RoadShape
+        road={{ ...ROAD, type: 'dualCarriageway' }}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+        onSelect={onSelect}
+      />,
+    );
+
+    for (const line of lines) line.fire('click');
+
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it('can be tapped between the edges of a tarmac road', () => {
+    renderLine(
+      <RoadShape
+        road={{ ...ROAD, type: 'tarmacRoad' }}
+        color="#111111"
+        secondaryColor="#888888"
+        scale={2}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    // The middle of the road, at (70, 85) in canvas units: (140, 170) in pixels at scale 2.
+    expect(Konva.stages.at(-1)?.getIntersection({ x: 140, y: 170 })).toBeInstanceOf(Konva.Line);
   });
 });
 
@@ -105,7 +205,7 @@ describe('RoadHalo', () => {
     const [halo, road] = renderLines(
       <>
         <RoadHalo road={ROAD} color="#2222ff" />
-        <RoadShape road={ROAD} color="#2222ff" scale={2} />
+        <RoadShape road={ROAD} color="#2222ff" secondaryColor="#888888" scale={2} />
       </>,
     );
 

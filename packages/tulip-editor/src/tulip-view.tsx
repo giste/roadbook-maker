@@ -22,6 +22,10 @@ export interface TulipColors {
   readonly ink: string;
   /** The track, the way in and the way out with its arrow, so the way to go stands out. */
   readonly track: string;
+  /** The centre line of a dual carriageway among the other roads, drawn on the ink. */
+  readonly inkSecondary: string;
+  /** The centre line of a dual carriageway on the track, drawn on the track colour. */
+  readonly trackSecondary: string;
 }
 
 export interface TulipViewProps {
@@ -117,15 +121,22 @@ export function TulipView({
             key={`road-${String(index)}`}
             road={road}
             color={colors.ink}
+            secondaryColor={colors.inkSecondary}
             scale={scale}
             onSelect={selectHandler({ kind: 'road', index })}
           />
         ))}
         {/* The way in cannot be selected, for now. */}
-        <RoadShape road={roadIn} color={colors.track} scale={scale} />
+        <RoadShape
+          road={roadIn}
+          color={colors.track}
+          secondaryColor={colors.trackSecondary}
+          scale={scale}
+        />
         <RoadShape
           road={roadOut}
           color={colors.track}
+          secondaryColor={colors.trackSecondary}
           scale={scale}
           onSelect={selectHandler({ kind: 'roadOut' })}
         />
