@@ -58,6 +58,7 @@ export {
 export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
   type CanvasPoint,
+  removeRoad,
   type Road,
   type RoadType,
   type Track,

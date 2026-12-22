@@ -65,3 +65,11 @@ export interface Tulip {
   readonly track: Track;
   readonly roads: readonly Road[];
 }
+
+/**
+ * A copy of `tulip` without the road at `index` of its other roads. The roads after it move
+ * down one place; the track is kept. With no road at `index`, the copy has the same roads.
+ */
+export function removeRoad(tulip: Tulip, index: number): Tulip {
+  return { ...tulip, roads: tulip.roads.filter((_, i) => i !== index) };
+}
