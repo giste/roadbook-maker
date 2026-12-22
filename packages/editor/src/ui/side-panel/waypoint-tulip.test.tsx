@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { createWaypoint, defaultTulip, waypointId } from '@roadbook-maker/core';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import Konva from 'konva';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -60,5 +60,40 @@ describe('WaypointTulip', () => {
       <WaypointTulip number={4} waypoint={WAYPOINT} turn={0} width={200} onChange={vi.fn()} />,
     );
     expect(renderedStage().find('Group')).toHaveLength(1);
+  });
+
+  it('starts with the way out selected, and lets the user select another road', () => {
+    const waypoint = {
+      ...WAYPOINT,
+      tulip: {
+        ...defaultTulip(0),
+        roads: [{ end: { x: -60, y: 0 }, type: 'track' as const, handles: [] }],
+      },
+    };
+    renderWithProviders(
+      <WaypointTulip number={4} waypoint={waypoint} turn={0} width={200} onChange={vi.fn()} />,
+    );
+    // The way out's end, straight up from the junction, in canvas units.
+    expect(
+      renderedStage()
+        .find('Group')
+        .map((grab) => grab.position()),
+    ).toEqual([{ x: 100, y: 25 }]);
+
+    // Lines: the junction mark, the way out's halo, then the side road.
+    const sideRoad = renderedStage().find<Konva.Line>('Line')[2];
+    act(() => {
+      sideRoad?.fire('click');
+    });
+
+    // The side road's start, on the junction, and its end.
+    expect(
+      renderedStage()
+        .find('Group')
+        .map((grab) => grab.position()),
+    ).toEqual([
+      { x: 100, y: 85 },
+      { x: 40, y: 85 },
+    ]);
   });
 });

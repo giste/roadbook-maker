@@ -6,7 +6,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { withRoadOutEnd } from './tulip-edits';
+import { withRoadMoved, withRoadOutEnd } from './tulip-edits';
 import { TulipView } from './tulip-view';
 
 // Konva draws on a real canvas in jsdom, thanks to @napi-rs/canvas, so the tests look at the
@@ -26,15 +26,23 @@ function renderedLines(): Konva.Line[] {
   return renderedStage().find<Konva.Line>('Line');
 }
 
-/** The roads on the stage, in drawing order: the lines after the junction mark, but the arrow. */
+/**
+ * The roads on the stage, in drawing order: the lines after the junction mark, but the arrow
+ * and the halo under the selected road.
+ */
 function renderedRoads(): Konva.Line[] {
   return renderedLines()
     .slice(1)
-    .filter((line) => !line.closed());
+    .filter((line) => !line.closed() && line.name() !== 'halo');
 }
 
 /** Ink and track colours that the tests can tell apart. */
 const COLORS = { ink: '#111111', track: '#2222ff' };
+
+/** The grab points on the stage, in drawing order: the last one is on top. */
+function renderedGrabPoints(): Konva.Group[] {
+  return renderedStage().find<Konva.Group>('Group');
+}
 
 const SIDE_ROAD: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 
@@ -94,49 +102,190 @@ describe('TulipView', () => {
     expect(dot?.fill()).toBe(COLORS.ink);
   });
 
-  it('has no grab point without onChange', () => {
-    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} />);
+  describe('selecting a road', () => {
+    const tulip: Tulip = { ...defaultTulip(0), roads: [SIDE_ROAD] };
 
-    expect(renderedStage().find('Group')).toHaveLength(0);
-  });
+    it('selects the road the user taps, or the way out', () => {
+      const onSelectRoad = vi.fn();
+      render(<TulipView tulip={tulip} width={200} colors={COLORS} onSelectRoad={onSelectRoad} />);
+      const [sideRoad, , roadOut] = renderedRoads();
 
-  it('has a draggable grab point on the end of the way out with onChange', () => {
-    render(<TulipView tulip={defaultTulip(0)} width={400} colors={COLORS} onChange={vi.fn()} />);
+      sideRoad?.fire('click');
+      roadOut?.fire('tap');
 
-    const grab = renderedStage().findOne<Konva.Group>('Group');
-    expect(grab?.draggable()).toBe(true);
-    // The way out goes straight up to (100, 25), in canvas units.
-    expect(grab?.position()).toEqual({ x: 100, y: 25 });
-    // Its sizes are pixels on screen: at scale 2, half as many canvas units.
-    const [area, point] = grab?.find<Konva.Circle>('Circle') ?? [];
-    expect(area?.radius()).toBe(7);
-    expect(point?.radius()).toBe(3);
-  });
-
-  it('moves the way out while the grab point is dragged', () => {
-    const onChange = vi.fn();
-    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} onChange={onChange} />);
-    const grab = renderedStage().findOne<Konva.Group>('Group');
-
-    act(() => {
-      grab?.position({ x: 40, y: 45 });
-      grab?.fire('dragmove');
+      expect(onSelectRoad.mock.calls).toEqual([
+        [{ kind: 'road', index: 0 }],
+        [{ kind: 'roadOut' }],
+      ]);
     });
 
-    expect(renderedRoads().at(-1)?.points()).toEqual([100, 85, 40, 45]);
-    expect(onChange).not.toHaveBeenCalled();
-  });
+    it('does not select the way in', () => {
+      render(<TulipView tulip={tulip} width={200} colors={COLORS} onSelectRoad={vi.fn()} />);
 
-  it('gives the edited tulip to onChange when the grab point is dropped', () => {
-    const onChange = vi.fn();
-    render(<TulipView tulip={defaultTulip(0)} width={200} colors={COLORS} onChange={onChange} />);
-    const grab = renderedStage().findOne<Konva.Group>('Group');
-
-    act(() => {
-      grab?.position({ x: 40, y: 45 });
-      grab?.fire('dragend');
+      expect(renderedRoads()[1]?.listening()).toBe(false);
     });
 
-    expect(onChange).toHaveBeenCalledWith(withRoadOutEnd(defaultTulip(0), { x: 40, y: 45 }));
+    it('clears the selection when the user taps elsewhere on the canvas', () => {
+      const onSelectRoad = vi.fn();
+      render(<TulipView tulip={tulip} width={200} colors={COLORS} onSelectRoad={onSelectRoad} />);
+
+      renderedStage().fire('click');
+
+      expect(onSelectRoad).toHaveBeenCalledWith(null);
+    });
+
+    it('draws a halo under the selected road', () => {
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+        />,
+      );
+
+      // The halo is the first line after the junction mark, under every road.
+      const halo = renderedLines()[1];
+      expect(halo?.name()).toBe('halo');
+      expect(halo?.points()).toEqual([100, 85, 40, 85]);
+      expect(halo?.stroke()).toBe(COLORS.track);
+      expect(halo?.strokeWidth()).toBeGreaterThan(renderedRoads()[0]?.strokeWidth() ?? 0);
+    });
+  });
+
+  describe('grab points', () => {
+    const tulip: Tulip = {
+      ...defaultTulip(0),
+      roads: [{ ...SIDE_ROAD, start: { x: 10, y: 10 } }],
+    };
+
+    it('has none without onChange, or with no road selected', () => {
+      render(
+        <TulipView tulip={tulip} width={200} colors={COLORS} selectedRoad={{ kind: 'roadOut' }} />,
+      );
+      expect(renderedGrabPoints()).toHaveLength(0);
+      cleanup();
+
+      render(<TulipView tulip={tulip} width={200} colors={COLORS} onChange={vi.fn()} />);
+      expect(renderedGrabPoints()).toHaveLength(0);
+    });
+
+    it('has a draggable one on the end of the selected way out', () => {
+      render(
+        <TulipView
+          tulip={tulip}
+          width={400}
+          colors={COLORS}
+          selectedRoad={{ kind: 'roadOut' }}
+          onChange={vi.fn()}
+        />,
+      );
+
+      const grabs = renderedGrabPoints();
+      expect(grabs).toHaveLength(1);
+      expect(grabs[0]?.draggable()).toBe(true);
+      // The way out goes straight up to (100, 25), in canvas units.
+      expect(grabs[0]?.position()).toEqual({ x: 100, y: 25 });
+      // Its sizes are pixels on screen: at scale 2, half as many canvas units.
+      const [area, point] = grabs[0]?.find<Konva.Circle>('Circle') ?? [];
+      expect(area?.radius()).toBe(7);
+      expect(point?.radius()).toBe(3);
+    });
+
+    it('has one on each end of another selected road', () => {
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          onChange={vi.fn()}
+        />,
+      );
+
+      // In canvas units, from the top-left corner: the start, then the end.
+      expect(renderedGrabPoints().map((grab) => grab.position())).toEqual([
+        { x: 110, y: 95 },
+        { x: 40, y: 85 },
+      ]);
+    });
+
+    it('puts the start of a road with none on the junction', () => {
+      render(
+        <TulipView
+          tulip={{ ...tulip, roads: [SIDE_ROAD] }}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          onChange={vi.fn()}
+        />,
+      );
+
+      expect(renderedGrabPoints()[0]?.position()).toEqual({ x: 100, y: 85 });
+    });
+
+    it('moves the road while one is dragged', () => {
+      const onChange = vi.fn();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          onChange={onChange}
+        />,
+      );
+      const start = renderedGrabPoints()[0];
+
+      act(() => {
+        start?.position({ x: 90, y: 75 });
+        start?.fire('dragmove');
+      });
+
+      expect(renderedRoads()[0]?.points()).toEqual([90, 75, 40, 85]);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('gives the edited way out to onChange when its grab point is dropped', () => {
+      const onChange = vi.fn();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'roadOut' }}
+          onChange={onChange}
+        />,
+      );
+      const end = renderedGrabPoints()[0];
+
+      act(() => {
+        end?.position({ x: 40, y: 45 });
+        end?.fire('dragend');
+      });
+
+      expect(onChange).toHaveBeenCalledWith(withRoadOutEnd(tulip, { x: 40, y: 45 }));
+    });
+
+    it('gives the edited road to onChange when its grab point is dropped', () => {
+      const onChange = vi.fn();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          onChange={onChange}
+        />,
+      );
+      const end = renderedGrabPoints()[1];
+
+      act(() => {
+        end?.position({ x: 40, y: 45 });
+        end?.fire('dragend');
+      });
+
+      expect(onChange).toHaveBeenCalledWith(withRoadMoved(tulip, 0, 'end', { x: 40, y: 45 }));
+    });
   });
 });
