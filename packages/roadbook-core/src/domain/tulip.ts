@@ -51,8 +51,8 @@ export interface Road {
   readonly end: CanvasPoint;
   readonly type: RoadType;
   /**
-   * The control points that bend the road between `start` and `end`, in order. Empty for a
-   * straight road.
+   * The points the road passes through between `start` and `end`, in order, as in Roadbook
+   * Navigator: it is drawn as a smooth curve through them. Empty for a straight road.
    */
   readonly handles: readonly CanvasPoint[];
 }
@@ -95,10 +95,18 @@ export type RoadRef =
  * road at the index `ref` gives, the copy has the same roads.
  */
 export function setRoadType(tulip: Tulip, ref: RoadRef, type: RoadType): Tulip {
+  return withRoad(tulip, ref, (road) => ({ ...road, type }));
+}
+
+/**
+ * A copy of `tulip` where the road `ref` is replaced by what `change` makes of it; the rest of
+ * it is kept. With no road at the index `ref` gives, the copy has the same roads.
+ */
+export function withRoad(tulip: Tulip, ref: RoadRef, change: (road: Road) => Road): Tulip {
   if (ref.kind === 'roadOut') {
-    return { ...tulip, track: { ...tulip.track, roadOut: { ...tulip.track.roadOut, type } } };
+    return { ...tulip, track: { ...tulip.track, roadOut: change(tulip.track.roadOut) } };
   }
-  const roads = tulip.roads.map((road, i) => (i === ref.index ? { ...road, type } : road));
+  const roads = tulip.roads.map((road, i) => (i === ref.index ? change(road) : road));
   return { ...tulip, roads };
 }
 

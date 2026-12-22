@@ -70,6 +70,7 @@ export {
   wholeCanvasPoint,
 } from './domain/tulip';
 export { addRoad } from './domain/add-road';
+export { addHandle, removeHandle } from './domain/road-handles';
 export { defaultTulip } from './domain/default-tulip';
 export {
   createWaypoint,
