@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { removeRoad, type Tulip, tulipOf, type WaypointDetails } from '@roadbook-maker/core';
+import {
+  addRoad,
+  removeRoad,
+  type RoadType,
+  setRoadType,
+  type Tulip,
+  tulipOf,
+  type WaypointDetails,
+} from '@roadbook-maker/core';
 import type { RoadRef } from '@roadbook-maker/tulip-editor';
 
 import { useRouteStore } from '../../state/route-store-context';
@@ -20,6 +28,11 @@ export interface TulipEditing {
   readonly changeTulip: (waypoint: WaypointDetails, tulip: Tulip) => void;
   /** Removes the selected road, if it is one of the tulip's other roads; then none is selected. */
   readonly removeSelectedRoad: () => void;
+  /**
+   * Makes the selected road of type `type`, or, with none selected, adds a road of that type
+   * (see core's `addRoad`). The road added is not selected, so the next type adds another.
+   */
+  readonly applyRoadType: (type: RoadType) => void;
 }
 
 /**
@@ -52,6 +65,13 @@ export function useTulipEditing(
       const tulip = tulipOf(edited.waypoint, edited.turn);
       setWaypointTulip(edited.waypoint.id, removeRoad(tulip, selectedRoad.index));
       selectRoad(null);
+    },
+    applyRoadType: (type) => {
+      if (edited?.turn === undefined) return;
+      const tulip = tulipOf(edited.waypoint, edited.turn);
+      const changed =
+        selectedRoad === null ? addRoad(tulip, type) : setRoadType(tulip, selectedRoad, type);
+      setWaypointTulip(edited.waypoint.id, changed);
     },
   };
 }

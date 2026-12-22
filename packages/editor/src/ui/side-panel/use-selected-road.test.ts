@@ -17,10 +17,10 @@ function pick(): Selection {
 }
 
 describe('useSelectedRoad', () => {
-  it('starts on the way out', () => {
+  it('starts with no road selected', () => {
     const { result } = renderHook(() => useSelectedRoad(pick()));
 
-    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+    expect(result.current.selectedRoad).toBeNull();
   });
 
   it('keeps the road the user selects, or none', () => {
@@ -38,7 +38,7 @@ describe('useSelectedRoad', () => {
     expect(result.current.selectedRoad).toBeNull();
   });
 
-  it('starts again on the way out when the user picks another point', () => {
+  it('starts again with no road when the user picks another point', () => {
     const { result, rerender } = renderHook(({ selection }) => useSelectedRoad(selection), {
       initialProps: { selection: pick() },
     });
@@ -48,6 +48,6 @@ describe('useSelectedRoad', () => {
 
     rerender({ selection: pick() });
 
-    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+    expect(result.current.selectedRoad).toBeNull();
   });
 });

@@ -24,12 +24,21 @@ export interface CanvasPoint {
   readonly y: number;
 }
 
+/** Every {@link RoadType}, from the least to the most important. */
+export const ROAD_TYPES = [
+  'lowVisibilityTrack',
+  'offTrack',
+  'smallTrack',
+  'track',
+  'tarmacRoad',
+  'dualCarriageway',
+] as const;
+
 /**
- * The kind of a {@link Road}, from the least to the most important. It decides how the road
- * is drawn (dashed, thin, double line, …).
+ * The kind of a {@link Road}, one of {@link ROAD_TYPES}. It decides how the road is drawn
+ * (dashed, thin, double line, …).
  */
-export type RoadType =
-  'lowVisibilityTrack' | 'offTrack' | 'smallTrack' | 'track' | 'tarmacRoad' | 'dualCarriageway';
+export type RoadType = (typeof ROAD_TYPES)[number];
 
 /**
  * A road drawn in a tulip: a line, or a curve when it has handles, from `start` to `end`.

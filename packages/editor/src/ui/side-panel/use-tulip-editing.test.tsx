@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import {
+  addRoad,
   defaultTulip,
   geoPoint,
   type GeoPoint,
@@ -68,11 +69,11 @@ function renderEditing({ selectFinish = true } = {}) {
 }
 
 describe('useTulipEditing', () => {
-  it('can edit the tulip of the selected waypoint, starting on its way out', () => {
+  it('can edit the tulip of the selected waypoint, starting with no road selected', () => {
     const { result } = renderEditing();
 
     expect(result.current.tulipEditable).toBe(true);
-    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+    expect(result.current.selectedRoad).toBeNull();
   });
 
   it('cannot edit a tulip with no waypoint selected', () => {
@@ -109,6 +110,9 @@ describe('useTulipEditing', () => {
     const { result, storedRoads } = renderEditing();
 
     act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+    });
+    act(() => {
       result.current.removeSelectedRoad();
     });
 
@@ -124,6 +128,57 @@ describe('useTulipEditing', () => {
     });
     act(() => {
       result.current.removeSelectedRoad();
+    });
+
+    expect(storedRoads()).toEqual([LEFT, RIGHT]);
+  });
+
+  it('changes the type of the selected road', () => {
+    const { result, storedRoads } = renderEditing();
+
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 1 });
+    });
+    act(() => {
+      result.current.applyRoadType('tarmacRoad');
+    });
+
+    expect(storedRoads()).toEqual([LEFT, { ...RIGHT, type: 'tarmacRoad' }]);
+    expect(result.current.selectedRoad).toEqual({ kind: 'road', index: 1 });
+  });
+
+  it('changes the type of the way out when it is selected', () => {
+    const { result, store } = renderEditing();
+
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+    });
+    act(() => {
+      result.current.applyRoadType('dualCarriageway');
+    });
+
+    const tulip = waypointDetails(store.getState().route)[1]?.waypoint.tulip;
+    expect(tulip?.track.roadOut.type).toBe('dualCarriageway');
+  });
+
+  it('adds a road of the type when none is selected, and leaves none selected', () => {
+    const { result, store, storedRoads } = renderEditing();
+    const before = waypointDetails(store.getState().route)[1]?.waypoint.tulip;
+    if (before === undefined) throw new Error('The finish has no tulip');
+
+    act(() => {
+      result.current.applyRoadType('offTrack');
+    });
+
+    expect(storedRoads()).toEqual(addRoad(before, 'offTrack').roads);
+    expect(result.current.selectedRoad).toBeNull();
+  });
+
+  it('changes nothing with no waypoint selected', () => {
+    const { result, storedRoads } = renderEditing({ selectFinish: false });
+
+    act(() => {
+      result.current.applyRoadType('offTrack');
     });
 
     expect(storedRoads()).toEqual([LEFT, RIGHT]);

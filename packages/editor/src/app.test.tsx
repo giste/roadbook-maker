@@ -934,10 +934,10 @@ describe('App', () => {
       expect(remove).toHaveAttribute('aria-disabled', 'true');
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
-      // The finish's tulip is the last stage. Its lines: the junction mark, the way out's halo
-      // (selected at first), then the side road.
+      // The finish's tulip is the last stage. Its lines: the junction mark, then the side road
+      // (no road is selected at first, so there is no halo).
       act(() => {
-        Konva.stages.at(-1)?.find<Konva.Line>('Line')[2]?.fire('click');
+        Konva.stages.at(-1)?.find<Konva.Line>('Line')[1]?.fire('click');
       });
       fireEvent.click(remove);
 
