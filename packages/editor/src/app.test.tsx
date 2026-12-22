@@ -917,42 +917,97 @@ describe('App', () => {
     }
   });
 
+  /**
+   * Renders a routed route whose finish's tulip has one more road, to the left of the junction,
+   * and selects the finish. Returns the store, a way to tap the roads of its tulip, and its
+   * tulip as stored.
+   */
+  async function renderFinishWithSideRoad() {
+    const { routeStore } = await renderRoutedWithOnePoint();
+    const finish = waypointDetails(routeStore.getState().route)[1];
+    if (finish?.turn === undefined) throw new Error('The finish has no turn');
+    const sideRoad = { end: { x: -60, y: 0 }, type: 'track' as const, handles: [] };
+    act(() => {
+      routeStore.getState().setWaypointTulip(finish.waypoint.id, {
+        ...defaultTulip(finish.turn ?? 0),
+        roads: [sideRoad],
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
+
+    /**
+     * Taps a road of the finish's tulip, the last stage: the side road or the way out. In a
+     * browser, the tap also reaches the row, as a click on the page.
+     */
+    function tapRoad(road: 'sideRoad' | 'roadOut') {
+      const stage = Konva.stages.at(-1);
+      // The lines that listen to taps: the side road and its end bar, the way out and its arrow.
+      const lines = stage?.find<Konva.Line>('Line').filter((line) => line.listening()) ?? [];
+      act(() => {
+        lines[road === 'sideRoad' ? 0 : 2]?.fire('click');
+      });
+      if (stage !== undefined) fireEvent.click(stage.container());
+    }
+    const finishTulip = () => waypointDetails(routeStore.getState().route)[1]?.waypoint.tulip;
+    /** The ids of the route's points: a tulip edit changes its point, but removes none. */
+    const pointIds = () => routeStore.getState().route.controlPoints.map((point) => point.id);
+    return { routeStore, tapRoad, finishTulip, pointIds };
+  }
+
   it('removes the road selected in the tulip of the selected waypoint', async () => {
     try {
-      const { routeStore } = await renderRoutedWithOnePoint();
-      // The finish gets a tulip with one more road, to the left of the junction.
-      const finish = waypointDetails(routeStore.getState().route)[1];
-      if (finish?.turn === undefined) throw new Error('The finish has no turn');
-      const sideRoad = { end: { x: -60, y: 0 }, type: 'track' as const, handles: [] };
-      act(() => {
-        routeStore.getState().setWaypointTulip(finish.waypoint.id, {
-          ...defaultTulip(finish.turn ?? 0),
-          roads: [sideRoad],
-        });
-      });
-      // With nothing selected, the remove button cannot be used.
+      const { tapRoad, finishTulip } = await renderFinishWithSideRoad();
+      // With nothing selected in the tulip, the remove button cannot be used.
       expect(screen.getByRole('button', { name: 'Remove from tulip' })).toHaveAttribute(
         'aria-disabled',
         'true',
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
-      // The finish's tulip is the last stage. Its lines: the junction mark, then the side road
-      // (no road is selected at first, so there is no halo). In a browser, the click on the
-      // road also reaches the row, as a click on the page.
-      const stage = Konva.stages.at(-1);
-      act(() => {
-        stage?.find<Konva.Line>('Line')[1]?.fire('click');
-      });
-      if (stage !== undefined) fireEvent.click(stage.container());
+      tapRoad('sideRoad');
       // With the road selected, the button is named after it.
       fireEvent.click(screen.getByRole('button', { name: 'Remove road' }));
 
-      expect(waypointDetails(routeStore.getState().route)[1]?.waypoint.tulip?.roads).toEqual([]);
+      expect(finishTulip()?.roads).toEqual([]);
       expect(screen.getByRole('button', { name: 'Remove from tulip' })).toHaveAttribute(
         'aria-disabled',
         'true',
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes the road selected in the tulip with Delete, keeping the waypoint', async () => {
+    try {
+      const { tapRoad, finishTulip, pointIds } = await renderFinishWithSideRoad();
+      const points = pointIds();
+
+      tapRoad('sideRoad');
+      fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+
+      expect(finishTulip()?.roads).toEqual([]);
+      expect(pointIds()).toEqual(points);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes nothing with Delete when the way out is selected in the tulip', async () => {
+    try {
+      const { tapRoad, finishTulip, pointIds } = await renderFinishWithSideRoad();
+      const points = pointIds();
+      const tulip = finishTulip();
+
+      tapRoad('roadOut');
+      expect(screen.getByRole('button', { name: 'Remove road' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      fireEvent.keyDown(document.documentElement, { key: 'Delete' });
+
+      expect(finishTulip()).toEqual(tulip);
+      expect(pointIds()).toEqual(points);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
