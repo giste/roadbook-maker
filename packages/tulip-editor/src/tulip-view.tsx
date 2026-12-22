@@ -8,10 +8,8 @@ import { Circle, Group, Layer, Line, Stage } from 'react-konva';
 
 import { arrowHead } from './road-ends';
 import { roadPoints } from './road-points';
+import { RoadHalo, RoadShape } from './road-shape';
 import { type RoadEndRef, type RoadRef, withRoadEndMoved } from './tulip-edits';
-
-/** Width of a road, in canvas units: Roadbook Navigator's ordinary track. */
-const TRACK_WIDTH = 6;
 
 /** Length of the junction mark, down and to the right of the junction, in canvas units. */
 const JUNCTION_MARK_LENGTH = 15;
@@ -30,15 +28,6 @@ const GRAB_POINT_RADIUS = 6;
 
 /** Radius of the area that catches the pointer around a grab point, in pixels on screen. */
 const GRAB_AREA_RADIUS = 14;
-
-/** Width of the area that catches the pointer along a road, in pixels on screen. */
-const ROAD_HIT_WIDTH = 20;
-
-/** Width of the halo under the selected road, in canvas units. */
-const HALO_WIDTH = 3 * TRACK_WIDTH;
-
-/** Opacity of the halo under the selected road, so the road on top shows through. */
-const HALO_OPACITY = 0.35;
 
 /**
  * The colours a tulip is drawn with, as CSS colours from the app's theme: the package has no
@@ -96,8 +85,6 @@ export interface TulipViewProps {
  * halo under it. With `onChange`, it also has grab points; while the user drags one, the road
  * follows it, and when they drop it, `onChange` gets the edited tulip. Grab points stay inside
  * the canvas.
- *
- * For now every road is drawn as a plain track, and a road with handles as straight lines.
  */
 export function TulipView({
   tulip,
@@ -123,28 +110,13 @@ export function TulipView({
     ref.kind === 'roadOut' ? roadOut : shown.roads[ref.index];
   const selected = selectedRoad === null ? undefined : roadOf(selectedRoad);
 
-  /**
-   * One road as a Konva line, in canvas units, in `color`. With `ref`, tapping it selects it:
-   * its hit area is wider than the line, so a thin road is easy to tap.
-   */
-  const roadLine = (road: Road, color: string, key: string, ref?: RoadRef) => (
-    <Line
-      key={key}
-      points={roadPoints(road)}
-      stroke={color}
-      strokeWidth={TRACK_WIDTH}
-      lineCap="round"
-      lineJoin="round"
-      listening={ref !== undefined && onSelectRoad !== undefined}
-      hitStrokeWidth={ROAD_HIT_WIDTH / scale}
-      onClick={() => {
-        if (ref !== undefined) onSelectRoad?.(ref);
-      }}
-      onTap={() => {
-        if (ref !== undefined) onSelectRoad?.(ref);
-      }}
-    />
-  );
+  /** What tapping the road `ref` does: select it, when the tulip lets the user select roads. */
+  const selectHandler = (ref: RoadRef) =>
+    onSelectRoad === undefined
+      ? undefined
+      : () => {
+          onSelectRoad(ref);
+        };
 
   /** A tap that reaches the stage itself missed every road: it clears the selection. */
   const handleStageTap = (event: KonvaEventObject<MouseEvent | TouchEvent>) => {
@@ -200,24 +172,25 @@ export function TulipView({
           fill={colors.ink}
           listening={false}
         />
-        {selected !== undefined && (
-          <Line
-            name="halo"
-            points={roadPoints(selected)}
-            stroke={colors.track}
-            strokeWidth={HALO_WIDTH}
-            opacity={HALO_OPACITY}
-            lineCap="round"
-            lineJoin="round"
-            listening={false}
-          />
-        )}
+        {selected !== undefined && <RoadHalo road={selected} color={colors.track} />}
         {/* Roads have no ids, and their order is their drawing order, so the index is the key. */}
-        {shown.roads.map((road, index) =>
-          roadLine(road, colors.ink, `road-${String(index)}`, { kind: 'road', index }),
-        )}
-        {roadLine(roadIn, colors.track, 'road-in')}
-        {roadLine(roadOut, colors.track, 'road-out', { kind: 'roadOut' })}
+        {shown.roads.map((road, index) => (
+          <RoadShape
+            key={`road-${String(index)}`}
+            road={road}
+            color={colors.ink}
+            scale={scale}
+            onSelect={selectHandler({ kind: 'road', index })}
+          />
+        ))}
+        {/* The way in cannot be selected, for now. */}
+        <RoadShape road={roadIn} color={colors.track} scale={scale} />
+        <RoadShape
+          road={roadOut}
+          color={colors.track}
+          scale={scale}
+          onSelect={selectHandler({ kind: 'roadOut' })}
+        />
         <Line
           points={arrowHead(roadPoints(roadOut))}
           closed
