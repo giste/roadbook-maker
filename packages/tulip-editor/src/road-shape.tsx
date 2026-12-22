@@ -7,38 +7,13 @@ import { Line } from 'react-konva';
 import { arrowHead, endBar } from './road-ends';
 import { roadOutline } from './road-outline';
 import { roadPoints } from './road-points';
-
-/** Width of a road, in canvas units: Roadbook Navigator's ordinary track. */
-const TRACK_WIDTH = 6;
-
-/** Width of the narrower tracks, in canvas units: small, low visibility and off track. */
-const THIN_TRACK_WIDTH = 4;
-
-/** Width of the edges of a tarmac road or dual carriageway, and of a dual carriageway's centre. */
-const EDGE_WIDTH = 2;
-
-/** Width of a tarmac road, in canvas units: its edges are this far apart. */
-const TARMAC_WIDTH = 6;
-
-/** Width of a dual carriageway, in canvas units: its edges are this far apart. */
-const DUAL_CARRIAGEWAY_WIDTH = 8;
-
-/** The types of road drawn as one line; the others have two edges. */
-type SingleLineType = Exclude<RoadType, 'tarmacRoad' | 'dualCarriageway'>;
-
-/** How a road drawn as one line looks: its width and, if it is dashed, its dash pattern. */
-interface LineStyle {
-  readonly width: number;
-  readonly dash?: readonly number[];
-}
-
-/** How each type of road drawn as one line looks, in canvas units, as in Roadbook Navigator. */
-const LINE_STYLES: Record<SingleLineType, LineStyle> = {
-  lowVisibilityTrack: { width: THIN_TRACK_WIDTH, dash: [15, 5, 5, 5] },
-  offTrack: { width: THIN_TRACK_WIDTH, dash: [5, 5] },
-  smallTrack: { width: THIN_TRACK_WIDTH },
-  track: { width: TRACK_WIDTH },
-};
+import {
+  DUAL_CARRIAGEWAY_WIDTH,
+  EDGE_WIDTH,
+  LINE_STYLES,
+  TARMAC_WIDTH,
+  TRACK_WIDTH,
+} from './road-styles';
 
 /** Width of the area that catches the pointer along a road, in pixels on screen. */
 const ROAD_HIT_WIDTH = 20;
