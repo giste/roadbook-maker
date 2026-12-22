@@ -4,12 +4,14 @@
 import {
   controlPointId,
   createWaypoint,
+  defaultTulip,
   geoPoint,
   type GeoPoint,
   waypointId,
   type WaypointDetails,
 } from '@roadbook-maker/core';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import Konva from 'konva';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render';
@@ -59,6 +61,7 @@ const WAYPOINTS = [START, MIDDLE, PROPOSED];
 function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en') {
   const onSelect = vi.fn();
   const onZoomIn = vi.fn();
+  const onTulipChange = vi.fn();
   renderWithProviders(
     <Roadbook
       waypoints={WAYPOINTS}
@@ -67,10 +70,11 @@ function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en')
       shortDistance={250}
       onSelect={onSelect}
       onZoomIn={onZoomIn}
+      onTulipChange={onTulipChange}
     />,
     { locale },
   );
-  return { onSelect, onZoomIn };
+  return { onSelect, onZoomIn, onTulipChange };
 }
 
 /** The rows of the roadbook, one per waypoint. */
@@ -151,6 +155,20 @@ describe('Roadbook', () => {
     expect(onZoomIn).toHaveBeenCalledExactlyOnceWith(PROPOSED);
   });
 
+  it('lets only the selected row edit its tulip, and gives the edit with its waypoint', () => {
+    const { onTulipChange } = renderRoadbook({ at: MIDDLE.at, position: MIDDLE.position });
+
+    // The grab points are Konva groups: only the selected row's tulip has one.
+    const grabs = Konva.stages.flatMap((stage) => stage.find<Konva.Group>('Group'));
+    expect(grabs).toHaveLength(1);
+    act(() => {
+      grabs[0]?.position({ x: 160, y: 85 });
+      grabs[0]?.fire('dragend');
+    });
+
+    expect(onTulipChange).toHaveBeenCalledExactlyOnceWith(MIDDLE, defaultTulip(90));
+  });
+
   it('shows nothing with no waypoints', () => {
     renderWithProviders(
       <Roadbook
@@ -160,6 +178,7 @@ describe('Roadbook', () => {
         shortDistance={250}
         onSelect={vi.fn()}
         onZoomIn={vi.fn()}
+        onTulipChange={vi.fn()}
       />,
     );
 

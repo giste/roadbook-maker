@@ -91,6 +91,7 @@ export function App() {
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
   const acceptWaypoint = useRouteStore((state) => state.acceptWaypoint);
+  const setWaypointTulip = useRouteStore((state) => state.setWaypointTulip);
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const routeSelection = useRouteSelection(route);
@@ -178,6 +179,9 @@ export function App() {
             shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
+            onTulipChange={(waypoint, tulip) => {
+              setWaypointTulip(waypoint.waypoint.id, tulip);
+            }}
           />
         </AppShell.Section>
       </AppShell.Navbar>

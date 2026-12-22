@@ -3,7 +3,7 @@
 
 import { DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { Box, Center, Text, useComputedColorScheme } from '@mantine/core';
-import { defaultTulip, TULIP_CANVAS } from '@roadbook-maker/core';
+import { TULIP_CANVAS, type Tulip, tulipOf, type Waypoint } from '@roadbook-maker/core';
 import { TulipView } from '@roadbook-maker/tulip-editor';
 import { useTranslations } from 'use-intl';
 
@@ -11,18 +11,23 @@ import { useTranslations } from 'use-intl';
 export interface WaypointTulipProps {
   /** The waypoint's number in the roadbook, to name its tulip. */
   readonly number: number;
+  /** The waypoint, with the tulip the user drew, if they did. */
+  readonly waypoint: Waypoint;
   /** The waypoint's turn, or `undefined` while a segment next to it is being routed. */
   readonly turn: number | undefined;
   /** The width of the tulip, in pixels. */
   readonly width: number;
+  /** Called with the edited tulip. Given, the tulip can be edited; absent, it is read-only. */
+  readonly onChange?: (tulip: Tulip) => void;
 }
 
 /**
- * The tulip of a waypoint, in its row of the roadbook. Until the user draws it, it is the
- * default tulip, made from the waypoint's turn (core's `defaultTulip`). While the turn is not
- * known yet it says so, in the same space, so the rows do not change height.
+ * The tulip of a waypoint, in its row of the roadbook: the one the user drew or, until they
+ * draw it, the default tulip, made from the waypoint's turn (core's `tulipOf`). With
+ * `onChange`, the user can edit it. While the turn is not known yet it says so, in the same
+ * space, so the rows do not change height.
  */
-export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
+export function WaypointTulip({ number, waypoint, turn, width, onChange }: WaypointTulipProps) {
   const t = useTranslations('roadbook');
   // Konva draws on a canvas, which cannot read CSS variables: it needs the colours themselves.
   // As in Roadbook Navigator's app theme style: ink in the text colour, the track in primary.
@@ -44,7 +49,12 @@ export function WaypointTulip({ number, turn, width }: WaypointTulipProps) {
   return (
     // The canvas has no text, so the box tells assistive technology what it shows.
     <Box w={width} h={height} role="img" aria-label={t('tulip.label', { number })}>
-      <TulipView tulip={defaultTulip(turn)} width={width} colors={colors} />
+      <TulipView
+        tulip={tulipOf(waypoint, turn)}
+        width={width}
+        colors={colors}
+        onChange={onChange}
+      />
     </Box>
   );
 }
