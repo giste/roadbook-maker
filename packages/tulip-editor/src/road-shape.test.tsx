@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { Road } from '@roadbook-maker/core';
+import type { Road, RoadType } from '@roadbook-maker/core';
 import { cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
 import type { ReactNode } from 'react';
@@ -38,6 +38,38 @@ describe('RoadShape', () => {
     // The junction is at (100, 85) of the canvas.
     expect(line.points()).toEqual([100, 85, 40, 85]);
     expect(line.stroke()).toBe('#111111');
+  });
+
+  // A solid line has no dash: Konva gives undefined, whatever its types say.
+  it.each<{ type: RoadType; width: number; dash?: number[] }>([
+    { type: 'track', width: 6 },
+    { type: 'smallTrack', width: 4 },
+    { type: 'lowVisibilityTrack', width: 4, dash: [15, 5, 5, 5] },
+    { type: 'offTrack', width: 4, dash: [5, 5] },
+  ])('draws a $type $width units wide, dashed $dash', ({ type, width, dash }) => {
+    const line = renderLine(<RoadShape road={{ ...ROAD, type }} color="#111111" scale={2} />);
+
+    expect(line.strokeWidth()).toBe(width);
+    expect(line.dash()).toEqual(dash);
+  });
+
+  it('draws square ends and sharp corners, as Roadbook Navigator does', () => {
+    const line = renderLine(<RoadShape road={ROAD} color="#111111" scale={2} />);
+
+    expect(line.lineCap()).toBe('butt');
+    expect(line.lineJoin()).toBe('miter');
+  });
+
+  it('can be tapped in the gaps of a dashed road', () => {
+    const offTrack: Road = { ...ROAD, type: 'offTrack' };
+    renderLine(<RoadShape road={offTrack} color="#111111" scale={2} onSelect={vi.fn()} />);
+
+    // Dashes of 5 units from the junction (100, 85) leftwards: 95 to 90 is a gap. In pixels, at
+    // scale 2, its middle is at (185, 170).
+    const stage = Konva.stages.at(-1);
+    expect(stage?.getIntersection({ x: 185, y: 170 })).toBeInstanceOf(Konva.Line);
+    // Well away from the road, nothing.
+    expect(stage?.getIntersection({ x: 185, y: 220 })).toBeNull();
   });
 
   it('does not listen to the pointer without onSelect', () => {
