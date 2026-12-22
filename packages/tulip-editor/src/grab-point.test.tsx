@@ -89,4 +89,26 @@ describe('GrabPoint', () => {
 
     expect(onDoubleTap).toHaveBeenCalledTimes(2);
   });
+
+  it('calls onTap when it is clicked or tapped', () => {
+    const onTap = vi.fn();
+    const grab = renderGrabPoint({ onTap });
+
+    grab.fire('click');
+    grab.fire('tap');
+
+    expect(onTap).toHaveBeenCalledTimes(2);
+  });
+
+  it('has a ring around it, in the colour of its outline, only when selected', () => {
+    expect(renderGrabPoint().find('.selected-ring')).toHaveLength(0);
+    cleanup();
+
+    const [ring] = renderGrabPoint({ selected: true }).find<Konva.Circle>('.selected-ring');
+
+    expect(ring?.stroke()).toBe('#111111');
+    // 10 pixels on screen: at scale 2, 5 units, around the dot (3) and inside the grab area (7).
+    expect(ring?.radius()).toBe(5);
+    expect(ring?.listening()).toBe(false);
+  });
 });

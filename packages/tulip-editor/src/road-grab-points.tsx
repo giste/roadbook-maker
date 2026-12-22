@@ -24,6 +24,10 @@ export interface RoadGrabPointsProps {
   readonly onMove: (target: RoadPointRef, point: CanvasPoint) => void;
   /** Called when the user drops the point `target`, with where, in canvas units. */
   readonly onDrop: (target: RoadPointRef, point: CanvasPoint) => void;
+  /** The index of the selected handle, which has a ring around its grab point; null: none. */
+  readonly selectedHandle: number | null;
+  /** Called with the index of the handle whose grab point the user taps, to select it. */
+  readonly onSelectHandle?: (handle: number) => void;
   /** Called when the user double-taps the handle `target`, to remove it. */
   readonly onRemoveHandle?: (target: HandleRef) => void;
 }
@@ -32,7 +36,7 @@ export interface RoadGrabPointsProps {
  * The grab points of the selected road: one on each end the user can move, and one on each of
  * its handles, with the colours swapped so they can be told from the ends. The way out always
  * starts at the junction, so it has one only on its end; the other roads have one on each end.
- * Double-tapping a handle's grab point asks to remove it.
+ * Tapping a handle's grab point selects it, and double-tapping it asks to remove it.
  */
 export function RoadGrabPoints({
   road,
@@ -43,6 +47,8 @@ export function RoadGrabPoints({
   dragBound,
   onMove,
   onDrop,
+  selectedHandle,
+  onSelectHandle,
   onRemoveHandle,
 }: RoadGrabPointsProps) {
   const movableEnds: RoadEnd[] = roadRef.kind === 'road' ? ['start', 'end'] : ['end'];
@@ -79,6 +85,10 @@ export function RoadGrabPoints({
           }}
           onDrop={(point) => {
             onDrop({ road: roadRef, handle }, point);
+          }}
+          selected={handle === selectedHandle}
+          onTap={() => {
+            onSelectHandle?.(handle);
           }}
           onDoubleTap={() => {
             onRemoveHandle?.({ road: roadRef, handle });

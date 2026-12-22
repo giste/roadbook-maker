@@ -48,6 +48,16 @@ export interface TulipViewProps {
    */
   readonly onSelectRoad?: (road: RoadRef | null) => void;
   /**
+   * The index of the selected handle of the selected road, with a ring around its grab point.
+   * Absent or null: none.
+   */
+  readonly selectedHandle?: number | null;
+  /**
+   * Called with the index of the handle the user taps, or null when a handle is added or
+   * removed, since the indices of the others change.
+   */
+  readonly onSelectHandle?: (handle: number | null) => void;
+  /**
    * Called with the edited tulip when the user drops a grab point. Given, the selected road
    * can be edited: it has a grab point on each end the user can move (the way out, only on its
    * end) and on each of its handles. Absent, the tulip is read-only.
@@ -65,8 +75,8 @@ export interface TulipViewProps {
  * the canvas can act on it, and changes it when `onSelectRoad` says. The selected road has a
  * halo under it. With `onChange`, it also has grab points; while the user drags one, the road
  * follows it, and when they drop it, `onChange` gets the edited tulip. Grab points stay inside
- * the canvas. Double-tapping the selected road adds a handle there, and double-tapping a
- * handle removes it.
+ * the canvas. Double-tapping the selected road adds a handle there; tapping a handle selects it
+ * (`selectedHandle`, `onSelectHandle`), and double-tapping it removes it.
  */
 export function TulipView({
   tulip,
@@ -74,6 +84,8 @@ export function TulipView({
   colors,
   selectedRoad = null,
   onSelectRoad,
+  selectedHandle = null,
+  onSelectHandle,
   onChange,
 }: TulipViewProps) {
   const { shown, move, drop } = useDragPreview(tulip, onChange);
@@ -104,6 +116,7 @@ export function TulipView({
       ? undefined
       : (point: CanvasPoint) => {
           onChange(withHandleAt(tulip, ref, point));
+          onSelectHandle?.(null);
         };
 
   /** A tap that reaches the stage itself missed every road: it clears the selection. */
@@ -172,8 +185,11 @@ export function TulipView({
             dragBound={insideCanvas}
             onMove={move}
             onDrop={drop}
+            selectedHandle={selectedHandle}
+            onSelectHandle={onSelectHandle}
             onRemoveHandle={({ road, handle }) => {
               onChange(removeHandle(tulip, road, handle));
+              onSelectHandle?.(null);
             }}
           />
         </Layer>

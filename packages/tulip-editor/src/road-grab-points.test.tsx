@@ -21,7 +21,14 @@ function renderGrabPoints(
     road = ROAD,
     onDrop = vi.fn(),
     onRemoveHandle = vi.fn(),
-  }: Partial<Pick<RoadGrabPointsProps, 'road' | 'onDrop' | 'onRemoveHandle'>> = {},
+    selectedHandle = null,
+    onSelectHandle = vi.fn(),
+  }: Partial<
+    Pick<
+      RoadGrabPointsProps,
+      'road' | 'onDrop' | 'onRemoveHandle' | 'selectedHandle' | 'onSelectHandle'
+    >
+  > = {},
 ): Konva.Group[] {
   render(
     <Stage width={200} height={135}>
@@ -36,6 +43,8 @@ function renderGrabPoints(
           onMove={vi.fn()}
           onDrop={onDrop}
           onRemoveHandle={onRemoveHandle}
+          selectedHandle={selectedHandle}
+          onSelectHandle={onSelectHandle}
         />
       </Layer>
     </Stage>,
@@ -120,5 +129,35 @@ describe('RoadGrabPoints', () => {
       road: { kind: 'road', index: 1 },
       handle: 0,
     });
+  });
+
+  it('selects a handle when its grab point is tapped', () => {
+    const onSelectHandle = vi.fn();
+    const curved: Road = {
+      ...ROAD,
+      handles: [
+        { x: 20, y: -20 },
+        { x: 40, y: -20 },
+      ],
+    };
+    const grabs = renderGrabPoints({ kind: 'roadOut' }, { road: curved, onSelectHandle });
+
+    grabs[2]?.fire('click');
+
+    expect(onSelectHandle).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('puts a ring around the selected handle only', () => {
+    const curved: Road = {
+      ...ROAD,
+      handles: [
+        { x: 20, y: -20 },
+        { x: 40, y: -20 },
+      ],
+    };
+    const grabs = renderGrabPoints({ kind: 'roadOut' }, { road: curved, selectedHandle: 0 });
+
+    const rings = grabs.map((grab) => grab.find('.selected-ring').length);
+    expect(rings).toEqual([0, 1, 0]);
   });
 });

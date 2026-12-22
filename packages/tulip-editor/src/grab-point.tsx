@@ -17,6 +17,9 @@ const GRAB_AREA_RADIUS = 14;
 /** Width of the grab point's outline, in pixels on screen. */
 const GRAB_POINT_OUTLINE = 2;
 
+/** Radius of the ring around a selected grab point, in pixels on screen. */
+const SELECTED_RING_RADIUS = 10;
+
 export interface GrabPointProps {
   /** Where it is, in canvas units from the canvas's top-left corner. */
   readonly position: CanvasPoint;
@@ -32,8 +35,12 @@ export interface GrabPointProps {
   readonly onMove: (point: CanvasPoint) => void;
   /** Called with its position, in canvas units, when it is dropped. */
   readonly onDrop: (point: CanvasPoint) => void;
+  /** Called when it is tapped. */
+  readonly onTap?: () => void;
   /** Called when it is double-tapped. */
   readonly onDoubleTap?: () => void;
+  /** Whether it is selected: it has a ring around it, in the colour of its outline. */
+  readonly selected?: boolean;
 }
 
 /**
@@ -49,7 +56,9 @@ export function GrabPoint({
   dragBound,
   onMove,
   onDrop,
+  onTap,
   onDoubleTap,
+  selected = false,
 }: GrabPointProps) {
   return (
     <Group
@@ -63,6 +72,8 @@ export function GrabPoint({
       onDragEnd={(event: KonvaEventObject<DragEvent>) => {
         onDrop(event.target.position());
       }}
+      onClick={onTap}
+      onTap={onTap}
       onDblClick={onDoubleTap}
       onDblTap={onDoubleTap}
     >
@@ -74,6 +85,15 @@ export function GrabPoint({
         stroke={stroke}
         strokeWidth={GRAB_POINT_OUTLINE / scale}
       />
+      {selected && (
+        <Circle
+          name="selected-ring"
+          radius={SELECTED_RING_RADIUS / scale}
+          stroke={stroke}
+          strokeWidth={GRAB_POINT_OUTLINE / scale}
+          listening={false}
+        />
+      )}
     </Group>
   );
 }

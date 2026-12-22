@@ -384,4 +384,53 @@ describe('TulipView', () => {
       removeHandle(tulip, { kind: 'road', index: 0 }, 0),
     );
   });
+
+  describe('selecting a handle', () => {
+    const curved: Road = { ...SIDE_ROAD, handles: [{ x: -30, y: -10 }] };
+    const tulip: Tulip = { ...defaultTulip(0), roads: [curved] };
+
+    /** Renders `tulip` with its side road selected, and returns the handle's grab point. */
+    function renderSelected(onSelectHandle = vi.fn(), selectedHandle: number | null = null) {
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          selectedHandle={selectedHandle}
+          onSelectHandle={onSelectHandle}
+          onChange={vi.fn()}
+        />,
+      );
+      // The grab points of the start and the end, then of the handle.
+      return renderedGrabPoints()[2];
+    }
+
+    it('selects a handle when its grab point is tapped', () => {
+      const onSelectHandle = vi.fn();
+
+      renderSelected(onSelectHandle)?.fire('tap');
+
+      expect(onSelectHandle).toHaveBeenCalledExactlyOnceWith(0);
+    });
+
+    it('puts a ring around the selected handle', () => {
+      const handle = renderSelected(vi.fn(), 0);
+
+      expect(handle?.find('.selected-ring')).toHaveLength(1);
+    });
+
+    it('clears the selected handle when a handle is removed or added', () => {
+      const onSelectHandle = vi.fn();
+      const handle = renderSelected(onSelectHandle, 0);
+
+      handle?.fire('dblclick');
+      renderedStage().setPointersPositions(
+        new MouseEvent('dblclick', { clientX: 50, clientY: 85 }),
+      );
+      renderedRoads()[0]?.fire('dblclick');
+
+      expect(onSelectHandle.mock.calls).toEqual([[null], [null]]);
+    });
+  });
 });
