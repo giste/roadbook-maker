@@ -4,30 +4,14 @@
 import { type CanvasPoint, type Road, TULIP_CANVAS, type Tulip } from '@roadbook-maker/core';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { useState } from 'react';
-import { Circle, Group, Layer, Line, Stage } from 'react-konva';
+import { Layer, Line, Stage } from 'react-konva';
 
+import { GrabPoint } from './grab-point';
+import { JunctionMark } from './junction-mark';
 import { arrowHead } from './road-ends';
 import { roadPoints } from './road-points';
 import { RoadHalo, RoadShape } from './road-shape';
 import { type RoadEndRef, type RoadRef, withRoadEndMoved } from './tulip-edits';
-
-/** Length of the junction mark, down and to the right of the junction, in canvas units. */
-const JUNCTION_MARK_LENGTH = 15;
-
-/** Width of the junction mark's line, in canvas units. */
-const JUNCTION_MARK_WIDTH = 2;
-
-/** Radius of the dot at the end of the junction mark, in canvas units. */
-const JUNCTION_MARK_DOT_RADIUS = 3;
-
-/**
- * Radius of a grab point, in pixels on screen whatever the tulip's size, so it is as easy to
- * see in a small tulip as in a big one.
- */
-const GRAB_POINT_RADIUS = 6;
-
-/** Radius of the area that catches the pointer around a grab point, in pixels on screen. */
-const GRAB_AREA_RADIUS = 14;
 
 /**
  * The colours a tulip is drawn with, as CSS colours from the app's theme: the package has no
@@ -102,8 +86,6 @@ export function TulipView({
   const scale = width / TULIP_CANVAS.width;
   const height = TULIP_CANVAS.height * scale;
   const { roadIn, roadOut } = shown.track;
-  const { junction } = TULIP_CANVAS;
-  const markEnd = { x: junction.x + JUNCTION_MARK_LENGTH, y: junction.y + JUNCTION_MARK_LENGTH };
 
   /** The road `ref` points to, as shown, or undefined if there is none. */
   const roadOf = (ref: RoadRef): Road | undefined =>
@@ -159,19 +141,7 @@ export function TulipView({
     >
       {/* Only the roads that can be selected listen to the pointer, and the grab points. */}
       <Layer>
-        <Line
-          points={[junction.x, junction.y, markEnd.x, markEnd.y]}
-          stroke={colors.ink}
-          strokeWidth={JUNCTION_MARK_WIDTH}
-          listening={false}
-        />
-        <Circle
-          x={markEnd.x}
-          y={markEnd.y}
-          radius={JUNCTION_MARK_DOT_RADIUS}
-          fill={colors.ink}
-          listening={false}
-        />
+        <JunctionMark color={colors.ink} />
         {selected !== undefined && <RoadHalo road={selected} color={colors.track} />}
         {/* Roads have no ids, and their order is their drawing order, so the index is the key. */}
         {shown.roads.map((road, index) => (
@@ -206,51 +176,5 @@ export function TulipView({
         </Layer>
       )}
     </Stage>
-  );
-}
-
-interface GrabPointProps {
-  /** Where it is, in canvas units from the canvas's top-left corner. */
-  readonly position: CanvasPoint;
-  /** The stage's scale, pixels per canvas unit, so the grab point keeps its size on screen. */
-  readonly scale: number;
-  readonly fill: string;
-  readonly stroke: string;
-  /** Keeps the grab point where it may go, in pixels on the stage. */
-  readonly dragBound: (point: CanvasPoint) => CanvasPoint;
-  /** Called with its position, in canvas units, while it is dragged. */
-  readonly onMove: (point: CanvasPoint) => void;
-  /** Called with its position, in canvas units, when it is dropped. */
-  readonly onDrop: (point: CanvasPoint) => void;
-}
-
-/**
- * A point the user can drag: a dot, with a bigger invisible area around it that catches the
- * pointer. Its sizes are pixels on screen, whatever the tulip's size. Konva gives its position
- * in canvas units, because the stage is scaled.
- */
-function GrabPoint({ position, scale, fill, stroke, dragBound, onMove, onDrop }: GrabPointProps) {
-  return (
-    <Group
-      x={position.x}
-      y={position.y}
-      draggable
-      dragBoundFunc={dragBound}
-      onDragMove={(event: KonvaEventObject<DragEvent>) => {
-        onMove(event.target.position());
-      }}
-      onDragEnd={(event: KonvaEventObject<DragEvent>) => {
-        onDrop(event.target.position());
-      }}
-    >
-      {/* Invisible, but it catches the pointer: any fill does, even a transparent one. */}
-      <Circle radius={GRAB_AREA_RADIUS / scale} fill="transparent" />
-      <Circle
-        radius={GRAB_POINT_RADIUS / scale}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={2 / scale}
-      />
-    </Group>
   );
 }
