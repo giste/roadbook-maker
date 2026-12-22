@@ -99,7 +99,7 @@ describe('useTulipEditing', () => {
       result.current.selectRoad({ kind: 'road', index: 0 });
     });
     act(() => {
-      result.current.removeSelectedRoad();
+      result.current.removeSelected();
     });
 
     expect(storedRoads()).toEqual([RIGHT]);
@@ -113,7 +113,7 @@ describe('useTulipEditing', () => {
       result.current.selectRoad({ kind: 'roadOut' });
     });
     act(() => {
-      result.current.removeSelectedRoad();
+      result.current.removeSelected();
     });
 
     expect(storedRoads()).toEqual([LEFT, RIGHT]);
@@ -127,7 +127,7 @@ describe('useTulipEditing', () => {
       result.current.selectRoad({ kind: 'road', index: 0 });
     });
     act(() => {
-      result.current.removeSelectedRoad();
+      result.current.removeSelected();
     });
 
     expect(storedRoads()).toEqual([LEFT, RIGHT]);
@@ -232,14 +232,14 @@ describe('useTulipEditing', () => {
     });
 
     act(() => {
-      result.current.removeSelectedHandle();
+      result.current.removeSelected();
     });
 
     expect(storedRoads()?.[1]?.handles).toEqual([]);
     expect(result.current.selectedHandle).toBeNull();
   });
 
-  it('removes no handle with none selected', () => {
+  it('removes the selected road, not one of its handles, with no handle selected', () => {
     const { result, storedRoads } = renderEditing();
     act(() => {
       result.current.selectRoad({ kind: 'road', index: 0 });
@@ -249,9 +249,29 @@ describe('useTulipEditing', () => {
     });
 
     act(() => {
-      result.current.removeSelectedHandle();
+      result.current.removeSelected();
     });
 
-    expect(storedRoads()?.[0]?.handles).toHaveLength(1);
+    expect(storedRoads()).toEqual([RIGHT]);
+  });
+
+  it('removes a selected handle of the way out, which cannot be removed itself', () => {
+    const { result, store } = renderEditing();
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+    });
+    act(() => {
+      result.current.addHandleToSelectedRoad();
+    });
+    act(() => {
+      result.current.selectHandle(0);
+    });
+
+    act(() => {
+      result.current.removeSelected();
+    });
+
+    const roadOut = waypointDetails(store.getState().route)[1]?.waypoint.tulip?.track.roadOut;
+    expect(roadOut?.handles).toEqual([]);
   });
 });

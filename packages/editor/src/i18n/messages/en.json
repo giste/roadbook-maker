@@ -155,7 +155,13 @@
   "tulipControls": {
     "removeRoad": "Remove road",
     "selectWaypointFirst": "Select a waypoint first.",
-    "selectRoadFirst": "Select one of the other roads: the way in and the way out cannot be removed.",
+    "addBendPoint": "Add bend point",
+    "removeFromTulip": "Remove from tulip",
+    "removeBendPoint": "Remove bend point",
+    "selectRoadFirst": "Select a road first.",
+    "selectSomethingFirst": "Select a road or a bend point first.",
+    "trackCannotBeRemoved": "The way in and the way out cannot be removed.",
+    "roadTypes": "Road type",
     "roadType": {
       "lowVisibilityTrack": "Low visibility path",
       "offTrack": "Cross-country",

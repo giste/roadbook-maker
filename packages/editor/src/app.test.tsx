@@ -930,8 +930,11 @@ describe('App', () => {
           roads: [sideRoad],
         });
       });
-      const remove = screen.getByRole('button', { name: 'Remove road' });
-      expect(remove).toHaveAttribute('aria-disabled', 'true');
+      // With nothing selected, the remove button cannot be used.
+      expect(screen.getByRole('button', { name: 'Remove from tulip' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
       // The finish's tulip is the last stage. Its lines: the junction mark, then the side road
@@ -942,10 +945,14 @@ describe('App', () => {
         stage?.find<Konva.Line>('Line')[1]?.fire('click');
       });
       if (stage !== undefined) fireEvent.click(stage.container());
-      fireEvent.click(remove);
+      // With the road selected, the button is named after it.
+      fireEvent.click(screen.getByRole('button', { name: 'Remove road' }));
 
       expect(waypointDetails(routeStore.getState().route)[1]?.waypoint.tulip?.roads).toEqual([]);
-      expect(remove).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('button', { name: 'Remove from tulip' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     } finally {
       vi.useRealTimers();
     }

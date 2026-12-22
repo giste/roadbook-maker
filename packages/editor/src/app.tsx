@@ -195,9 +195,11 @@ export function App() {
           <TulipControls
             tulipEditable={tulipEditing.tulipEditable}
             selectedRoad={tulipEditing.selectedRoad}
+            selectedHandle={tulipEditing.selectedHandle}
             selectedRoadType={tulipEditing.selectedRoadType}
             onRoadType={tulipEditing.applyRoadType}
-            onRemoveRoad={tulipEditing.removeSelectedRoad}
+            onAddPoint={tulipEditing.addHandleToSelectedRoad}
+            onRemove={tulipEditing.removeSelected}
           />
         </AppShell.Section>
       </AppShell.Navbar>
