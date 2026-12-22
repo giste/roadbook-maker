@@ -11,11 +11,9 @@ import {
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Layer, Stage } from 'react-konva';
 
-import { GrabPoint } from './grab-point';
 import { JunctionMark } from './junction-mark';
-import { roadEndOnCanvas } from './road-points';
+import { RoadGrabPoints } from './road-grab-points';
 import { RoadHalo, RoadShape } from './road-shape';
-import type { RoadEnd } from './tulip-edits';
 import { useDragPreview } from './use-drag-preview';
 
 /**
@@ -85,8 +83,6 @@ export function TulipView({
   const roadOf = (ref: RoadRef): Road | undefined =>
     ref.kind === 'roadOut' ? roadOut : shown.roads[ref.index];
   const selected = selectedRoad === null ? undefined : roadOf(selectedRoad);
-  // The ends of the selected road the user can move: the way out always starts at the junction.
-  const movableEnds: RoadEnd[] = selectedRoad?.kind === 'road' ? ['start', 'end'] : ['end'];
 
   /** What tapping the road `ref` does: select it, when the tulip lets the user select roads. */
   const selectHandler = (ref: RoadRef) =>
@@ -151,22 +147,16 @@ export function TulipView({
       </Layer>
       {onChange !== undefined && selectedRoad !== null && selected !== undefined && (
         <Layer>
-          {movableEnds.map((end) => (
-            <GrabPoint
-              key={end}
-              position={roadEndOnCanvas(selected, end)}
-              scale={scale}
-              fill={colors.track}
-              stroke={colors.ink}
-              dragBound={insideCanvas}
-              onMove={(point) => {
-                move({ road: selectedRoad, end }, point);
-              }}
-              onDrop={(point) => {
-                drop({ road: selectedRoad, end }, point);
-              }}
-            />
-          ))}
+          <RoadGrabPoints
+            road={selected}
+            roadRef={selectedRoad}
+            scale={scale}
+            fill={colors.track}
+            stroke={colors.ink}
+            dragBound={insideCanvas}
+            onMove={move}
+            onDrop={drop}
+          />
         </Layer>
       )}
     </Stage>
