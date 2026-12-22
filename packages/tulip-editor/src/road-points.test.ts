@@ -4,7 +4,7 @@
 import type { Road } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { roadPoints } from './road-points';
+import { roadEndOnCanvas, roadPoints } from './road-points';
 
 // The junction is at (100, 85) from the top-left corner of the canvas.
 describe('roadPoints', () => {
@@ -36,5 +36,20 @@ describe('roadPoints', () => {
     };
 
     expect(roadPoints(road)).toEqual([100, 85, 100, 65, 120, 45, 140, 45]);
+  });
+});
+
+describe('roadEndOnCanvas', () => {
+  const road: Road = { start: { x: -10, y: 5 }, end: { x: 60, y: 0 }, type: 'track', handles: [] };
+
+  it('gives the start or the end of a road, from the top-left corner', () => {
+    expect(roadEndOnCanvas(road, 'start')).toEqual({ x: 90, y: 90 });
+    expect(roadEndOnCanvas(road, 'end')).toEqual({ x: 160, y: 85 });
+  });
+
+  it('gives the junction as the start of a road without one', () => {
+    const { start: _, ...fromJunction } = road;
+
+    expect(roadEndOnCanvas(fromJunction, 'start')).toEqual({ x: 100, y: 85 });
   });
 });
