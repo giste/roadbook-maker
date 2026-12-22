@@ -155,6 +155,16 @@
   "tulipControls": {
     "removeRoad": "Quitar camino",
     "selectWaypointFirst": "Selecciona antes un waypoint.",
-    "selectRoadFirst": "Selecciona uno de los otros caminos: la entrada y la salida no se pueden quitar."
+    "selectRoadFirst": "Selecciona uno de los otros caminos: la entrada y la salida no se pueden quitar.",
+    "roadType": {
+      "lowVisibilityTrack": "Camino poco visible",
+      "offTrack": "Campo a través",
+      "smallTrack": "Carretera estrecha / camino asfaltado",
+      "track": "Carretera",
+      "tarmacRoad": "Carretera principal",
+      "dualCarriageway": "Autovía / autopista"
+    },
+    "addRoad": "Añadir: {type}",
+    "changeRoad": "Cambiar camino a: {type}"
   }
 }

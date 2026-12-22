@@ -155,6 +155,16 @@
   "tulipControls": {
     "removeRoad": "Remove road",
     "selectWaypointFirst": "Select a waypoint first.",
-    "selectRoadFirst": "Select one of the other roads: the way in and the way out cannot be removed."
+    "selectRoadFirst": "Select one of the other roads: the way in and the way out cannot be removed.",
+    "roadType": {
+      "lowVisibilityTrack": "Low visibility path",
+      "offTrack": "Cross-country",
+      "smallTrack": "Narrow road / paved lane",
+      "track": "Road",
+      "tarmacRoad": "Main road",
+      "dualCarriageway": "Dual carriageway / motorway"
+    },
+    "addRoad": "Add: {type}",
+    "changeRoad": "Change road to: {type}"
   }
 }

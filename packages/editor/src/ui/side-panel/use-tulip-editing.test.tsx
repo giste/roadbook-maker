@@ -183,4 +183,15 @@ describe('useTulipEditing', () => {
 
     expect(storedRoads()).toEqual([LEFT, RIGHT]);
   });
+
+  it('gives the type of the selected road, and none with no road selected', () => {
+    const { result } = renderEditing();
+    expect(result.current.selectedRoadType).toBeUndefined();
+
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 0 });
+    });
+
+    expect(result.current.selectedRoadType).toBe('track');
+  });
 });

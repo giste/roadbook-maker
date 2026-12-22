@@ -2,14 +2,17 @@
 // Copyright (C) 2026 Giste
 
 import { ActionIcon, type ActionIconProps, Tooltip } from '@mantine/core';
-import type { Icon } from '@tabler/icons-react';
+import type { ComponentType, CSSProperties } from 'react';
 
 /** Props of {@link IconAction}: those of Mantine's `ActionIcon`, with a label and an icon. */
 export interface IconActionProps extends Omit<ActionIconProps, 'children' | 'disabled'> {
   /** What the action does: its accessible name and its tooltip, already translated. */
   readonly label: string;
-  /** The icon, a component of `@tabler/icons-react`, such as `IconTrash`. */
-  readonly icon: Icon;
+  /**
+   * The icon: a component of `@tabler/icons-react`, such as `IconTrash`, or any icon component
+   * that takes a `style`, such as tulip-editor's road type icons.
+   */
+  readonly icon: ComponentType<{ readonly style?: CSSProperties }>;
   /** Called when the action is used, unless it is disabled. */
   readonly onClick: () => void;
   /**

@@ -24,6 +24,8 @@ export interface TulipEditing {
   readonly selectedRoad: RoadRef | null;
   /** Selects a road of that tulip, or none with null. */
   readonly selectRoad: (road: RoadRef | null) => void;
+  /** The type of the selected road, or undefined with none. */
+  readonly selectedRoadType: RoadType | undefined;
   /** Saves the tulip the user edited in the row of `waypoint`. */
   readonly changeTulip: (waypoint: WaypointDetails, tulip: Tulip) => void;
   /** Removes the selected road, if it is one of the tulip's other roads; then none is selected. */
@@ -53,10 +55,20 @@ export function useTulipEditing(
     (entry) => isSelected(selection, entry.at, entry.position) && entry.turn !== undefined,
   );
 
+  // The edited tulip: the one the user drew, or the default one.
+  const tulip = edited?.turn === undefined ? undefined : tulipOf(edited.waypoint, edited.turn);
+  const selected =
+    selectedRoad === null || tulip === undefined
+      ? undefined
+      : selectedRoad.kind === 'roadOut'
+        ? tulip.track.roadOut
+        : tulip.roads[selectedRoad.index];
+
   return {
     tulipEditable: edited !== undefined,
     selectedRoad,
     selectRoad,
+    selectedRoadType: selected?.type,
     changeTulip: (waypoint, tulip) => {
       setWaypointTulip(waypoint.waypoint.id, tulip);
     },
