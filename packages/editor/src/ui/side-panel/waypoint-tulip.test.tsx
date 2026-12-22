@@ -109,6 +109,37 @@ describe('WaypointTulip', () => {
     expect(onSelectRoad).toHaveBeenCalledExactlyOnceWith({ kind: 'road', index: 0 });
   });
 
+  it('shows the selected handle, and gives the handle the user taps to onSelectHandle', () => {
+    const waypoint = {
+      ...WAYPOINT,
+      tulip: {
+        ...defaultTulip(0),
+        roads: [{ end: { x: -60, y: 0 }, type: 'track' as const, handles: [{ x: -30, y: -10 }] }],
+      },
+    };
+    const onSelectHandle = vi.fn();
+    renderWithProviders(
+      <WaypointTulip
+        number={4}
+        waypoint={waypoint}
+        turn={0}
+        width={200}
+        selectedRoad={{ kind: 'road', index: 0 }}
+        onSelectRoad={vi.fn()}
+        selectedHandle={0}
+        onSelectHandle={onSelectHandle}
+        onChange={vi.fn()}
+      />,
+    );
+    // Grab points: the start and the end of the road, then its handle.
+    const handle = renderedStage().find<Konva.Group>('Group')[2];
+
+    handle?.fire('click');
+
+    expect(handle?.find('.selected-ring')).toHaveLength(1);
+    expect(onSelectHandle).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
   it('draws the centre line of a dual carriageway in the ink, half see-through', () => {
     const waypoint = {
       ...WAYPOINT,

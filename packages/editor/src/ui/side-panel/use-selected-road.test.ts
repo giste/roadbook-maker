@@ -50,4 +50,48 @@ describe('useSelectedRoad', () => {
 
     expect(result.current.selectedRoad).toBeNull();
   });
+
+  it('keeps the handle the user selects in the selected road', () => {
+    const selection = pick();
+    const { result } = renderHook(() => useSelectedRoad(selection));
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+    });
+
+    act(() => {
+      result.current.selectHandle(2);
+    });
+
+    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+    expect(result.current.selectedHandle).toBe(2);
+  });
+
+  it('selects no handle when the user selects a road, even the same one', () => {
+    const selection = pick();
+    const { result } = renderHook(() => useSelectedRoad(selection));
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+      result.current.selectHandle(0);
+    });
+
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+    });
+
+    expect(result.current.selectedHandle).toBeNull();
+  });
+
+  it('selects no handle when the user picks another point', () => {
+    const { result, rerender } = renderHook(({ selection }) => useSelectedRoad(selection), {
+      initialProps: { selection: pick() },
+    });
+    act(() => {
+      result.current.selectRoad({ kind: 'roadOut' });
+      result.current.selectHandle(0);
+    });
+
+    rerender({ selection: pick() });
+
+    expect(result.current.selectedHandle).toBeNull();
+  });
 });

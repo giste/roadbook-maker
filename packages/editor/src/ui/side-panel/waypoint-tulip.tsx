@@ -24,6 +24,10 @@ export interface WaypointTulipProps {
   readonly selectedRoad?: RoadRef | null;
   /** Called with the road the user selects in the tulip, or null for none. */
   readonly onSelectRoad?: (road: RoadRef | null) => void;
+  /** The handle selected in that road, by its index. Absent or null: none. */
+  readonly selectedHandle?: number | null;
+  /** Called with the handle the user selects in that road, or null for none. */
+  readonly onSelectHandle?: (handle: number | null) => void;
   /** Called with the edited tulip. Given, the tulip can be edited; absent, it is read-only. */
   readonly onChange?: (tulip: Tulip) => void;
 }
@@ -32,7 +36,7 @@ export interface WaypointTulipProps {
  * The tulip of a waypoint, in its row of the roadbook: the one the user drew or, until they
  * draw it, the default tulip, made from the waypoint's turn (core's `tulipOf`). With
  * `onChange`, the user can edit it: they tap a road to select it (`selectedRoad`, kept by the
- * parent) and drag its ends. While the turn is not known yet it says so, in the same space, so
+ * parent) and drag its ends and handles, and tap a handle to select it (`selectedHandle`). While the turn is not known yet it says so, in the same space, so
  * the rows do not change height.
  */
 export function WaypointTulip({
@@ -42,6 +46,8 @@ export function WaypointTulip({
   width,
   selectedRoad = null,
   onSelectRoad,
+  selectedHandle = null,
+  onSelectHandle,
   onChange,
 }: WaypointTulipProps) {
   const t = useTranslations('roadbook');
@@ -77,6 +83,8 @@ export function WaypointTulip({
         colors={colors}
         selectedRoad={selectedRoad}
         onSelectRoad={onSelectRoad}
+        selectedHandle={selectedHandle}
+        onSelectHandle={onSelectHandle}
         onChange={onChange}
       />
     </Box>

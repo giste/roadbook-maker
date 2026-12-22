@@ -46,6 +46,10 @@ export interface RoadbookProps {
   readonly selectedRoad: RoadRef | null;
   /** Called with the road the user selects in the selected row's tulip, or null for none. */
   readonly onSelectRoad: (road: RoadRef | null) => void;
+  /** The handle selected in that road, by its index, or null for none. */
+  readonly selectedHandle: number | null;
+  /** Called with the handle the user selects in that road, or null for none. */
+  readonly onSelectHandle: (handle: number | null) => void;
   /** Called with a waypoint and its edited tulip when the user edits it in its row. */
   readonly onTulipChange: (waypoint: WaypointDetails, tulip: Tulip) => void;
 }
@@ -69,6 +73,8 @@ export function Roadbook({
   onZoomIn,
   selectedRoad,
   onSelectRoad,
+  selectedHandle,
+  onSelectHandle,
   onTulipChange,
 }: RoadbookProps) {
   const t = useTranslations('roadbook');
@@ -137,6 +143,8 @@ export function Roadbook({
                     width={canvasWidth}
                     selectedRoad={selected ? selectedRoad : null}
                     onSelectRoad={selected ? onSelectRoad : undefined}
+                    selectedHandle={selected ? selectedHandle : null}
+                    onSelectHandle={selected ? onSelectHandle : undefined}
                     onChange={
                       selected
                         ? (tulip) => {

@@ -24,6 +24,10 @@ export interface TulipEditing {
   readonly selectedRoad: RoadRef | null;
   /** Selects a road of that tulip, or none with null. */
   readonly selectRoad: (road: RoadRef | null) => void;
+  /** The index of the handle selected in the selected road, or null for none. */
+  readonly selectedHandle: number | null;
+  /** Selects a handle of the selected road, or none with null. */
+  readonly selectHandle: (handle: number | null) => void;
   /** The type of the selected road, or undefined with none. */
   readonly selectedRoadType: RoadType | undefined;
   /** Saves the tulip the user edited in the row of `waypoint`. */
@@ -49,7 +53,7 @@ export function useTulipEditing(
   selection: Selection,
 ): TulipEditing {
   const setWaypointTulip = useRouteStore((state) => state.setWaypointTulip);
-  const { selectedRoad, selectRoad } = useSelectedRoad(selection);
+  const { selectedRoad, selectRoad, selectedHandle, selectHandle } = useSelectedRoad(selection);
   // The selected waypoint, while its tulip can be edited.
   const edited = waypoints.find(
     (entry) => isSelected(selection, entry.at, entry.position) && entry.turn !== undefined,
@@ -68,6 +72,8 @@ export function useTulipEditing(
     tulipEditable: edited !== undefined,
     selectedRoad,
     selectRoad,
+    selectedHandle,
+    selectHandle,
     selectedRoadType: selected?.type,
     changeTulip: (waypoint, tulip) => {
       setWaypointTulip(waypoint.waypoint.id, tulip);

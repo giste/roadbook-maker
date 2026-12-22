@@ -73,6 +73,8 @@ function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en')
       onZoomIn={onZoomIn}
       selectedRoad={{ kind: 'roadOut' }}
       onSelectRoad={onSelectRoad}
+      selectedHandle={null}
+      onSelectHandle={vi.fn()}
       onTulipChange={onTulipChange}
     />,
     { locale },
@@ -196,6 +198,8 @@ describe('Roadbook', () => {
         onZoomIn={vi.fn()}
         selectedRoad={null}
         onSelectRoad={vi.fn()}
+        selectedHandle={null}
+        onSelectHandle={vi.fn()}
         onTulipChange={vi.fn()}
       />,
     );

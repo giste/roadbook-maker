@@ -184,6 +184,8 @@ export function App() {
             onZoomIn={handleWaypointZoomIn}
             selectedRoad={tulipEditing.selectedRoad}
             onSelectRoad={tulipEditing.selectRoad}
+            selectedHandle={tulipEditing.selectedHandle}
+            onSelectHandle={tulipEditing.selectHandle}
             onTulipChange={tulipEditing.changeTulip}
           />
         </AppShell.Section>
