@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import {
+  defaultTulip,
+  geoPoint,
+  type GeoPoint,
+  type Road,
+  waypointDetails,
+} from '@roadbook-maker/core';
+import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import { createRouteStore } from '../../state/route-store';
+import { RouteStoreProvider } from '../../state/route-store-context';
+import type { Selection } from '../selection';
+import { useTulipEditing } from './use-tulip-editing';
+
+/** A valid point for the tests. */
+function at(lon: number, lat: number): GeoPoint {
+  const point = geoPoint({ lon, lat });
+  if (!point.ok) throw new Error(`Invalid test point: ${String(lon)}, ${String(lat)}`);
+  return point.value;
+}
+
+const LEFT: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
+const RIGHT: Road = { end: { x: 60, y: 0 }, type: 'track', handles: [] };
+
+/**
+ * Renders the hook on a store with a routed route from a start to a finish, whose tulip has two
+ * other roads, and returns the store and the finish.
+ */
+function renderEditing({ selectFinish = true } = {}) {
+  let next = 0;
+  const store = createRouteStore({ newId: () => `id-${String(next++)}` });
+  const { addControlPoint, applyRouting } = store.getState();
+  addControlPoint(at(-3.7, 40.4));
+  addControlPoint(at(-3.6, 40.5));
+  const [from, to] = store.getState().route.controlPoints;
+  if (from === undefined || to === undefined) throw new Error('The route has no ends');
+  applyRouting(
+    { from, to },
+    {
+      coordinates: [from.position, at(-3.65, 40.45), to.position],
+      suggestedWaypoints: [],
+    },
+  );
+  const finish = waypointDetails(store.getState().route)[1];
+  if (finish?.turn === undefined) throw new Error('The finish has no turn');
+  store.getState().setWaypointTulip(finish.waypoint.id, {
+    ...defaultTulip(finish.turn),
+    roads: [LEFT, RIGHT],
+  });
+
+  // Each render reads the route as it is now, as App does.
+  const selection: Selection = selectFinish ? { at: finish.at, position: finish.position } : null;
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <RouteStoreProvider store={store}>{children}</RouteStoreProvider>
+  );
+  const { result } = renderHook(
+    () => useTulipEditing(waypointDetails(store.getState().route), selection),
+    { wrapper },
+  );
+  /** The other roads of the finish's tulip, as stored. */
+  const storedRoads = () => waypointDetails(store.getState().route)[1]?.waypoint.tulip?.roads;
+  return { result, store, finish, storedRoads };
+}
+
+describe('useTulipEditing', () => {
+  it('can edit the tulip of the selected waypoint, starting on its way out', () => {
+    const { result } = renderEditing();
+
+    expect(result.current.tulipEditable).toBe(true);
+    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+  });
+
+  it('cannot edit a tulip with no waypoint selected', () => {
+    const { result } = renderEditing({ selectFinish: false });
+
+    expect(result.current.tulipEditable).toBe(false);
+  });
+
+  it('saves the tulip edited in a row', () => {
+    const { result, finish, storedRoads } = renderEditing();
+
+    act(() => {
+      result.current.changeTulip(finish, { ...defaultTulip(0), roads: [RIGHT] });
+    });
+
+    expect(storedRoads()).toEqual([RIGHT]);
+  });
+
+  it('removes the selected road, and then selects none', () => {
+    const { result, storedRoads } = renderEditing();
+
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 0 });
+    });
+    act(() => {
+      result.current.removeSelectedRoad();
+    });
+
+    expect(storedRoads()).toEqual([RIGHT]);
+    expect(result.current.selectedRoad).toBeNull();
+  });
+
+  it('does not remove the way out', () => {
+    const { result, storedRoads } = renderEditing();
+
+    act(() => {
+      result.current.removeSelectedRoad();
+    });
+
+    expect(storedRoads()).toEqual([LEFT, RIGHT]);
+    expect(result.current.selectedRoad).toEqual({ kind: 'roadOut' });
+  });
+
+  it('removes nothing with no waypoint selected', () => {
+    const { result, storedRoads } = renderEditing({ selectFinish: false });
+
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 0 });
+    });
+    act(() => {
+      result.current.removeSelectedRoad();
+    });
+
+    expect(storedRoads()).toEqual([LEFT, RIGHT]);
+  });
+});

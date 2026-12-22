@@ -5,13 +5,7 @@ import './app.css';
 
 import { AppShell, Box, ScrollArea, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import {
-  removeRoad,
-  type Route,
-  tulipOf,
-  type WaypointDetails,
-  waypointDetails,
-} from '@roadbook-maker/core';
+import { type Route, type WaypointDetails, waypointDetails } from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
@@ -31,8 +25,7 @@ import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { Roadbook } from './ui/side-panel/roadbook';
 import { SidePanel } from './ui/side-panel/side-panel';
 import { TulipControls } from './ui/side-panel/tulip-controls';
-import { useSelectedRoad } from './ui/side-panel/use-selected-road';
-import { isSelected } from './ui/selection';
+import { useTulipEditing } from './ui/side-panel/use-tulip-editing';
 import { useRouteSelection } from './ui/use-route-selection';
 
 /**
@@ -100,13 +93,10 @@ export function App() {
   const removeWaypoint = useRouteStore((state) => state.removeWaypoint);
   const markWaypointReviewed = useRouteStore((state) => state.markWaypointReviewed);
   const acceptWaypoint = useRouteStore((state) => state.acceptWaypoint);
-  const setWaypointTulip = useRouteStore((state) => state.setWaypointTulip);
   const applyRouting = useRouteStore((state) => state.applyRouting);
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const routeSelection = useRouteSelection(route);
   const { selection, selectedAt, select, clearSelection } = routeSelection;
-  // The road selected in the selected waypoint's tulip, for the roadbook and its controls.
-  const { selectedRoad, selectRoad } = useSelectedRoad(selection);
 
   // Removing a point asks first when the user would lose work; the selection goes with it.
   const { removeOrAsk, dialog: removalDialog } = usePointRemoval(clearSelection);
@@ -120,18 +110,8 @@ export function App() {
   // are shown in alerts over the map.
   const routingFailures = useSegmentRouting(route, applyRouting);
   const waypoints = useMemo(() => waypointDetails(route), [route]);
-  // The selected waypoint, while its tulip can be edited: its turn is known.
-  const editedWaypoint = waypoints.find(
-    (entry) => isSelected(selection, entry.at, entry.position) && entry.turn !== undefined,
-  );
-
-  // Removes the selected road from the edited tulip; then no road is selected.
-  function removeSelectedRoad() {
-    if (editedWaypoint?.turn === undefined || selectedRoad?.kind !== 'road') return;
-    const tulip = tulipOf(editedWaypoint.waypoint, editedWaypoint.turn);
-    setWaypointTulip(editedWaypoint.waypoint.id, removeRoad(tulip, selectedRoad.index));
-    selectRoad(null);
-  }
+  // The selected waypoint's tulip: its selected road, and the user's changes to it.
+  const tulipEditing = useTulipEditing(waypoints, selection);
 
   function removeSelected() {
     if (selectedAt === undefined) return;
@@ -202,20 +182,18 @@ export function App() {
             shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
-            selectedRoad={selectedRoad}
-            onSelectRoad={selectRoad}
-            onTulipChange={(waypoint, tulip) => {
-              setWaypointTulip(waypoint.waypoint.id, tulip);
-            }}
+            selectedRoad={tulipEditing.selectedRoad}
+            onSelectRoad={tulipEditing.selectRoad}
+            onTulipChange={tulipEditing.changeTulip}
           />
         </AppShell.Section>
         {/* The controls of the selected waypoint's tulip, under the roadbook, always
             visible while the roadbook scrolls. */}
         <AppShell.Section mt="md">
           <TulipControls
-            tulipEditable={editedWaypoint !== undefined}
-            selectedRoad={selectedRoad}
-            onRemoveRoad={removeSelectedRoad}
+            tulipEditable={tulipEditing.tulipEditable}
+            selectedRoad={tulipEditing.selectedRoad}
+            onRemoveRoad={tulipEditing.removeSelectedRoad}
           />
         </AppShell.Section>
       </AppShell.Navbar>

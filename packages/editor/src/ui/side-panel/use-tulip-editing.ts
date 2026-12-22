@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Giste
+
+import { removeRoad, type Tulip, tulipOf, type WaypointDetails } from '@roadbook-maker/core';
+import type { RoadRef } from '@roadbook-maker/tulip-editor';
+
+import { useRouteStore } from '../../state/route-store-context';
+import { isSelected, type Selection } from '../selection';
+import { useSelectedRoad } from './use-selected-road';
+
+/** What {@link useTulipEditing} returns, for the roadbook and the tulip controls. */
+export interface TulipEditing {
+  /** Whether a waypoint is selected whose tulip can be edited: its turn is known. */
+  readonly tulipEditable: boolean;
+  /** The road selected in that tulip, or null for none. */
+  readonly selectedRoad: RoadRef | null;
+  /** Selects a road of that tulip, or none with null. */
+  readonly selectRoad: (road: RoadRef | null) => void;
+  /** Saves the tulip the user edited in the row of `waypoint`. */
+  readonly changeTulip: (waypoint: WaypointDetails, tulip: Tulip) => void;
+  /** Removes the selected road, if it is one of the tulip's other roads; then none is selected. */
+  readonly removeSelectedRoad: () => void;
+}
+
+/**
+ * Editing the tulip of the selected waypoint: which of its roads is selected, and the changes
+ * the user makes, saved through the route store.
+ *
+ * @param waypoints - The route's waypoints, with their turns (core's `waypointDetails`).
+ * @param selection - What the user selected; the tulip edited is the selected waypoint's.
+ */
+export function useTulipEditing(
+  waypoints: readonly WaypointDetails[],
+  selection: Selection,
+): TulipEditing {
+  const setWaypointTulip = useRouteStore((state) => state.setWaypointTulip);
+  const { selectedRoad, selectRoad } = useSelectedRoad(selection);
+  // The selected waypoint, while its tulip can be edited.
+  const edited = waypoints.find(
+    (entry) => isSelected(selection, entry.at, entry.position) && entry.turn !== undefined,
+  );
+
+  return {
+    tulipEditable: edited !== undefined,
+    selectedRoad,
+    selectRoad,
+    changeTulip: (waypoint, tulip) => {
+      setWaypointTulip(waypoint.waypoint.id, tulip);
+    },
+    removeSelectedRoad: () => {
+      if (edited?.turn === undefined || selectedRoad?.kind !== 'road') return;
+      const tulip = tulipOf(edited.waypoint, edited.turn);
+      setWaypointTulip(edited.waypoint.id, removeRoad(tulip, selectedRoad.index));
+      selectRoad(null);
+    },
+  };
+}
