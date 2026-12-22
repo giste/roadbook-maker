@@ -3,12 +3,11 @@
 
 import { type CanvasPoint, type Road, TULIP_CANVAS, type Tulip } from '@roadbook-maker/core';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Layer, Line, Stage } from 'react-konva';
+import { Layer, Stage } from 'react-konva';
 
 import { GrabPoint } from './grab-point';
 import { JunctionMark } from './junction-mark';
-import { arrowHead } from './road-ends';
-import { roadEndOnCanvas, roadPoints } from './road-points';
+import { roadEndOnCanvas } from './road-points';
 import { RoadHalo, RoadShape } from './road-shape';
 import type { RoadEnd, RoadRef } from './tulip-edits';
 import { useDragPreview } from './use-drag-preview';
@@ -122,6 +121,7 @@ export function TulipView({
             road={road}
             color={colors.ink}
             secondaryColor={colors.inkSecondary}
+            endMark="bar"
             scale={scale}
             onSelect={selectHandler({ kind: 'road', index })}
           />
@@ -131,20 +131,16 @@ export function TulipView({
           road={roadIn}
           color={colors.track}
           secondaryColor={colors.trackSecondary}
+          endMark="none"
           scale={scale}
         />
         <RoadShape
           road={roadOut}
           color={colors.track}
           secondaryColor={colors.trackSecondary}
+          endMark="arrow"
           scale={scale}
           onSelect={selectHandler({ kind: 'roadOut' })}
-        />
-        <Line
-          points={arrowHead(roadPoints(roadOut))}
-          closed
-          fill={colors.track}
-          listening={false}
         />
       </Layer>
       {onChange !== undefined && selectedRoad !== null && selected !== undefined && (

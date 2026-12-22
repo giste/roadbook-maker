@@ -27,13 +27,13 @@ function renderedLines(): Konva.Line[] {
 }
 
 /**
- * The roads on the stage, in drawing order: the lines after the junction mark, but the arrow
- * and the halo under the selected road.
+ * The roads on the stage, in drawing order: the lines after the junction mark, but the arrow,
+ * the bars at the end of the other roads and the halo under the selected road.
  */
 function renderedRoads(): Konva.Line[] {
   return renderedLines()
     .slice(1)
-    .filter((line) => !line.closed() && line.name() !== 'halo');
+    .filter((line) => !line.closed() && !['halo', 'end-bar'].includes(line.name()));
 }
 
 /** Ink and track colours that the tests can tell apart. */
@@ -92,6 +92,17 @@ describe('TulipView', () => {
     expect(arrow?.fill()).toBe(COLORS.track);
     // The way out goes straight up to (100, 25): the arrow's base is centred there.
     expect(arrow?.points().slice(2)).toEqual([110, 25, 90, 25]);
+  });
+
+  it('ends the other roads in a bar across, in ink, and the way in with nothing', () => {
+    const tulip: Tulip = { ...defaultTulip(0), roads: [SIDE_ROAD] };
+
+    render(<TulipView tulip={tulip} width={200} colors={COLORS} />);
+
+    // One bar, at the end of the side road, which goes left to (40, 85).
+    const bars = renderedStage().find<Konva.Line>('.end-bar');
+    expect(bars.map((bar) => bar.points())).toEqual([[40, 75, 40, 95]]);
+    expect(bars[0]?.stroke()).toBe(COLORS.ink);
   });
 
   it('draws the junction mark first, in ink, down and to the right of the junction', () => {

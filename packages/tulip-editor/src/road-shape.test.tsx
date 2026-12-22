@@ -34,7 +34,7 @@ const ROAD: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 describe('RoadShape', () => {
   it('draws the road from the junction, in canvas units, in its colour', () => {
     const line = renderLine(
-      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="none" scale={2} />,
     );
 
     // The junction is at (100, 85) of the canvas.
@@ -50,7 +50,13 @@ describe('RoadShape', () => {
     { type: 'offTrack', width: 4, dash: [5, 5] },
   ])('draws a $type $width units wide, dashed $dash', ({ type, width, dash }) => {
     const line = renderLine(
-      <RoadShape road={{ ...ROAD, type }} color="#111111" secondaryColor="#888888" scale={2} />,
+      <RoadShape
+        road={{ ...ROAD, type }}
+        color="#111111"
+        secondaryColor="#888888"
+        endMark="none"
+        scale={2}
+      />,
     );
 
     expect(line.strokeWidth()).toBe(width);
@@ -59,7 +65,7 @@ describe('RoadShape', () => {
 
   it('draws square ends and sharp corners, as Roadbook Navigator does', () => {
     const line = renderLine(
-      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="none" scale={2} />,
     );
 
     expect(line.lineCap()).toBe('butt');
@@ -73,6 +79,7 @@ describe('RoadShape', () => {
         road={offTrack}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
         onSelect={vi.fn()}
       />,
@@ -88,7 +95,7 @@ describe('RoadShape', () => {
 
   it('does not listen to the pointer without onSelect', () => {
     const line = renderLine(
-      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" scale={2} />,
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="none" scale={2} />,
     );
 
     expect(line.listening()).toBe(false);
@@ -101,6 +108,7 @@ describe('RoadShape', () => {
         road={ROAD}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
         onSelect={onSelect}
       />,
@@ -119,6 +127,7 @@ describe('RoadShape', () => {
         road={ROAD}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
         onSelect={vi.fn()}
       />,
@@ -130,6 +139,55 @@ describe('RoadShape', () => {
   });
 });
 
+describe('RoadShape end marks', () => {
+  it('ends with nothing', () => {
+    const lines = renderLines(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="none" scale={2} />,
+    );
+
+    expect(lines).toHaveLength(1);
+  });
+
+  it('ends in an arrow head, filled in its colour', () => {
+    const [, arrow] = renderLines(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="arrow" scale={2} />,
+    );
+
+    expect(arrow?.closed()).toBe(true);
+    expect(arrow?.fill()).toBe('#111111');
+  });
+
+  it('ends in a bar across, 2 units wide, in its colour', () => {
+    const [, bar] = renderLines(
+      <RoadShape road={ROAD} color="#111111" secondaryColor="#888888" endMark="bar" scale={2} />,
+    );
+
+    // The road goes left to (40, 85): the bar is upright there.
+    expect(bar?.name()).toBe('end-bar');
+    expect(bar?.points()).toEqual([40, 75, 40, 95]);
+    expect(bar?.stroke()).toBe('#111111');
+    expect(bar?.strokeWidth()).toBe(2);
+  });
+
+  it('selects the road when its end mark is tapped', () => {
+    const onSelect = vi.fn();
+    const [, bar] = renderLines(
+      <RoadShape
+        road={ROAD}
+        color="#111111"
+        secondaryColor="#888888"
+        endMark="bar"
+        scale={2}
+        onSelect={onSelect}
+      />,
+    );
+
+    bar?.fire('click');
+
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
 describe('RoadShape with two edges', () => {
   it('draws a tarmac road as its outline, 6 units wide, with edges 2 units wide', () => {
     const line = renderLine(
@@ -137,6 +195,7 @@ describe('RoadShape with two edges', () => {
         road={{ ...ROAD, type: 'tarmacRoad' }}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
       />,
     );
@@ -155,6 +214,7 @@ describe('RoadShape with two edges', () => {
         road={{ ...ROAD, type: 'dualCarriageway' }}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
       />,
     );
@@ -174,6 +234,7 @@ describe('RoadShape with two edges', () => {
         road={{ ...ROAD, type: 'dualCarriageway' }}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
         onSelect={onSelect}
       />,
@@ -190,6 +251,7 @@ describe('RoadShape with two edges', () => {
         road={{ ...ROAD, type: 'tarmacRoad' }}
         color="#111111"
         secondaryColor="#888888"
+        endMark="none"
         scale={2}
         onSelect={vi.fn()}
       />,
@@ -205,7 +267,7 @@ describe('RoadHalo', () => {
     const [halo, road] = renderLines(
       <>
         <RoadHalo road={ROAD} color="#2222ff" />
-        <RoadShape road={ROAD} color="#2222ff" secondaryColor="#888888" scale={2} />
+        <RoadShape road={ROAD} color="#2222ff" secondaryColor="#888888" endMark="none" scale={2} />
       </>,
     );
 
