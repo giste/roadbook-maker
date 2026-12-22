@@ -48,7 +48,7 @@ export interface TulipViewProps {
   /**
    * Called with the edited tulip when the user drops a grab point. Given, the selected road
    * can be edited: it has a grab point on each end the user can move (the way out, only on its
-   * end). Absent, the tulip is read-only.
+   * end) and on each of its handles. Absent, the tulip is read-only.
    */
   readonly onChange?: (tulip: Tulip) => void;
 }

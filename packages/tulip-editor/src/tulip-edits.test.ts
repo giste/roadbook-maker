@@ -4,7 +4,14 @@
 import { defaultTulip, type Tulip } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { withRoadAdded, withRoadEndMoved, withRoadMoved, withRoadOutEnd } from './tulip-edits';
+import {
+  withHandleMoved,
+  withRoadAdded,
+  withRoadEndMoved,
+  withRoadMoved,
+  withRoadOutEnd,
+  withRoadPointMoved,
+} from './tulip-edits';
 
 describe('withRoadOutEnd', () => {
   it('moves the end of the way out, relative to the junction', () => {
@@ -128,6 +135,86 @@ describe('withRoadEndMoved', () => {
     );
     expect(withRoadEndMoved(tulip, { road, end: 'end' }, { x: 40, y: 45 })).toEqual(
       withRoadMoved(tulip, 0, 'end', { x: 40, y: 45 }),
+    );
+  });
+});
+
+describe('withHandleMoved', () => {
+  const curved = {
+    end: { x: -60, y: -40 },
+    type: 'track',
+    handles: [
+      { x: -30, y: 0 },
+      { x: -60, y: -10 },
+    ],
+  } as const;
+  const tulip: Tulip = {
+    ...defaultTulip(0),
+    track: { ...defaultTulip(0).track, roadOut: { ...defaultTulip(0).track.roadOut, ...curved } },
+    roads: [curved],
+  };
+
+  it('moves the handle at the index of another road, relative to the junction', () => {
+    // The junction is at (100, 85) of the canvas.
+    const after = withHandleMoved(
+      tulip,
+      { road: { kind: 'road', index: 0 }, handle: 1 },
+      {
+        x: 50,
+        y: 70,
+      },
+    );
+
+    expect(after.roads[0]?.handles).toEqual([
+      { x: -30, y: 0 },
+      { x: -50, y: -15 },
+    ]);
+    expect(after.track).toBe(tulip.track);
+  });
+
+  it('moves a handle of the way out, in whole canvas units', () => {
+    const after = withHandleMoved(
+      tulip,
+      { road: { kind: 'roadOut' }, handle: 0 },
+      {
+        x: 60.4,
+        y: 84.6,
+      },
+    );
+
+    expect(after.track.roadOut.handles).toEqual([
+      { x: -40, y: 0 },
+      { x: -60, y: -10 },
+    ]);
+    expect(after.roads).toBe(tulip.roads);
+  });
+
+  it('changes nothing when there is no such handle or road', () => {
+    expect(
+      withHandleMoved(tulip, { road: { kind: 'road', index: 0 }, handle: 5 }, { x: 0, y: 0 }),
+    ).toEqual(tulip);
+    expect(
+      withHandleMoved(tulip, { road: { kind: 'road', index: 3 }, handle: 0 }, { x: 0, y: 0 }),
+    ).toEqual(tulip);
+  });
+});
+
+describe('withRoadPointMoved', () => {
+  const tulip: Tulip = {
+    ...defaultTulip(0),
+    roads: [{ end: { x: -60, y: 0 }, type: 'track', handles: [{ x: -30, y: 0 }] }],
+  };
+  const road = { kind: 'road', index: 0 } as const;
+
+  it('moves an end', () => {
+    expect(withRoadPointMoved(tulip, { road, end: 'end' }, { x: 40, y: 45 })).toEqual(
+      withRoadEndMoved(tulip, { road, end: 'end' }, { x: 40, y: 45 }),
+    );
+  });
+
+  it('moves a handle', () => {
+    expect(withRoadPointMoved(tulip, { road, handle: 0 }, { x: 70, y: 60 })).toEqual(
+      withHandleMoved(tulip, { road, handle: 0 }, { x: 70, y: 60 }),
     );
   });
 });

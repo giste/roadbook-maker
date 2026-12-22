@@ -28,3 +28,9 @@ export function roadEndOnCanvas(road: Road, roadEnd: RoadEnd): CanvasPoint {
   const point = roadEnd === 'start' ? (road.start ?? { x: 0, y: 0 }) : road.end;
   return { x: junction.x + point.x, y: junction.y + point.y };
 }
+
+/** Where the handles of a road are on the canvas, measured from its top-left corner, in order. */
+export function handlesOnCanvas(road: Road): CanvasPoint[] {
+  const { junction } = TULIP_CANVAS;
+  return road.handles.map(({ x, y }) => ({ x: junction.x + x, y: junction.y + y }));
+}

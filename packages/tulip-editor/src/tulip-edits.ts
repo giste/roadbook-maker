@@ -19,6 +19,42 @@ export interface RoadEndRef {
   readonly end: RoadEnd;
 }
 
+/** The handle at index `handle` of a road of a tulip. */
+export interface HandleRef {
+  readonly road: RoadRef;
+  readonly handle: number;
+}
+
+/**
+ * A point of a road the user can drag: one of its ends or one of its handles. They are told
+ * apart by their fields: only a {@link HandleRef} has `handle`.
+ */
+export type RoadPointRef = RoadEndRef | HandleRef;
+
+/**
+ * A copy of `tulip` where the point `ref` of a road, an end or a handle, is at `point`, a point
+ * of the canvas as the pointer gives it.
+ */
+export function withRoadPointMoved(tulip: Tulip, ref: RoadPointRef, point: CanvasPoint): Tulip {
+  return 'handle' in ref ? withHandleMoved(tulip, ref, point) : withRoadEndMoved(tulip, ref, point);
+}
+
+/**
+ * A copy of `tulip` where the handle `ref` is at `point`, a point of the canvas as the pointer
+ * gives it. With no such road or handle, the copy has the same roads.
+ */
+export function withHandleMoved(tulip: Tulip, ref: HandleRef, point: CanvasPoint): Tulip {
+  const moved = (road: Road): Road => ({
+    ...road,
+    handles: road.handles.map((handle, i) => (i === ref.handle ? fromJunction(point) : handle)),
+  });
+  if (ref.road.kind === 'roadOut') {
+    return { ...tulip, track: { ...tulip.track, roadOut: moved(tulip.track.roadOut) } };
+  }
+  const { index } = ref.road;
+  return { ...tulip, roads: tulip.roads.map((road, i) => (i === index ? moved(road) : road)) };
+}
+
 /**
  * A copy of `tulip` where the end `ref` of a road is at `point`, a point of the canvas as the
  * pointer gives it. The way out always starts at the junction: only its end moves, whichever

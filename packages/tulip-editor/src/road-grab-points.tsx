@@ -4,8 +4,8 @@
 import type { CanvasPoint, Road, RoadRef } from '@roadbook-maker/core';
 
 import { GrabPoint } from './grab-point';
-import { roadEndOnCanvas } from './road-points';
-import type { RoadEnd, RoadEndRef } from './tulip-edits';
+import { handlesOnCanvas, roadEndOnCanvas } from './road-points';
+import type { RoadEnd, RoadPointRef } from './tulip-edits';
 
 export interface RoadGrabPointsProps {
   /** The selected road, as it is drawn now. */
@@ -14,20 +14,21 @@ export interface RoadGrabPointsProps {
   readonly roadRef: RoadRef;
   /** The stage's scale, pixels per canvas unit, so the grab points keep their size on screen. */
   readonly scale: number;
-  /** The colour of the dots, a CSS colour. */
+  /** The colour of the dots on the ends, and of the outline of those on the handles. */
   readonly fill: string;
-  /** The colour of their outline, a CSS colour. */
+  /** The colour of the outline of the dots on the ends, and of those on the handles. */
   readonly stroke: string;
   /** Keeps a grab point where it may go, in pixels on the stage. */
   readonly dragBound: (point: CanvasPoint) => CanvasPoint;
-  /** Called while the user drags the end `target`, with where it is, in canvas units. */
-  readonly onMove: (target: RoadEndRef, point: CanvasPoint) => void;
-  /** Called when the user drops the end `target`, with where, in canvas units. */
-  readonly onDrop: (target: RoadEndRef, point: CanvasPoint) => void;
+  /** Called while the user drags the point `target`, with where it is, in canvas units. */
+  readonly onMove: (target: RoadPointRef, point: CanvasPoint) => void;
+  /** Called when the user drops the point `target`, with where, in canvas units. */
+  readonly onDrop: (target: RoadPointRef, point: CanvasPoint) => void;
 }
 
 /**
- * The grab points of the selected road: one on each end the user can move. The way out always
+ * The grab points of the selected road: one on each end the user can move, and one on each of
+ * its handles, with the colours swapped so they can be told from the ends. The way out always
  * starts at the junction, so it has one only on its end; the other roads have one on each end.
  */
 export function RoadGrabPoints({
@@ -57,6 +58,23 @@ export function RoadGrabPoints({
           }}
           onDrop={(point) => {
             onDrop({ road: roadRef, end }, point);
+          }}
+        />
+      ))}
+      {/* Handles have no ids, and their order is the road's, so the index is the key. */}
+      {handlesOnCanvas(road).map((position, handle) => (
+        <GrabPoint
+          key={`handle-${String(handle)}`}
+          position={position}
+          scale={scale}
+          fill={stroke}
+          stroke={fill}
+          dragBound={dragBound}
+          onMove={(point) => {
+            onMove({ road: roadRef, handle }, point);
+          }}
+          onDrop={(point) => {
+            onDrop({ road: roadRef, handle }, point);
           }}
         />
       ))}

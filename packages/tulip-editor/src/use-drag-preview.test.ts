@@ -5,7 +5,7 @@ import { defaultTulip, type Tulip } from '@roadbook-maker/core';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type RoadEndRef, withRoadEndMoved } from './tulip-edits';
+import { type HandleRef, type RoadEndRef, withHandleMoved, withRoadEndMoved } from './tulip-edits';
 import { useDragPreview } from './use-drag-preview';
 
 const TULIP: Tulip = {
@@ -58,5 +58,27 @@ describe('useDragPreview', () => {
     });
 
     expect(result.current.shown).toBe(TULIP);
+  });
+
+  it('previews and drops a handle too', () => {
+    const tulip: Tulip = {
+      ...TULIP,
+      roads: [{ end: { x: -60, y: 0 }, type: 'track', handles: [{ x: -30, y: 0 }] }],
+    };
+    const handle: HandleRef = { road: { kind: 'road', index: 0 }, handle: 0 };
+    const onChange = vi.fn();
+    const { result } = renderHook(() => useDragPreview(tulip, onChange));
+
+    act(() => {
+      result.current.move(handle, { x: 70, y: 60 });
+    });
+    expect(result.current.shown).toEqual(withHandleMoved(tulip, handle, { x: 70, y: 60 }));
+
+    act(() => {
+      result.current.drop(handle, { x: 75, y: 65 });
+    });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      withHandleMoved(tulip, handle, { x: 75, y: 65 }),
+    );
   });
 });
