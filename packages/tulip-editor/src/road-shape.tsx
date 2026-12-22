@@ -14,6 +14,7 @@ import {
   TARMAC_WIDTH,
   TRACK_WIDTH,
 } from './road-styles';
+import { smoothLine } from './smooth-line';
 
 /** Width of the area that catches the pointer along a road, in pixels on screen. */
 const ROAD_HIT_WIDTH = 20;
@@ -53,7 +54,7 @@ export interface RoadShapeProps {
  * or its end mark, selects it: its hit area is wider than the line, so a thin road is easy to
  * tap.
  *
- * For now a road with handles is drawn as straight lines.
+ * A road with handles is drawn along a smooth line through them, as `smoothLine` gives it.
  */
 export function RoadShape({
   road,
@@ -63,7 +64,7 @@ export function RoadShape({
   scale,
   onSelect,
 }: RoadShapeProps) {
-  const points = roadPoints(road);
+  const points = smoothLine(roadPoints(road));
   const common: CommonLineProps = {
     lineCap: 'butt',
     lineJoin: 'miter',
@@ -109,7 +110,7 @@ interface CommonLineProps {
 interface RoadLinesProps {
   /** The type of the road, which decides how its lines look. */
   readonly type: RoadType;
-  /** The road's points, as `roadPoints` gives them. */
+  /** The line the road is drawn along, as `smoothLine` gives it. */
   readonly points: readonly number[];
   readonly color: string;
   readonly secondaryColor: string;
@@ -172,7 +173,7 @@ export function RoadHalo({ road, color }: RoadHaloProps) {
   return (
     <Line
       name="halo"
-      points={roadPoints(road)}
+      points={smoothLine(roadPoints(road))}
       stroke={color}
       strokeWidth={HALO_WIDTH}
       opacity={HALO_OPACITY}

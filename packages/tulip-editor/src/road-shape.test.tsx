@@ -260,6 +260,49 @@ describe('RoadShape with two edges', () => {
     // The middle of the road, at (70, 85) in canvas units: (140, 170) in pixels at scale 2.
     expect(Konva.stages.at(-1)?.getIntersection({ x: 140, y: 170 })).toBeInstanceOf(Konva.Line);
   });
+
+  it('draws a road with handles along a smooth line through them', () => {
+    // From the junction, (100, 85), through (60, 85) and (60, 45) to (100, 45).
+    const road: Road = {
+      ...ROAD,
+      end: { x: 0, y: -40 },
+      handles: [
+        { x: -40, y: 0 },
+        { x: -40, y: -40 },
+      ],
+    };
+    const points = renderLine(
+      <RoadShape road={road} color="#111111" secondaryColor="#888888" endMark="none" scale={2} />,
+    ).points();
+    const pairs = Array.from({ length: points.length / 2 }, (_, i) => [
+      points[2 * i],
+      points[2 * i + 1],
+    ]);
+
+    expect(pairs.length).toBeGreaterThan(4);
+    expect(pairs[0]).toEqual([100, 85]);
+    expect(pairs.at(-1)).toEqual([100, 45]);
+    // It passes through the handle at (60, 85) without a corner there: just after it, it is
+    // turning, so it goes neither straight left, as before it, nor straight up, as after it.
+    const atHandle = pairs.findIndex(([x, y]) => x === 60 && y === 85);
+    const [afterX = NaN, afterY = NaN] = pairs[atHandle + 1] ?? [];
+    expect(atHandle).toBeGreaterThan(0);
+    expect(afterX).not.toBe(60);
+    expect(afterY).not.toBe(85);
+  });
+
+  it('points the end mark of a curved road along the curve at its end', () => {
+    // A road bending from straight left to straight up: its end comes in going up.
+    const road: Road = { ...ROAD, end: { x: -60, y: -60 }, handles: [{ x: -60, y: 0 }] };
+    const lines = renderLines(
+      <RoadShape road={road} color="#111111" secondaryColor="#888888" endMark="bar" scale={2} />,
+    );
+    const bar = lines.find((line) => line.name() === 'end-bar')?.points() ?? [];
+    const [x1 = NaN, y1 = NaN, x2 = NaN, y2 = NaN] = bar;
+
+    // Across a road coming in going up and a little left, the bar is nearly level.
+    expect(Math.abs(y2 - y1)).toBeLessThan(Math.abs(x2 - x1) / 4);
+  });
 });
 
 describe('RoadHalo', () => {

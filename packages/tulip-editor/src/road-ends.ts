@@ -16,7 +16,8 @@ const END_BAR_LENGTH = 20;
  * stretch. Its three corners are a flat list `[x1, y1, x2, y2, x3, y3]`, starting at the tip,
  * as Konva draws a closed line.
  *
- * @param points - The road's points, as `roadPoints` gives them: at least two.
+ * @param points - The line the road is drawn along, as `smoothLine` gives it: at least two
+ *   points.
  */
 export function arrowHead(points: readonly number[]): number[] {
   const { endX, endY, angle } = roadEnd(points);
@@ -38,7 +39,8 @@ export function arrowHead(points: readonly number[]): number[] {
  * rider does not take: a line centred on the road's end, across the direction of its last
  * stretch. Its two ends are a flat list `[x1, y1, x2, y2]`, as Konva draws a line.
  *
- * @param points - The road's points, as `roadPoints` gives them: at least two.
+ * @param points - The line the road is drawn along, as `smoothLine` gives it: at least two
+ *   points.
  */
 export function endBar(points: readonly number[]): number[] {
   const { endX, endY, angle } = roadEnd(points);
@@ -49,8 +51,8 @@ export function endBar(points: readonly number[]): number[] {
 
 /**
  * Where a road ends, and the direction of its last stretch there, as an angle in radians from
- * the x axis. Roads are straight lines between their points for now, so it is the last one's.
- * When they become curves, it will follow the curve, as in Roadbook Navigator.
+ * the x axis. The line of a curved road ends in many short stretches, so the last one follows
+ * the curve at its end.
  */
 function roadEnd(points: readonly number[]) {
   const [fromX = 0, fromY = 0, endX = 0, endY = 0] = points.slice(-4);
