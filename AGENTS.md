@@ -246,6 +246,10 @@ Some packages are meant to be reused by other apps, not only by Roadbook Maker, 
 
 - **Use Mantine components** (buttons, forms, menus, modals, notifications, layout) before writing your own. Write a custom component only when Mantine has nothing suitable.
 - **Function components and hooks only.** Keep components small. Move logic that is not about rendering into pure functions, the store or use cases, where it is easy to test.
+- **One job per component.** Split a component when it starts doing more than one of: drawing several kinds of things, handling a kind of user interaction, holding state, or computing data. Signs that it is time:
+  - an inner function that returns JSX (such as `renderRow` or `roadLine`): make it a component;
+  - state with the logic around it (a drag, a selection): move it into a custom hook (`useXxx`);
+  - a calculation or decision that is not about rendering: move it into a pure function, with its own tests.
 - **Zustand:** one store per concern (for example the roadbook document, the UI state, the settings). The roadbook document store owns the undo/redo history. Components select only the slices they need.
 - **MapLibre and Konva** are used directly inside `ui` components. Keep the calculations they need (projection, totals, angles) in `roadbook-core`, as pure tested functions.
 - **Accessibility:** this is a desktop editor, so use semantic HTML, form labels, keyboard access for the main actions, and enough contrast.
@@ -422,8 +426,9 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 
 1. **Understand first.** Read this file, the package `README.md` and the existing code and tests before you change anything.
 2. **Keep changes small and scoped.** One small, coherent change at a time that a reviewer can read in a few minutes. Do not refactor unrelated code.
-3. **Ask before you:** add or upgrade a dependency, change the package graph, change a package's public API, change the JSON format, delete user-facing functionality, or touch Git history.
-4. **Before finishing**, run `pnpm check` and make sure it passes. It runs all the checks, which can also be run one by one (the scripts are created in MVP step 1):
+3. **Before you add to an existing component, check whether the addition gives it a new job** (see [§7](#7-ui-and-state)). If it does, extract first, in its own step, and then add the feature.
+4. **Ask before you:** add or upgrade a dependency, change the package graph, change a package's public API, change the JSON format, delete user-facing functionality, or touch Git history.
+5. **Before finishing**, run `pnpm check` and make sure it passes. It runs all the checks, which can also be run one by one (the scripts are created in MVP step 1):
    - `pnpm typecheck`
    - `pnpm lint`
    - `pnpm format:check`
@@ -432,7 +437,7 @@ The app has a clean, modern look, and shares its visual identity with Roadbook N
 
    There is no CI yet: these checks run locally. A GitHub Actions workflow that runs `pnpm check` may be added later.
 
-5. **Definition of done:**
+6. **Definition of done:**
    - [ ] Package boundaries respected: `roadbook-core` is free of browser and UI code, and there are no deep imports.
    - [ ] Strict TypeScript, with no unexplained `any`, `!` or `@ts-ignore`.
    - [ ] Expected failures are typed results, and the UI maps them to texts.
