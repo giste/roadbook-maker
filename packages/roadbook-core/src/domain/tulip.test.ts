@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { defaultTulip } from './default-tulip';
-import { removeRoad, type Road, type Tulip } from './tulip';
+import { addRoad, NEW_ROAD_END, removeRoad, type Road, setRoadType, type Tulip } from './tulip';
 
 const LEFT: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 const RIGHT: Road = {
@@ -37,5 +37,47 @@ describe('removeRoad', () => {
   it('changes no road when there is none at the index', () => {
     expect(removeRoad(TULIP, 2).roads).toEqual([LEFT, RIGHT]);
     expect(removeRoad(TULIP, -1).roads).toEqual([LEFT, RIGHT]);
+  });
+});
+
+describe('addRoad', () => {
+  it('adds a straight road of the type from the junction, after the other roads', () => {
+    const after = addRoad(TULIP, 'offTrack');
+
+    expect(after.roads).toEqual([
+      LEFT,
+      RIGHT,
+      { end: NEW_ROAD_END, type: 'offTrack', handles: [] },
+    ]);
+    expect(after.roads[2]).not.toHaveProperty('start');
+  });
+
+  it('keeps the track, and does not change the tulip it is given', () => {
+    const after = addRoad(TULIP, 'track');
+
+    expect(after.track).toBe(TULIP.track);
+    expect(TULIP.roads).toHaveLength(2);
+  });
+});
+
+describe('setRoadType', () => {
+  it('changes the type of the way out, keeping its points and the way in', () => {
+    const after = setRoadType(TULIP, { kind: 'roadOut' }, 'dualCarriageway');
+
+    expect(after.track.roadOut).toEqual({ ...TULIP.track.roadOut, type: 'dualCarriageway' });
+    expect(after.track.roadIn).toBe(TULIP.track.roadIn);
+    expect(after.roads).toBe(TULIP.roads);
+  });
+
+  it('changes the type of another road, keeping its points and the rest', () => {
+    const after = setRoadType(TULIP, { kind: 'road', index: 1 }, 'lowVisibilityTrack');
+
+    expect(after.roads).toEqual([LEFT, { ...RIGHT, type: 'lowVisibilityTrack' }]);
+    expect(after.roads[0]).toBe(LEFT);
+    expect(after.track).toBe(TULIP.track);
+  });
+
+  it('changes no road when there is none at the index', () => {
+    expect(setRoadType(TULIP, { kind: 'road', index: 2 }, 'track').roads).toEqual([LEFT, RIGHT]);
   });
 });

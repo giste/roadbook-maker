@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { type CanvasPoint, type Road, TULIP_CANVAS, type Tulip } from '@roadbook-maker/core';
+import {
+  type CanvasPoint,
+  type Road,
+  type RoadRef,
+  TULIP_CANVAS,
+  type Tulip,
+} from '@roadbook-maker/core';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Layer, Stage } from 'react-konva';
 
@@ -9,7 +15,7 @@ import { GrabPoint } from './grab-point';
 import { JunctionMark } from './junction-mark';
 import { roadEndOnCanvas } from './road-points';
 import { RoadHalo, RoadShape } from './road-shape';
-import type { RoadEnd, RoadRef } from './tulip-edits';
+import type { RoadEnd } from './tulip-edits';
 import { useDragPreview } from './use-drag-preview';
 
 /**

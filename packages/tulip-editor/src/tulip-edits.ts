@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { type CanvasPoint, type Road, TULIP_CANVAS, type Tulip } from '@roadbook-maker/core';
+import {
+  type CanvasPoint,
+  type Road,
+  type RoadRef,
+  TULIP_CANVAS,
+  type Tulip,
+} from '@roadbook-maker/core';
 
 /** One of the two ends of a road: where it starts or where it ends. */
 export type RoadEnd = 'start' | 'end';
-
-/**
- * A road of a tulip that the user can select: its way out, or the road at `index` of its other
- * roads. The `kind` tells them apart (a discriminated union).
- */
-export type RoadRef =
-  { readonly kind: 'roadOut' } | { readonly kind: 'road'; readonly index: number };
 
 /** One end of a road of a tulip. */
 export interface RoadEndRef {

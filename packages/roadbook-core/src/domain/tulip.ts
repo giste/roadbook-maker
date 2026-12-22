@@ -67,6 +67,40 @@ export interface Tulip {
 }
 
 /**
+ * A road of a tulip that the user can select and change: its way out, or the road at `index` of
+ * its other roads (`Tulip.roads`). The `kind` tells them apart (a discriminated union).
+ */
+export type RoadRef =
+  { readonly kind: 'roadOut' } | { readonly kind: 'road'; readonly index: number };
+
+/**
+ * Where a road added to a tulip ends, relative to the junction: straight to the left, as long
+ * as the way out usually is. The user then moves its ends where they need them.
+ */
+export const NEW_ROAD_END: CanvasPoint = { x: -60, y: 0 };
+
+/**
+ * A copy of `tulip` with one more road of type `type`: straight from the junction to
+ * {@link NEW_ROAD_END}, the last of its other roads.
+ */
+export function addRoad(tulip: Tulip, type: RoadType): Tulip {
+  const road: Road = { end: NEW_ROAD_END, type, handles: [] };
+  return { ...tulip, roads: [...tulip.roads, road] };
+}
+
+/**
+ * A copy of `tulip` where the road `ref` is of type `type`; the rest of it is kept. With no
+ * road at the index `ref` gives, the copy has the same roads.
+ */
+export function setRoadType(tulip: Tulip, ref: RoadRef, type: RoadType): Tulip {
+  if (ref.kind === 'roadOut') {
+    return { ...tulip, track: { ...tulip.track, roadOut: { ...tulip.track.roadOut, type } } };
+  }
+  const roads = tulip.roads.map((road, i) => (i === ref.index ? { ...road, type } : road));
+  return { ...tulip, roads };
+}
+
+/**
  * A copy of `tulip` without the road at `index` of its other roads. The roads after it move
  * down one place; the track is kept. With no road at `index`, the copy has the same roads.
  */
