@@ -24,6 +24,7 @@ import { usePointRemoval } from './ui/route/use-point-removal';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { Roadbook } from './ui/side-panel/roadbook';
 import { SidePanel } from './ui/side-panel/side-panel';
+import { useSelectedRoad } from './ui/side-panel/use-selected-road';
 import { useRouteSelection } from './ui/use-route-selection';
 
 /**
@@ -96,6 +97,8 @@ export function App() {
   const clearDroppedCount = useRouteStore((state) => state.clearDroppedCount);
   const routeSelection = useRouteSelection(route);
   const { selection, selectedAt, select, clearSelection } = routeSelection;
+  // The road selected in the selected waypoint's tulip, for the roadbook and its controls.
+  const { selectedRoad, selectRoad } = useSelectedRoad(selection);
 
   // Removing a point asks first when the user would lose work; the selection goes with it.
   const { removeOrAsk, dialog: removalDialog } = usePointRemoval(clearSelection);
@@ -179,6 +182,8 @@ export function App() {
             shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
+            selectedRoad={selectedRoad}
+            onSelectRoad={selectRoad}
             onTulipChange={(waypoint, tulip) => {
               setWaypointTulip(waypoint.waypoint.id, tulip);
             }}

@@ -5,7 +5,6 @@ import { DARK_COLOR_SCHEME, LIGHT_COLOR_SCHEME } from '@giste/theme';
 import { Box, Center, Text, useComputedColorScheme } from '@mantine/core';
 import { TULIP_CANVAS, type Tulip, tulipOf, type Waypoint } from '@roadbook-maker/core';
 import { type RoadRef, TulipView } from '@roadbook-maker/tulip-editor';
-import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 /** Props of {@link WaypointTulip}. */
@@ -18,6 +17,10 @@ export interface WaypointTulipProps {
   readonly turn: number | undefined;
   /** The width of the tulip, in pixels. */
   readonly width: number;
+  /** The road selected in the tulip, while it can be edited. Absent or null: none. */
+  readonly selectedRoad?: RoadRef | null;
+  /** Called with the road the user selects in the tulip, or null for none. */
+  readonly onSelectRoad?: (road: RoadRef | null) => void;
   /** Called with the edited tulip. Given, the tulip can be edited; absent, it is read-only. */
   readonly onChange?: (tulip: Tulip) => void;
 }
@@ -25,14 +28,20 @@ export interface WaypointTulipProps {
 /**
  * The tulip of a waypoint, in its row of the roadbook: the one the user drew or, until they
  * draw it, the default tulip, made from the waypoint's turn (core's `tulipOf`). With
- * `onChange`, the user can edit it: they tap a road to select it and drag its ends. The way out
- * starts selected, the road most often edited. While the turn is not known yet it says so, in
- * the same space, so the rows do not change height.
+ * `onChange`, the user can edit it: they tap a road to select it (`selectedRoad`, kept by the
+ * parent) and drag its ends. While the turn is not known yet it says so, in the same space, so
+ * the rows do not change height.
  */
-export function WaypointTulip({ number, waypoint, turn, width, onChange }: WaypointTulipProps) {
+export function WaypointTulip({
+  number,
+  waypoint,
+  turn,
+  width,
+  selectedRoad = null,
+  onSelectRoad,
+  onChange,
+}: WaypointTulipProps) {
   const t = useTranslations('roadbook');
-  // Here until the controls for the selected road come, which will need it too.
-  const [selectedRoad, setSelectedRoad] = useState<RoadRef | null>({ kind: 'roadOut' });
   // Konva draws on a canvas, which cannot read CSS variables: it needs the colours themselves.
   // As in Roadbook Navigator's app theme style: ink in the text colour, the track in primary.
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: false });
@@ -57,8 +66,8 @@ export function WaypointTulip({ number, waypoint, turn, width, onChange }: Waypo
         tulip={tulipOf(waypoint, turn)}
         width={width}
         colors={colors}
-        selectedRoad={onChange === undefined ? null : selectedRoad}
-        onSelectRoad={onChange === undefined ? undefined : setSelectedRoad}
+        selectedRoad={selectedRoad}
+        onSelectRoad={onSelectRoad}
         onChange={onChange}
       />
     </Box>

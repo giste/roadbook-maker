@@ -8,6 +8,7 @@ import {
   type Tulip,
   type WaypointDetails,
 } from '@roadbook-maker/core';
+import type { RoadRef } from '@roadbook-maker/tulip-editor';
 import { useTranslations } from 'use-intl';
 
 import { isSelected, type Selection } from '../selection';
@@ -41,6 +42,10 @@ export interface RoadbookProps {
   readonly onSelect: (waypoint: WaypointDetails) => void;
   /** Called with a waypoint when the user double-clicks its row, to see it closer. */
   readonly onZoomIn: (waypoint: WaypointDetails) => void;
+  /** The road selected in the selected row's tulip, or null for none. */
+  readonly selectedRoad: RoadRef | null;
+  /** Called with the road the user selects in the selected row's tulip, or null for none. */
+  readonly onSelectRoad: (road: RoadRef | null) => void;
   /** Called with a waypoint and its edited tulip when the user edits it in its row. */
   readonly onTulipChange: (waypoint: WaypointDetails, tulip: Tulip) => void;
 }
@@ -62,6 +67,8 @@ export function Roadbook({
   shortDistance,
   onSelect,
   onZoomIn,
+  selectedRoad,
+  onSelectRoad,
   onTulipChange,
 }: RoadbookProps) {
   const t = useTranslations('roadbook');
@@ -128,6 +135,8 @@ export function Roadbook({
                     waypoint={waypoint}
                     turn={turn}
                     width={canvasWidth}
+                    selectedRoad={selected ? selectedRoad : null}
+                    onSelectRoad={selected ? onSelectRoad : undefined}
                     onChange={
                       selected
                         ? (tulip) => {

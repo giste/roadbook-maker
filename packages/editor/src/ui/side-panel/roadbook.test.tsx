@@ -62,6 +62,7 @@ function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en')
   const onSelect = vi.fn();
   const onZoomIn = vi.fn();
   const onTulipChange = vi.fn();
+  const onSelectRoad = vi.fn();
   renderWithProviders(
     <Roadbook
       waypoints={WAYPOINTS}
@@ -70,11 +71,13 @@ function renderRoadbook(selection: Selection = null, locale: 'en' | 'es' = 'en')
       shortDistance={250}
       onSelect={onSelect}
       onZoomIn={onZoomIn}
+      selectedRoad={{ kind: 'roadOut' }}
+      onSelectRoad={onSelectRoad}
       onTulipChange={onTulipChange}
     />,
     { locale },
   );
-  return { onSelect, onZoomIn, onTulipChange };
+  return { onSelect, onZoomIn, onSelectRoad, onTulipChange };
 }
 
 /** The rows of the roadbook, one per waypoint. */
@@ -169,6 +172,19 @@ describe('Roadbook', () => {
     expect(onTulipChange).toHaveBeenCalledExactlyOnceWith(MIDDLE, defaultTulip(90));
   });
 
+  it('shows the selected road only in the selected row, and says which road is tapped there', () => {
+    const { onSelectRoad } = renderRoadbook({ at: MIDDLE.at, position: MIDDLE.position });
+
+    // One stage per tulip drawn, in order (the third is still being routed): only the
+    // selected row's has a halo, and listens to taps.
+    const halos = Konva.stages.map((stage) => stage.find('.halo').length);
+    expect(halos).toEqual([0, 1]);
+    const roadOut = Konva.stages[1]?.find<Konva.Line>('Line').filter((line) => line.listening());
+    roadOut?.[0]?.fire('click');
+
+    expect(onSelectRoad).toHaveBeenCalledExactlyOnceWith({ kind: 'roadOut' });
+  });
+
   it('shows nothing with no waypoints', () => {
     renderWithProviders(
       <Roadbook
@@ -178,6 +194,8 @@ describe('Roadbook', () => {
         shortDistance={250}
         onSelect={vi.fn()}
         onZoomIn={vi.fn()}
+        selectedRoad={null}
+        onSelectRoad={vi.fn()}
         onTulipChange={vi.fn()}
       />,
     );
