@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { defaultTulip } from './default-tulip';
-import { addRoad, NEW_ROAD_END, removeRoad, type Road, setRoadType, type Tulip } from './tulip';
+import { removeRoad, type Road, setRoadType, type Tulip } from './tulip';
 
 const LEFT: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 const RIGHT: Road = {
@@ -37,26 +37,6 @@ describe('removeRoad', () => {
   it('changes no road when there is none at the index', () => {
     expect(removeRoad(TULIP, 2).roads).toEqual([LEFT, RIGHT]);
     expect(removeRoad(TULIP, -1).roads).toEqual([LEFT, RIGHT]);
-  });
-});
-
-describe('addRoad', () => {
-  it('adds a straight road of the type from the junction, after the other roads', () => {
-    const after = addRoad(TULIP, 'offTrack');
-
-    expect(after.roads).toEqual([
-      LEFT,
-      RIGHT,
-      { end: NEW_ROAD_END, type: 'offTrack', handles: [] },
-    ]);
-    expect(after.roads[2]).not.toHaveProperty('start');
-  });
-
-  it('keeps the track, and does not change the tulip it is given', () => {
-    const after = addRoad(TULIP, 'track');
-
-    expect(after.track).toBe(TULIP.track);
-    expect(TULIP.roads).toHaveLength(2);
   });
 });
 

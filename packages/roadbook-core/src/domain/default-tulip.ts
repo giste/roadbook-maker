@@ -48,11 +48,14 @@ function straightRoad(end: CanvasPoint): Road {
 }
 
 /**
- * Where the way out ends: a ray from the junction in the direction of the turn, as long as
- * {@link ROAD_OUT_LENGTH}, or shorter if it reaches the exit limits first. There is less room
- * below the junction, so sharp turns and U-turns are shorter.
+ * Where a road leaving the junction in the direction of `turn` ends, as the way out does: a
+ * ray from the junction as long as {@link ROAD_OUT_LENGTH}, or shorter if it reaches the exit
+ * limits first. There is less room below the junction, so sharp turns and U-turns are shorter.
+ * Also used for the roads the user adds (see `addRoad`).
+ *
+ * @param turn - The direction, in degrees, as the rider sees it: 0 straight on (up), 90 right.
  */
-function exitPoint(turn: number): CanvasPoint {
+export function exitPoint(turn: number): CanvasPoint {
   // On the canvas, angle 0 points right and angles grow clockwise, because y grows downwards.
   // Straight on (turn 0) points up, which is -90°.
   const angle = ((turn - 90) * Math.PI) / 180;

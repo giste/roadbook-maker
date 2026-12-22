@@ -58,8 +58,6 @@ export {
 export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
   type CanvasPoint,
-  addRoad,
-  NEW_ROAD_END,
   removeRoad,
   type Road,
   type RoadRef,
@@ -69,6 +67,7 @@ export {
   TULIP_CANVAS,
   type Tulip,
 } from './domain/tulip';
+export { addRoad } from './domain/add-road';
 export { defaultTulip } from './domain/default-tulip';
 export {
   createWaypoint,
