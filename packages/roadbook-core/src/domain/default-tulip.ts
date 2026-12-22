@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { CanvasPoint, Road, Tulip } from './tulip';
+import { type CanvasPoint, type Road, type Tulip, wholeCanvasPoint } from './tulip';
 
 /**
  * Where the way in ends: just below the junction, as Roadbook Navigator draws it when a file
@@ -30,14 +30,18 @@ const EXIT_LIMITS = {
  * The tulip of a waypoint that the user has not drawn yet: for now, only its track, made from
  * the turn. The way in comes from the bottom, and the way out leaves in the direction of the
  * turn, as the rider sees it: straight on is up, a right turn points right and a U-turn points
- * down. Both are plain tracks.
+ * down. Both are plain tracks. Its points are in whole canvas units, as a tulip keeps them (see
+ * `wholeCanvasPoint`), so it can be saved as the user's tulips are.
  *
  * @param turn - The turn at the waypoint, in degrees: 0 straight on, 90 right, -90 left, 180
  *   a U-turn (see `waypointDetails`).
  */
 export function defaultTulip(turn: number): Tulip {
   return {
-    track: { roadIn: straightRoad(ROAD_IN_END), roadOut: straightRoad(exitPoint(turn)) },
+    track: {
+      roadIn: straightRoad(ROAD_IN_END),
+      roadOut: straightRoad(wholeCanvasPoint(exitPoint(turn))),
+    },
     roads: [],
   };
 }
