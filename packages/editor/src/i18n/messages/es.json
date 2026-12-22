@@ -151,5 +151,10 @@
       "cancel": "Cancelar",
       "confirm": "Abrir"
     }
+  },
+  "tulipControls": {
+    "removeRoad": "Quitar camino",
+    "selectWaypointFirst": "Selecciona antes un waypoint.",
+    "selectRoadFirst": "Selecciona uno de los otros caminos: la entrada y la salida no se pueden quitar."
   }
 }

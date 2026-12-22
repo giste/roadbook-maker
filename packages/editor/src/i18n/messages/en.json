@@ -151,5 +151,10 @@
       "cancel": "Cancel",
       "confirm": "Open"
     }
+  },
+  "tulipControls": {
+    "removeRoad": "Remove road",
+    "selectWaypointFirst": "Select a waypoint first.",
+    "selectRoadFirst": "Select one of the other roads: the way in and the way out cannot be removed."
   }
 }
