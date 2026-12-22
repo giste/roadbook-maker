@@ -3,6 +3,7 @@
 
 import {
   type CanvasPoint,
+  removeHandle,
   type Road,
   type RoadRef,
   TULIP_CANVAS,
@@ -64,7 +65,8 @@ export interface TulipViewProps {
  * the canvas can act on it, and changes it when `onSelectRoad` says. The selected road has a
  * halo under it. With `onChange`, it also has grab points; while the user drags one, the road
  * follows it, and when they drop it, `onChange` gets the edited tulip. Grab points stay inside
- * the canvas. Double-tapping the selected road adds a handle there.
+ * the canvas. Double-tapping the selected road adds a handle there, and double-tapping a
+ * handle removes it.
  */
 export function TulipView({
   tulip,
@@ -170,6 +172,9 @@ export function TulipView({
             dragBound={insideCanvas}
             onMove={move}
             onDrop={drop}
+            onRemoveHandle={({ road, handle }) => {
+              onChange(removeHandle(tulip, road, handle));
+            }}
           />
         </Layer>
       )}

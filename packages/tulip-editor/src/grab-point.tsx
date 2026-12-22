@@ -32,6 +32,8 @@ export interface GrabPointProps {
   readonly onMove: (point: CanvasPoint) => void;
   /** Called with its position, in canvas units, when it is dropped. */
   readonly onDrop: (point: CanvasPoint) => void;
+  /** Called when it is double-tapped. */
+  readonly onDoubleTap?: () => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export function GrabPoint({
   dragBound,
   onMove,
   onDrop,
+  onDoubleTap,
 }: GrabPointProps) {
   return (
     <Group
@@ -60,6 +63,8 @@ export function GrabPoint({
       onDragEnd={(event: KonvaEventObject<DragEvent>) => {
         onDrop(event.target.position());
       }}
+      onDblClick={onDoubleTap}
+      onDblTap={onDoubleTap}
     >
       {/* Invisible, but it catches the pointer: any fill does, even a transparent one. */}
       <Circle radius={GRAB_AREA_RADIUS / scale} fill="transparent" />

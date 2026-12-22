@@ -79,4 +79,14 @@ describe('GrabPoint', () => {
 
     expect(renderGrabPoint({ dragBound }).dragBoundFunc()).toBe(dragBound);
   });
+
+  it('calls onDoubleTap when it is double-clicked or double-tapped', () => {
+    const onDoubleTap = vi.fn();
+    const grab = renderGrabPoint({ onDoubleTap });
+
+    grab.fire('dblclick');
+    grab.fire('dbltap');
+
+    expect(onDoubleTap).toHaveBeenCalledTimes(2);
+  });
 });

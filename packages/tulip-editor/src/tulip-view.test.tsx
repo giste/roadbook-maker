@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { defaultTulip, type Road, type Tulip } from '@roadbook-maker/core';
+import { defaultTulip, removeHandle, type Road, type Tulip } from '@roadbook-maker/core';
 import { act, cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -360,5 +360,28 @@ describe('TulipView', () => {
 
       expect(onChange).not.toHaveBeenCalled();
     });
+  });
+
+  it('removes a handle of the selected road when its grab point is double-tapped', () => {
+    const curved: Road = { ...SIDE_ROAD, handles: [{ x: -30, y: -10 }] };
+    const tulip: Tulip = { ...defaultTulip(0), roads: [curved] };
+    const onChange = vi.fn();
+    render(
+      <TulipView
+        tulip={tulip}
+        width={200}
+        colors={COLORS}
+        selectedRoad={{ kind: 'road', index: 0 }}
+        onChange={onChange}
+      />,
+    );
+    // The grab points of the start and the end, then of the handle.
+    const handle = renderedGrabPoints()[2];
+
+    handle?.fire('dblclick');
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      removeHandle(tulip, { kind: 'road', index: 0 }, 0),
+    );
   });
 });

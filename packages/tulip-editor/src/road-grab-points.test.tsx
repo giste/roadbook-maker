@@ -7,15 +7,22 @@ import Konva from 'konva';
 import { Layer, Stage } from 'react-konva';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RoadGrabPoints } from './road-grab-points';
+import { RoadGrabPoints, type RoadGrabPointsProps } from './road-grab-points';
 
 afterEach(cleanup);
 
 /** A road from (-10, 5) to (60, 0), relative to the junction, which is at (100, 85). */
 const ROAD: Road = { start: { x: -10, y: 5 }, end: { x: 60, y: 0 }, type: 'track', handles: [] };
 
-/** Renders the grab points of `road` and returns their Konva groups, in order. */
-function renderGrabPoints(roadRef: RoadRef, onDrop = vi.fn(), road = ROAD): Konva.Group[] {
+/** Renders the grab points of a road, {@link ROAD} unless given, and returns their Konva groups. */
+function renderGrabPoints(
+  roadRef: RoadRef,
+  {
+    road = ROAD,
+    onDrop = vi.fn(),
+    onRemoveHandle = vi.fn(),
+  }: Partial<Pick<RoadGrabPointsProps, 'road' | 'onDrop' | 'onRemoveHandle'>> = {},
+): Konva.Group[] {
   render(
     <Stage width={200} height={135}>
       <Layer>
@@ -28,6 +35,7 @@ function renderGrabPoints(roadRef: RoadRef, onDrop = vi.fn(), road = ROAD): Konv
           dragBound={(point: CanvasPoint) => point}
           onMove={vi.fn()}
           onDrop={onDrop}
+          onRemoveHandle={onRemoveHandle}
         />
       </Layer>
     </Stage>,
@@ -54,7 +62,7 @@ describe('RoadGrabPoints', () => {
   it('tells which end of which road was dropped, and where', () => {
     const onDrop = vi.fn();
     const roadRef: RoadRef = { kind: 'road', index: 2 };
-    const [start] = renderGrabPoints(roadRef, onDrop);
+    const [start] = renderGrabPoints(roadRef, { onDrop });
 
     start?.position({ x: 80, y: 70 });
     start?.fire('dragend');
@@ -64,7 +72,7 @@ describe('RoadGrabPoints', () => {
 
   it('has one on each handle, after the ends, with the colours swapped', () => {
     const curved: Road = { ...ROAD, handles: [{ x: 20, y: -20 }] };
-    const grabs = renderGrabPoints({ kind: 'roadOut' }, vi.fn(), curved);
+    const grabs = renderGrabPoints({ kind: 'roadOut' }, { road: curved });
 
     expect(grabs.map((grab) => grab.position())).toEqual([
       { x: 160, y: 85 },
@@ -85,7 +93,7 @@ describe('RoadGrabPoints', () => {
         { x: 40, y: -20 },
       ],
     };
-    const grabs = renderGrabPoints({ kind: 'roadOut' }, onDrop, curved);
+    const grabs = renderGrabPoints({ kind: 'roadOut' }, { road: curved, onDrop });
 
     grabs[2]?.position({ x: 150, y: 50 });
     grabs[2]?.fire('dragend');
@@ -94,5 +102,23 @@ describe('RoadGrabPoints', () => {
       { road: { kind: 'roadOut' }, handle: 1 },
       { x: 150, y: 50 },
     );
+  });
+
+  it('asks to remove a handle when it is double-tapped, but not an end', () => {
+    const onRemoveHandle = vi.fn();
+    const curved: Road = { ...ROAD, handles: [{ x: 20, y: -20 }] };
+    const [start, end, handle] = renderGrabPoints(
+      { kind: 'road', index: 1 },
+      { road: curved, onRemoveHandle },
+    );
+
+    start?.fire('dblclick');
+    end?.fire('dbltap');
+    handle?.fire('dbltap');
+
+    expect(onRemoveHandle).toHaveBeenCalledExactlyOnceWith({
+      road: { kind: 'road', index: 1 },
+      handle: 0,
+    });
   });
 });

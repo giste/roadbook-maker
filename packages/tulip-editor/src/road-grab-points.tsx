@@ -5,7 +5,7 @@ import type { CanvasPoint, Road, RoadRef } from '@roadbook-maker/core';
 
 import { GrabPoint } from './grab-point';
 import { handlesOnCanvas, roadEndOnCanvas } from './road-points';
-import type { RoadEnd, RoadPointRef } from './tulip-edits';
+import type { HandleRef, RoadEnd, RoadPointRef } from './tulip-edits';
 
 export interface RoadGrabPointsProps {
   /** The selected road, as it is drawn now. */
@@ -24,12 +24,15 @@ export interface RoadGrabPointsProps {
   readonly onMove: (target: RoadPointRef, point: CanvasPoint) => void;
   /** Called when the user drops the point `target`, with where, in canvas units. */
   readonly onDrop: (target: RoadPointRef, point: CanvasPoint) => void;
+  /** Called when the user double-taps the handle `target`, to remove it. */
+  readonly onRemoveHandle?: (target: HandleRef) => void;
 }
 
 /**
  * The grab points of the selected road: one on each end the user can move, and one on each of
  * its handles, with the colours swapped so they can be told from the ends. The way out always
  * starts at the junction, so it has one only on its end; the other roads have one on each end.
+ * Double-tapping a handle's grab point asks to remove it.
  */
 export function RoadGrabPoints({
   road,
@@ -40,6 +43,7 @@ export function RoadGrabPoints({
   dragBound,
   onMove,
   onDrop,
+  onRemoveHandle,
 }: RoadGrabPointsProps) {
   const movableEnds: RoadEnd[] = roadRef.kind === 'road' ? ['start', 'end'] : ['end'];
 
@@ -75,6 +79,9 @@ export function RoadGrabPoints({
           }}
           onDrop={(point) => {
             onDrop({ road: roadRef, handle }, point);
+          }}
+          onDoubleTap={() => {
+            onRemoveHandle?.({ road: roadRef, handle });
           }}
         />
       ))}
