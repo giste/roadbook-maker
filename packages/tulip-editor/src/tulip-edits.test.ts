@@ -4,7 +4,7 @@
 import { defaultTulip, type Tulip } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { withRoadOutEnd } from './tulip-edits';
+import { withRoadAdded, withRoadMoved, withRoadOutEnd } from './tulip-edits';
 
 describe('withRoadOutEnd', () => {
   it('moves the end of the way out, relative to the junction', () => {
@@ -31,5 +31,65 @@ describe('withRoadOutEnd', () => {
     expect(after.track.roadIn).toBe(tulip.track.roadIn);
     expect(after.roads).toBe(tulip.roads);
     expect(after.track.roadOut).toMatchObject({ type: 'track', handles: [] });
+  });
+});
+
+describe('withRoadAdded', () => {
+  it('adds a plain straight track from the junction to the point, relative to the junction', () => {
+    const after = withRoadAdded(defaultTulip(0), { x: 40.4, y: 84.6 });
+
+    expect(after.roads).toEqual([{ end: { x: -60, y: 0 }, type: 'track', handles: [] }]);
+  });
+
+  it('adds it after the other roads, keeping the track', () => {
+    const tulip = withRoadAdded(defaultTulip(0), { x: 40, y: 85 });
+
+    const after = withRoadAdded(tulip, { x: 160, y: 85 });
+
+    expect(after.roads.map((road) => road.end)).toEqual([
+      { x: -60, y: 0 },
+      { x: 60, y: 0 },
+    ]);
+    expect(after.track).toBe(tulip.track);
+  });
+});
+
+describe('withRoadMoved', () => {
+  const tulip: Tulip = {
+    ...defaultTulip(0),
+    roads: [
+      { end: { x: -60, y: 0 }, type: 'track', handles: [] },
+      { end: { x: 60, y: 0 }, type: 'tarmacRoad', handles: [] },
+    ],
+  };
+
+  it('moves the end of the road at the index, relative to the junction', () => {
+    const after = withRoadMoved(tulip, 1, 'end', { x: 160.4, y: 44.6 });
+
+    expect(after.roads[1]).toEqual({ end: { x: 60, y: -40 }, type: 'tarmacRoad', handles: [] });
+  });
+
+  it('moves the start away from the junction', () => {
+    const after = withRoadMoved(tulip, 0, 'start', { x: 90, y: 75 });
+
+    expect(after.roads[0]).toEqual({
+      start: { x: -10, y: -10 },
+      end: { x: -60, y: 0 },
+      type: 'track',
+      handles: [],
+    });
+  });
+
+  it('keeps the other roads and the track', () => {
+    const after = withRoadMoved(tulip, 0, 'end', { x: 40, y: 45 });
+
+    expect(after.roads[1]).toBe(tulip.roads[1]);
+    expect(after.track).toBe(tulip.track);
+  });
+
+  it('changes no road when there is none at the index', () => {
+    const after = withRoadMoved(tulip, 2, 'end', { x: 40, y: 45 });
+
+    expect(after.roads).toEqual(tulip.roads);
   });
 });
