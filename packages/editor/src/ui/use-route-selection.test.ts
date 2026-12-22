@@ -94,6 +94,24 @@ describe('useRouteSelection', () => {
     expect(result.current.selection).toBeNull();
   });
 
+  it('keeps the same selection when the point already selected is selected again', () => {
+    const { result } = renderSelection();
+    act(() => {
+      result.current.select(A_POINT);
+    });
+    const first = result.current.selection;
+
+    act(() => {
+      result.current.select({ ...A_POINT });
+    });
+    expect(result.current.selection).toBe(first);
+
+    act(() => {
+      result.current.select(MIDDLE_POINT);
+    });
+    expect(result.current.selection).toBe(MIDDLE_POINT);
+  });
+
   it('clears the selection', () => {
     const { result } = renderSelection();
     act(() => {

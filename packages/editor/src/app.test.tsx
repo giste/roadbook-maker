@@ -935,10 +935,13 @@ describe('App', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
       // The finish's tulip is the last stage. Its lines: the junction mark, then the side road
-      // (no road is selected at first, so there is no halo).
+      // (no road is selected at first, so there is no halo). In a browser, the click on the
+      // road also reaches the row, as a click on the page.
+      const stage = Konva.stages.at(-1);
       act(() => {
-        Konva.stages.at(-1)?.find<Konva.Line>('Line')[1]?.fire('click');
+        stage?.find<Konva.Line>('Line')[1]?.fire('click');
       });
+      if (stage !== undefined) fireEvent.click(stage.container());
       fireEvent.click(remove);
 
       expect(waypointDetails(routeStore.getState().route)[1]?.waypoint.tulip?.roads).toEqual([]);
