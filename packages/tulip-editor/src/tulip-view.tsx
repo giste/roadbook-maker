@@ -14,6 +14,7 @@ import { Layer, Stage } from 'react-konva';
 import { JunctionMark } from './junction-mark';
 import { RoadGrabPoints } from './road-grab-points';
 import { RoadHalo, RoadShape } from './road-shape';
+import { withHandleAt } from './tulip-edits';
 import { useDragPreview } from './use-drag-preview';
 
 /**
@@ -63,7 +64,7 @@ export interface TulipViewProps {
  * the canvas can act on it, and changes it when `onSelectRoad` says. The selected road has a
  * halo under it. With `onChange`, it also has grab points; while the user drags one, the road
  * follows it, and when they drop it, `onChange` gets the edited tulip. Grab points stay inside
- * the canvas.
+ * the canvas. Double-tapping the selected road adds a handle there.
  */
 export function TulipView({
   tulip,
@@ -90,6 +91,17 @@ export function TulipView({
       ? undefined
       : () => {
           onSelectRoad(ref);
+        };
+
+  /**
+   * What double-tapping the road `ref` does: add a handle there, when it is the selected road
+   * and the tulip can be edited.
+   */
+  const addHandleHandler = (ref: RoadRef) =>
+    onChange === undefined || !isSameRoad(selectedRoad, ref)
+      ? undefined
+      : (point: CanvasPoint) => {
+          onChange(withHandleAt(tulip, ref, point));
         };
 
   /** A tap that reaches the stage itself missed every road: it clears the selection. */
@@ -126,6 +138,7 @@ export function TulipView({
             endMark="bar"
             scale={scale}
             onSelect={selectHandler({ kind: 'road', index })}
+            onDoubleTap={addHandleHandler({ kind: 'road', index })}
           />
         ))}
         {/* The way in cannot be selected, for now. */}
@@ -143,6 +156,7 @@ export function TulipView({
           endMark="arrow"
           scale={scale}
           onSelect={selectHandler({ kind: 'roadOut' })}
+          onDoubleTap={addHandleHandler({ kind: 'roadOut' })}
         />
       </Layer>
       {onChange !== undefined && selectedRoad !== null && selected !== undefined && (
@@ -161,4 +175,10 @@ export function TulipView({
       )}
     </Stage>
   );
+}
+
+/** Whether `a` and `b` point to the same road. */
+function isSameRoad(a: RoadRef | null, b: RoadRef): boolean {
+  if (a === null || a.kind !== b.kind) return false;
+  return a.kind === 'roadOut' || (b.kind === 'road' && a.index === b.index);
 }

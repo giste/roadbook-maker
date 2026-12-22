@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { Road, RoadType } from '@roadbook-maker/core';
+import type { CanvasPoint, Road, RoadType } from '@roadbook-maker/core';
+import type { KonvaEventObject } from 'konva/lib/Node';
 import { Line } from 'react-konva';
 
 import { arrowHead, endBar } from './road-ends';
@@ -44,6 +45,8 @@ export interface RoadShapeProps {
   readonly scale: number;
   /** Called when the user taps the road. Absent, the road does not listen to the pointer. */
   readonly onSelect?: () => void;
+  /** Called with where the user double-taps the road, in canvas units. */
+  readonly onDoubleTap?: (point: CanvasPoint) => void;
 }
 
 /**
@@ -52,7 +55,7 @@ export interface RoadShapeProps {
  * its two edges, and a dual carriageway as its two edges with a centre line in
  * `secondaryColor`. Its end is marked with `endMark`, in its colour. With `onSelect`, tapping it,
  * or its end mark, selects it: its hit area is wider than the line, so a thin road is easy to
- * tap.
+ * tap. With `onDoubleTap`, double-tapping it tells where.
  *
  * A road with handles is drawn along a smooth line through them, as `smoothLine` gives it.
  */
@@ -63,15 +66,25 @@ export function RoadShape({
   endMark,
   scale,
   onSelect,
+  onDoubleTap,
 }: RoadShapeProps) {
   const points = smoothLine(roadPoints(road));
+  /** Konva gives the pointer in pixels; relative to the scaled stage, it is in canvas units. */
+  const handleDoubleTap =
+    onDoubleTap &&
+    ((event: KonvaEventObject<MouseEvent | TouchEvent>) => {
+      const point = event.target.getStage()?.getRelativePointerPosition();
+      if (point) onDoubleTap(point);
+    });
   const common: CommonLineProps = {
     lineCap: 'butt',
     lineJoin: 'miter',
-    listening: onSelect !== undefined,
+    listening: onSelect !== undefined || onDoubleTap !== undefined,
     hitStrokeWidth: ROAD_HIT_WIDTH / scale,
     onClick: onSelect,
     onTap: onSelect,
+    onDblClick: handleDoubleTap,
+    onDblTap: handleDoubleTap,
   };
 
   return (
@@ -105,6 +118,8 @@ interface CommonLineProps {
   readonly hitStrokeWidth: number;
   readonly onClick: (() => void) | undefined;
   readonly onTap: (() => void) | undefined;
+  readonly onDblClick: ((event: KonvaEventObject<MouseEvent>) => void) | undefined;
+  readonly onDblTap: ((event: KonvaEventObject<TouchEvent>) => void) | undefined;
 }
 
 interface RoadLinesProps {

@@ -44,15 +44,66 @@ export function withRoadPointMoved(tulip: Tulip, ref: RoadPointRef, point: Canva
  * gives it. With no such road or handle, the copy has the same roads.
  */
 export function withHandleMoved(tulip: Tulip, ref: HandleRef, point: CanvasPoint): Tulip {
-  const moved = (road: Road): Road => ({
+  return withRoadChanged(tulip, ref.road, (road) => ({
     ...road,
     handles: road.handles.map((handle, i) => (i === ref.handle ? fromJunction(point) : handle)),
+  }));
+}
+
+/**
+ * A copy of `tulip` where the road `ref` has one more handle at `point`, a point of the canvas
+ * as the pointer gives it, where the user double-tapped the road. It goes into the stretch
+ * nearest to `point`, so the road keeps passing through its points in order. The stretches go
+ * from the road's start (the junction when it has none) through its handles to its end, as
+ * straight lines: near enough to the curve drawn through them. With no road at the index `ref`
+ * gives, the copy has the same roads.
+ */
+export function withHandleAt(tulip: Tulip, ref: RoadRef, point: CanvasPoint): Tulip {
+  const handle = fromJunction(point);
+  return withRoadChanged(tulip, ref, (road) => {
+    const points = [road.start ?? { x: 0, y: 0 }, ...road.handles, road.end];
+    // The stretch at `stretch` ends at the handle at `stretch`: the new one goes before it.
+    return { ...road, handles: road.handles.toSpliced(nearestStretch(points, handle), 0, handle) };
   });
-  if (ref.road.kind === 'roadOut') {
-    return { ...tulip, track: { ...tulip.track, roadOut: moved(tulip.track.roadOut) } };
+}
+
+/**
+ * A copy of `tulip` where the road `ref` is replaced by what `change` makes of it. With no road
+ * at the index `ref` gives, the copy has the same roads.
+ */
+function withRoadChanged(tulip: Tulip, ref: RoadRef, change: (road: Road) => Road): Tulip {
+  if (ref.kind === 'roadOut') {
+    return { ...tulip, track: { ...tulip.track, roadOut: change(tulip.track.roadOut) } };
   }
-  const { index } = ref.road;
-  return { ...tulip, roads: tulip.roads.map((road, i) => (i === index ? moved(road) : road)) };
+  const roads = tulip.roads.map((road, i) => (i === ref.index ? change(road) : road));
+  return { ...tulip, roads };
+}
+
+/** The index of the straight stretch between consecutive `points` nearest to `point`. */
+function nearestStretch(points: readonly CanvasPoint[], point: CanvasPoint): number {
+  let nearest = 0;
+  let nearestDistance = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const distance = distanceToStretch(point, points[i] ?? point, points[i + 1] ?? point);
+    if (distance < nearestDistance) {
+      nearest = i;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+/** How far `point` is from the straight stretch from `a` to `b`. */
+function distanceToStretch(point: CanvasPoint, a: CanvasPoint, b: CanvasPoint): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const squaredLength = dx * dx + dy * dy;
+  // Where along the stretch, from 0 at `a` to 1 at `b`, is the point nearest to `point`.
+  const along =
+    squaredLength === 0
+      ? 0
+      : Math.min(Math.max(((point.x - a.x) * dx + (point.y - a.y) * dy) / squaredLength, 0), 1);
+  return Math.hypot(point.x - (a.x + along * dx), point.y - (a.y + along * dy));
 }
 
 /**

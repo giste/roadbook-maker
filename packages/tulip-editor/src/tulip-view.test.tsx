@@ -6,7 +6,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import Konva from 'konva';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { withRoadMoved, withRoadOutEnd } from './tulip-edits';
+import { withHandleAt, withRoadMoved, withRoadOutEnd } from './tulip-edits';
 import { TulipView } from './tulip-view';
 
 // Konva draws on a real canvas in jsdom, thanks to @napi-rs/canvas, so the tests look at the
@@ -302,6 +302,63 @@ describe('TulipView', () => {
       });
 
       expect(onChange).toHaveBeenCalledWith(withRoadMoved(tulip, 0, 'end', { x: 40, y: 45 }));
+    });
+  });
+
+  describe('adding a handle', () => {
+    const tulip: Tulip = { ...defaultTulip(0), roads: [SIDE_ROAD] };
+
+    /** Double-taps `road` at (70, 85) in canvas units, on a stage 200 pixels wide (scale 1). */
+    function doubleTap(road: Konva.Line | undefined) {
+      renderedStage().setPointersPositions(
+        new MouseEvent('dblclick', { clientX: 70, clientY: 85 }),
+      );
+      road?.fire('dblclick');
+    }
+
+    it('adds one where the selected road is double-tapped', () => {
+      const onChange = vi.fn();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+          onChange={onChange}
+        />,
+      );
+
+      doubleTap(renderedRoads()[0]);
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        withHandleAt(tulip, { kind: 'road', index: 0 }, { x: 70, y: 85 }),
+      );
+    });
+
+    it('adds none to a road that is not selected, or without onChange', () => {
+      const onChange = vi.fn();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'roadOut' }}
+          onChange={onChange}
+        />,
+      );
+      doubleTap(renderedRoads()[0]);
+      cleanup();
+      render(
+        <TulipView
+          tulip={tulip}
+          width={200}
+          colors={COLORS}
+          selectedRoad={{ kind: 'road', index: 0 }}
+        />,
+      );
+      doubleTap(renderedRoads()[0]);
+
+      expect(onChange).not.toHaveBeenCalled();
     });
   });
 });

@@ -303,6 +303,29 @@ describe('RoadShape with two edges', () => {
     // Across a road coming in going up and a little left, the bar is nearly level.
     expect(Math.abs(y2 - y1)).toBeLessThan(Math.abs(x2 - x1) / 4);
   });
+
+  it('tells where it is double-tapped, in canvas units, listening only for that', () => {
+    const onDoubleTap = vi.fn();
+    const line = renderLine(
+      <RoadShape
+        road={ROAD}
+        color="#111111"
+        secondaryColor="#888888"
+        endMark="none"
+        scale={2}
+        onDoubleTap={onDoubleTap}
+      />,
+    );
+    const stage = Konva.stages.at(-1);
+
+    // At (140, 170) in pixels: (70, 85) in canvas units, on a stage scaled by 2.
+    stage?.setPointersPositions(new MouseEvent('dblclick', { clientX: 140, clientY: 170 }));
+    line.fire('dblclick');
+    line.fire('dbltap');
+
+    expect(line.listening()).toBe(true);
+    expect(onDoubleTap.mock.calls).toEqual([[{ x: 70, y: 85 }], [{ x: 70, y: 85 }]]);
+  });
 });
 
 describe('RoadHalo', () => {

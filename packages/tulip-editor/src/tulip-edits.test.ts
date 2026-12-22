@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import { defaultTulip, type Tulip } from '@roadbook-maker/core';
+import { defaultTulip, type Road, type Tulip } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  withHandleAt,
   withHandleMoved,
   withRoadAdded,
   withRoadEndMoved,
@@ -216,5 +217,51 @@ describe('withRoadPointMoved', () => {
     expect(withRoadPointMoved(tulip, { road, handle: 0 }, { x: 70, y: 60 })).toEqual(
       withHandleMoved(tulip, { road, handle: 0 }, { x: 70, y: 60 }),
     );
+  });
+});
+
+describe('withHandleAt', () => {
+  // The junction is at (100, 85) of the canvas.
+  const straight: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
+  const tulip: Tulip = { ...defaultTulip(0), roads: [straight] };
+  const road = { kind: 'road', index: 0 } as const;
+
+  it('adds a handle where the road was double-tapped, relative to the junction', () => {
+    const after = withHandleAt(tulip, road, { x: 70.4, y: 87.6 });
+
+    expect(after.roads[0]?.handles).toEqual([{ x: -30, y: 3 }]);
+  });
+
+  it('puts it in the nearest stretch, so the road keeps its points in order', () => {
+    // Stretches: junction → (-40, 0) → (-40, -40) → end (0, -40).
+    const curved: Road = {
+      end: { x: 0, y: -40 },
+      type: 'track',
+      handles: [
+        { x: -40, y: 0 },
+        { x: -40, y: -40 },
+      ],
+    };
+
+    // Near the middle stretch, at (-42, -20) from the junction.
+    const after = withHandleAt({ ...tulip, roads: [curved] }, road, { x: 58, y: 65 });
+
+    expect(after.roads[0]?.handles).toEqual([
+      { x: -40, y: 0 },
+      { x: -42, y: -20 },
+      { x: -40, y: -40 },
+    ]);
+  });
+
+  it('adds a handle to the way out', () => {
+    // The default way out goes straight up from the junction.
+    const after = withHandleAt(tulip, { kind: 'roadOut' }, { x: 102, y: 60 });
+
+    expect(after.track.roadOut.handles).toEqual([{ x: 2, y: -25 }]);
+    expect(after.roads).toBe(tulip.roads);
+  });
+
+  it('changes no road when there is none at the index', () => {
+    expect(withHandleAt(tulip, { kind: 'road', index: 3 }, { x: 70, y: 85 })).toEqual(tulip);
   });
 });
