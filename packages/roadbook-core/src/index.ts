@@ -66,6 +66,7 @@ export {
   type Track,
   TULIP_CANVAS,
   type Tulip,
+  wholeCanvasPoint,
 } from './domain/tulip';
 export { addRoad } from './domain/add-road';
 export { defaultTulip } from './domain/default-tulip';

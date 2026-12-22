@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import { exitPoint } from './default-tulip';
-import type { CanvasPoint, Road, RoadType, Tulip } from './tulip';
+import { type CanvasPoint, type Road, type RoadType, type Tulip, wholeCanvasPoint } from './tulip';
 
 /**
  * The directions a new road may take, in the order they are tried, in degrees as the rider sees
@@ -25,8 +25,11 @@ const TAKEN_WITHIN = 22.5;
  * whole canvas units.
  */
 export function addRoad(tulip: Tulip, type: RoadType): Tulip {
-  const end = exitPoint(newRoadDirection(tulip));
-  const road: Road = { end: { x: wholeUnits(end.x), y: wholeUnits(end.y) }, type, handles: [] };
+  const road: Road = {
+    end: wholeCanvasPoint(exitPoint(newRoadDirection(tulip))),
+    type,
+    handles: [],
+  };
   return { ...tulip, roads: [...tulip.roads, road] };
 }
 
@@ -61,9 +64,4 @@ function directionOf({ x, y }: CanvasPoint): number | undefined {
 function angleBetween(a: number, b: number): number {
   const difference = Math.abs(a - b) % 360;
   return difference > 180 ? 360 - difference : difference;
-}
-
-/** `value` rounded to a whole number, never `-0`. */
-function wholeUnits(value: number): number {
-  return Math.round(value) || 0;
 }

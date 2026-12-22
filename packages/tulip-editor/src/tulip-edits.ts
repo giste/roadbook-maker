@@ -7,6 +7,7 @@ import {
   type RoadRef,
   TULIP_CANVAS,
   type Tulip,
+  wholeCanvasPoint,
 } from '@roadbook-maker/core';
 
 /** One of the two ends of a road: where it starts or where it ends. */
@@ -67,15 +68,9 @@ export function withRoadMoved(
 
 /**
  * A point of the canvas, measured from its top-left corner, as a point of a road: relative to
- * the junction, and rounded to whole units. A tulip is a sketch, and whole numbers keep the
- * saved file short.
+ * the junction, in whole units (core's `wholeCanvasPoint`).
  */
 function fromJunction(point: CanvasPoint): CanvasPoint {
   const { junction } = TULIP_CANVAS;
-  return { x: wholeUnits(point.x - junction.x), y: wholeUnits(point.y - junction.y) };
-}
-
-/** `value` rounded to a whole number, never `-0` (which `Math.round` gives for -0.4). */
-function wholeUnits(value: number): number {
-  return Math.round(value) || 0;
+  return wholeCanvasPoint({ x: point.x - junction.x, y: point.y - junction.y });
 }

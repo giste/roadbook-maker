@@ -67,6 +67,14 @@ export interface Tulip {
 }
 
 /**
+ * `point` in whole canvas units, as a tulip keeps its points: a tulip is a sketch, and whole
+ * numbers keep the saved file short. Never gives `-0`, which `Math.round` gives for -0.4.
+ */
+export function wholeCanvasPoint(point: CanvasPoint): CanvasPoint {
+  return { x: Math.round(point.x) || 0, y: Math.round(point.y) || 0 };
+}
+
+/**
  * A road of a tulip that the user can select and change: its way out, or the road at `index` of
  * its other roads (`Tulip.roads`). The `kind` tells them apart (a discriminated union).
  */

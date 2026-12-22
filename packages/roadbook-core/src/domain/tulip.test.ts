@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { defaultTulip } from './default-tulip';
-import { removeRoad, type Road, setRoadType, type Tulip } from './tulip';
+import { removeRoad, type Road, setRoadType, type Tulip, wholeCanvasPoint } from './tulip';
 
 const LEFT: Road = { end: { x: -60, y: 0 }, type: 'track', handles: [] };
 const RIGHT: Road = {
@@ -59,5 +59,18 @@ describe('setRoadType', () => {
 
   it('changes no road when there is none at the index', () => {
     expect(setRoadType(TULIP, { kind: 'road', index: 2 }, 'track').roads).toEqual([LEFT, RIGHT]);
+  });
+});
+
+describe('wholeCanvasPoint', () => {
+  it('rounds a point to whole canvas units', () => {
+    expect(wholeCanvasPoint({ x: 40.4, y: -39.6 })).toEqual({ x: 40, y: -40 });
+  });
+
+  it('never gives -0', () => {
+    const point = wholeCanvasPoint({ x: -0.4, y: -0.2 });
+
+    expect(Object.is(point.x, 0)).toBe(true);
+    expect(Object.is(point.y, 0)).toBe(true);
   });
 });
