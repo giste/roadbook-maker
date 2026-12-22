@@ -49,7 +49,21 @@ describe('parseRoadbookJson', () => {
     expect(parseRoadbookJson(serializeRoute(EMPTY_ROUTE))).toEqual(ok(EMPTY_ROUTE));
   });
 
-  it('ignores the waypoint list and its distances', () => {
+  it('reads the tulip the user drew, with a road that starts apart and one that bends', () => {
+    const parsed = parseRoadbookJson(JSON.stringify(fixture));
+    if (!parsed.ok) throw new Error('The fixture does not parse');
+
+    expect(parsed.value.controlPoints[1]?.waypoint?.tulip).toEqual({
+      track: {
+        roadIn: { end: { x: 0, y: 35 }, type: 'track', handles: [] },
+        roadOut: { end: { x: 40, y: -50 }, type: 'tarmacRoad', handles: [{ x: 5, y: -30 }] },
+      },
+      roads: [{ start: { x: -5, y: 3 }, end: { x: -60, y: 0 }, type: 'smallTrack', handles: [] }],
+    });
+    expect(parsed.value.controlPoints[0]?.waypoint).not.toHaveProperty('tulip');
+  });
+
+  it('ignores the waypoint list, its distances and its tulips', () => {
     const text = JSON.stringify({ ...fixture, waypoints: [] });
 
     expect(parseRoadbookJson(text)).toEqual(ok(ROUTED_ROUTE));

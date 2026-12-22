@@ -8,12 +8,20 @@ import { controlPointId } from '../domain/control-point';
 import { EMPTY_ROUTE, type Route } from '../domain/route';
 import { createWaypoint, waypointId } from '../domain/waypoint';
 import { at, ROUTED_ROUTE } from './fixture-routes';
+import type { RoadbookFileV1 } from './roadbook-file-v1';
 import { serializeRoute } from './serialize-roadbook';
 import { isRoadbookFileV1 } from './validate-roadbook-file';
 
 /** The parsed JSON of the route's file. */
 function saved(route: Route): unknown {
   return JSON.parse(serializeRoute(route));
+}
+
+/** The route's file, checked against the schema, so the test can read its fields. */
+function savedFile(route: Route): RoadbookFileV1 {
+  const file = saved(route);
+  if (!isRoadbookFileV1(file)) throw new Error('The schema rejects the saved file');
+  return file;
 }
 
 describe('serializeRoute', () => {
@@ -71,6 +79,45 @@ describe('serializeRoute', () => {
       ],
     });
     expect(isRoadbookFileV1(file)).toBe(true);
+  });
+
+  it('saves the tulip the user drew with their waypoint, and only theirs', () => {
+    const file = savedFile(ROUTED_ROUTE);
+    const [a, b] = file.route.controlPoints;
+
+    // B's waypoint has a drawn tulip; A's has the default one, which is not saved there.
+    expect(b?.waypoint?.tulip).toEqual({
+      track: {
+        roadIn: { end: [0, 35], type: 'track', handles: [] },
+        roadOut: { end: [40, -50], type: 'tarmacRoad', handles: [[5, -30]] },
+      },
+      roads: [{ start: [-5, 3], end: [-60, 0], type: 'smallTrack', handles: [] }],
+    });
+    expect(a?.waypoint).not.toHaveProperty('tulip');
+  });
+
+  it('saves the tulip to draw for each waypoint: the drawn one, or the default one', () => {
+    const file = savedFile(ROUTED_ROUTE);
+
+    // Waypoint 3 is B, with its drawn tulip; the start goes straight on.
+    expect(file.waypoints[2]?.tulip).toEqual(file.route.controlPoints[1]?.waypoint?.tulip);
+    expect(file.waypoints[0]?.tulip).toEqual({
+      track: {
+        roadIn: { end: [0, 35], type: 'track', handles: [] },
+        roadOut: { end: [0, -60], type: 'track', handles: [] },
+      },
+      roads: [],
+    });
+  });
+
+  it('saves no tulip to draw while the turn is unknown', () => {
+    const route: Route = {
+      ...ROUTED_ROUTE,
+      segments: [{ line: null, keptWaypoints: [] }, ...ROUTED_ROUTE.segments.slice(1)],
+    };
+
+    // Waypoint 2 is next to the segment that needs routing, so its turn is unknown.
+    expect(savedFile(route).waypoints[1]?.tulip).toBeNull();
   });
 
   it('saves a control point without a waypoint without the field', () => {

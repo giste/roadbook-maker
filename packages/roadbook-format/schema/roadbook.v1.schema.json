@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/giste/roadbook-maker/schema/roadbook.v1.schema.json",
   "title": "Roadbook, format version 1",
-  "description": "A roadbook written by Roadbook Maker. Distances are in metres, positions are [longitude, latitude] in degrees (WGS 84), with an optional elevation in metres.",
+  "description": "A roadbook written by Roadbook Maker. Distances are in metres, positions are [longitude, latitude] in degrees (WGS 84), with an optional elevation in metres. Tulips are drawn on a canvas 200 units wide and 135 high, whose junction is at (100, 85) from its top-left corner.",
   "type": "object",
   "required": ["version", "route", "waypoints"],
   "additionalProperties": false,
@@ -54,6 +54,72 @@
         "automatic": {
           "description": "True when the editor added it, at an end of the route.",
           "type": "boolean"
+        },
+        "tulip": {
+          "$ref": "#/$defs/tulip",
+          "description": "The tulip the user drew. Absent while they have not drawn one: the editor then shows a default tulip made from the waypoint's turn (see waypointEntry.tulip)."
+        }
+      }
+    },
+    "canvasPoint": {
+      "description": "A point of a tulip's canvas: [x, y] in whole canvas units, relative to the junction. As on a screen, x grows to the right and y grows downwards.",
+      "type": "array",
+      "prefixItems": [{ "type": "integer" }, { "type": "integer" }],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "roadType": {
+      "description": "The kind of a road, which decides how it is drawn, from the least to the most important: a low visibility track (thin, dashed), off track (thin, dotted), a small track (thin), a track, a tarmac road (two edges) and a dual carriageway (two edges and a centre line).",
+      "enum": [
+        "lowVisibilityTrack",
+        "offTrack",
+        "smallTrack",
+        "track",
+        "tarmacRoad",
+        "dualCarriageway"
+      ]
+    },
+    "road": {
+      "description": "A road of a tulip: a line from start to end, or a smooth curve through its handles when it has some.",
+      "type": "object",
+      "required": ["end", "type", "handles"],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/canvasPoint",
+          "description": "Where the road starts. Absent: at the junction, as most roads do."
+        },
+        "end": { "$ref": "#/$defs/canvasPoint", "description": "Where the road ends." },
+        "type": { "$ref": "#/$defs/roadType" },
+        "handles": {
+          "description": "The points the road passes through between start and end, in order. Empty for a straight road.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/canvasPoint" }
+        }
+      }
+    },
+    "tulip": {
+      "description": "The diagram of a waypoint: the track the rider follows through the junction, drawn on top, and the other roads at the junction.",
+      "type": "object",
+      "required": ["track", "roads"],
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "type": "object",
+          "required": ["roadIn", "roadOut"],
+          "additionalProperties": false,
+          "properties": {
+            "roadIn": { "$ref": "#/$defs/road", "description": "The road the rider arrives on." },
+            "roadOut": {
+              "$ref": "#/$defs/road",
+              "description": "The road the rider leaves on. It starts at the junction."
+            }
+          }
+        },
+        "roads": {
+          "description": "The other roads at the junction, in drawing order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/road" }
         }
       }
     },
@@ -141,7 +207,7 @@
     },
     "waypointEntry": {
       "type": "object",
-      "required": ["number", "id", "position", "total", "fromPrevious"],
+      "required": ["number", "id", "position", "total", "fromPrevious", "tulip"],
       "additionalProperties": false,
       "properties": {
         "number": {
@@ -158,6 +224,10 @@
         "fromPrevious": {
           "$ref": "#/$defs/distance",
           "description": "The distance from the previous waypoint (0 for the first one), rounded down to tens of metres."
+        },
+        "tulip": {
+          "description": "The tulip to draw: the one the user drew, or the default one made from the waypoint's turn. Null when the turn is unknown because a segment next to it is not routed yet.",
+          "oneOf": [{ "$ref": "#/$defs/tulip" }, { "type": "null" }]
         }
       }
     }

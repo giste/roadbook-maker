@@ -17,7 +17,29 @@
         "waypoint": {
           "id": "606190f1-7436-4f1c-9b4f-c086ba0a4de7",
           "status": "needsReview",
-          "automatic": false
+          "automatic": false,
+          "tulip": {
+            "track": {
+              "roadIn": {
+                "end": [0, 35],
+                "type": "track",
+                "handles": []
+              },
+              "roadOut": {
+                "end": [40, -50],
+                "type": "tarmacRoad",
+                "handles": [[5, -30]]
+              }
+            },
+            "roads": [
+              {
+                "start": [-5, 3],
+                "end": [-60, 0],
+                "type": "smallTrack",
+                "handles": []
+              }
+            ]
+          }
         }
       },
       {
@@ -76,35 +98,117 @@
       "id": "2f799d2b-c61d-4576-9a96-1c1769840988",
       "position": [-2.13, 40.07],
       "total": 0,
-      "fromPrevious": 0
+      "fromPrevious": 0,
+      "tulip": {
+        "track": {
+          "roadIn": {
+            "end": [0, 35],
+            "type": "track",
+            "handles": []
+          },
+          "roadOut": {
+            "end": [0, -60],
+            "type": "track",
+            "handles": []
+          }
+        },
+        "roads": []
+      }
     },
     {
       "number": 2,
       "id": "6c0ef176-ce5a-4a6d-bf27-84848c92215a",
       "position": [-2.1254, 40.0731],
       "total": 520,
-      "fromPrevious": 520
+      "fromPrevious": 520,
+      "tulip": {
+        "track": {
+          "roadIn": {
+            "end": [0, 35],
+            "type": "track",
+            "handles": []
+          },
+          "roadOut": {
+            "end": [9, -59],
+            "type": "track",
+            "handles": []
+          }
+        },
+        "roads": []
+      }
     },
     {
       "number": 3,
       "id": "606190f1-7436-4f1c-9b4f-c086ba0a4de7",
       "position": [-2.1227, 40.0745],
       "total": 790,
-      "fromPrevious": 270
+      "fromPrevious": 270,
+      "tulip": {
+        "track": {
+          "roadIn": {
+            "end": [0, 35],
+            "type": "track",
+            "handles": []
+          },
+          "roadOut": {
+            "end": [40, -50],
+            "type": "tarmacRoad",
+            "handles": [[5, -30]]
+          }
+        },
+        "roads": [
+          {
+            "start": [-5, 3],
+            "end": [-60, 0],
+            "type": "smallTrack",
+            "handles": []
+          }
+        ]
+      }
     },
     {
       "number": 4,
       "id": "6ae9a751-9e63-402e-a203-8f8392766dd4",
       "position": [-2.1198, 40.0761],
       "total": 1100,
-      "fromPrevious": 310
+      "fromPrevious": 310,
+      "tulip": {
+        "track": {
+          "roadIn": {
+            "end": [0, 35],
+            "type": "track",
+            "handles": []
+          },
+          "roadOut": {
+            "end": [12, -59],
+            "type": "track",
+            "handles": []
+          }
+        },
+        "roads": []
+      }
     },
     {
       "number": 5,
       "id": "fa2d2d43-6d3a-4d7e-885c-c8240e0ab68d",
       "position": [-2.1166, 40.0772],
       "total": 1400,
-      "fromPrevious": 300
+      "fromPrevious": 300,
+      "tulip": {
+        "track": {
+          "roadIn": {
+            "end": [0, 35],
+            "type": "track",
+            "handles": []
+          },
+          "roadOut": {
+            "end": [0, -60],
+            "type": "track",
+            "handles": []
+          }
+        },
+        "roads": []
+      }
     }
   ]
 }

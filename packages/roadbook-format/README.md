@@ -5,7 +5,7 @@ The roadbook JSON format: the versioned contract between Roadbook Maker, which w
 ## Responsibility
 
 - **The JSON Schema** of each format version, in `schema/` (draft 2020-12): `roadbook.v1.schema.json`.
-- **Example files** (fixtures) that are valid for their schema, in `fixtures/`, for the tests of both apps: `routed-v1.json`, a fully routed roadbook with a waypoint of each status.
+- **Example files** (fixtures) that are valid for their schema, in `fixtures/`, for the tests of both apps: `routed-v1.json`, a fully routed roadbook with a waypoint of each status and a tulip drawn by the user.
 - **The [changelog](CHANGELOG.md)** of the format.
 - Later: the catalogue of item types and icons shared with the Android app.
 
