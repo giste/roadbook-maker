@@ -194,4 +194,64 @@ describe('useTulipEditing', () => {
 
     expect(result.current.selectedRoadType).toBe('track');
   });
+
+  it('adds a handle to the selected road, in the middle of its longest stretch', () => {
+    const { result, storedRoads } = renderEditing();
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 0 });
+    });
+
+    act(() => {
+      result.current.addHandleToSelectedRoad();
+    });
+
+    expect(storedRoads()?.[0]?.handles).toEqual([{ x: -30, y: 0 }]);
+    expect(result.current.selectedHandle).toBeNull();
+  });
+
+  it('adds no handle with no road selected', () => {
+    const { result, storedRoads } = renderEditing();
+
+    act(() => {
+      result.current.addHandleToSelectedRoad();
+    });
+
+    expect(storedRoads()).toEqual([LEFT, RIGHT]);
+  });
+
+  it('removes the selected handle, and then selects none', () => {
+    const { result, storedRoads } = renderEditing();
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 1 });
+    });
+    act(() => {
+      result.current.addHandleToSelectedRoad();
+    });
+    act(() => {
+      result.current.selectHandle(0);
+    });
+
+    act(() => {
+      result.current.removeSelectedHandle();
+    });
+
+    expect(storedRoads()?.[1]?.handles).toEqual([]);
+    expect(result.current.selectedHandle).toBeNull();
+  });
+
+  it('removes no handle with none selected', () => {
+    const { result, storedRoads } = renderEditing();
+    act(() => {
+      result.current.selectRoad({ kind: 'road', index: 0 });
+    });
+    act(() => {
+      result.current.addHandleToSelectedRoad();
+    });
+
+    act(() => {
+      result.current.removeSelectedHandle();
+    });
+
+    expect(storedRoads()?.[0]?.handles).toHaveLength(1);
+  });
 });

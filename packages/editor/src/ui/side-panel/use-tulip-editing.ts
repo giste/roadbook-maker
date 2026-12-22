@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Giste
 
 import {
+  addHandle,
   addRoad,
+  removeHandle,
   removeRoad,
   type RoadType,
   setRoadType,
@@ -39,6 +41,13 @@ export interface TulipEditing {
    * (see core's `addRoad`). The road added is not selected, so the next type adds another.
    */
   readonly applyRoadType: (type: RoadType) => void;
+  /**
+   * Adds a handle to the selected road, in the middle of its longest stretch (see core's
+   * `addHandle`). No handle is selected then, since the indices may change.
+   */
+  readonly addHandleToSelectedRoad: () => void;
+  /** Removes the selected handle of the selected road; then none is selected. */
+  readonly removeSelectedHandle: () => void;
 }
 
 /**
@@ -68,6 +77,12 @@ export function useTulipEditing(
         ? tulip.track.roadOut
         : tulip.roads[selectedRoad.index];
 
+  /** Saves what `change` makes of the edited tulip; nothing, with no tulip to edit. */
+  const editTulip = (change: (tulip: Tulip) => Tulip) => {
+    if (edited === undefined || tulip === undefined) return;
+    setWaypointTulip(edited.waypoint.id, change(tulip));
+  };
+
   return {
     tulipEditable: edited !== undefined,
     selectedRoad,
@@ -79,17 +94,25 @@ export function useTulipEditing(
       setWaypointTulip(waypoint.waypoint.id, tulip);
     },
     removeSelectedRoad: () => {
-      if (edited?.turn === undefined || selectedRoad?.kind !== 'road') return;
-      const tulip = tulipOf(edited.waypoint, edited.turn);
-      setWaypointTulip(edited.waypoint.id, removeRoad(tulip, selectedRoad.index));
+      if (selectedRoad?.kind !== 'road') return;
+      const { index } = selectedRoad;
+      editTulip((current) => removeRoad(current, index));
       selectRoad(null);
     },
     applyRoadType: (type) => {
-      if (edited?.turn === undefined) return;
-      const tulip = tulipOf(edited.waypoint, edited.turn);
-      const changed =
-        selectedRoad === null ? addRoad(tulip, type) : setRoadType(tulip, selectedRoad, type);
-      setWaypointTulip(edited.waypoint.id, changed);
+      editTulip((current) =>
+        selectedRoad === null ? addRoad(current, type) : setRoadType(current, selectedRoad, type),
+      );
+    },
+    addHandleToSelectedRoad: () => {
+      if (selectedRoad === null) return;
+      editTulip((current) => addHandle(current, selectedRoad));
+      selectHandle(null);
+    },
+    removeSelectedHandle: () => {
+      if (selectedRoad === null || selectedHandle === null) return;
+      editTulip((current) => removeHandle(current, selectedRoad, selectedHandle));
+      selectHandle(null);
     },
   };
 }
