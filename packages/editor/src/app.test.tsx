@@ -2,7 +2,16 @@
 // Copyright (C) 2026 Giste
 
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { err, geoPoint, type GeoPoint, ok, serializeRoute } from '@roadbook-maker/core';
+import {
+  defaultTulip,
+  err,
+  geoPoint,
+  type GeoPoint,
+  ok,
+  serializeRoute,
+  waypointDetails,
+} from '@roadbook-maker/core';
+import Konva from 'konva';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from './app';
@@ -554,7 +563,7 @@ describe('App', () => {
    */
   async function renderRoutedWithOnePoint(suggestedWaypoints: number[] = []) {
     vi.useFakeTimers();
-    const { routingServices } = renderWithProviders(<App />, {
+    const { routingServices, routeStore } = renderWithProviders(<App />, {
       apiKeyStorage: new FakeApiKeyStorage({ openRouteService: 'the-key' }),
     });
     const map = FakeMapLibreMap.instances[0];
@@ -599,7 +608,7 @@ describe('App', () => {
           features: { properties: { selected: boolean; emphasized: boolean; variant: string } }[];
         }
       ).features.map((feature) => feature.properties);
-    return { map, routingServices, pointProperties };
+    return { map, routingServices, routeStore, pointProperties };
   }
 
   it('selects a calculated point when it is clicked, and clears it on a second click', async () => {
@@ -903,6 +912,37 @@ describe('App', () => {
 
       expect(finish).toHaveAttribute('aria-selected', 'true');
       expect(selectedFlags()).toEqual([false, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes the road selected in the tulip of the selected waypoint', async () => {
+    try {
+      const { routeStore } = await renderRoutedWithOnePoint();
+      // The finish gets a tulip with one more road, to the left of the junction.
+      const finish = waypointDetails(routeStore.getState().route)[1];
+      if (finish?.turn === undefined) throw new Error('The finish has no turn');
+      const sideRoad = { end: { x: -60, y: 0 }, type: 'track' as const, handles: [] };
+      act(() => {
+        routeStore.getState().setWaypointTulip(finish.waypoint.id, {
+          ...defaultTulip(finish.turn ?? 0),
+          roads: [sideRoad],
+        });
+      });
+      const remove = screen.getByRole('button', { name: 'Remove road' });
+      expect(remove).toHaveAttribute('aria-disabled', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select waypoint 2' }));
+      // The finish's tulip is the last stage. Its lines: the junction mark, the way out's halo
+      // (selected at first), then the side road.
+      act(() => {
+        Konva.stages.at(-1)?.find<Konva.Line>('Line')[2]?.fire('click');
+      });
+      fireEvent.click(remove);
+
+      expect(waypointDetails(routeStore.getState().route)[1]?.waypoint.tulip?.roads).toEqual([]);
+      expect(remove).toHaveAttribute('aria-disabled', 'true');
     } finally {
       vi.useRealTimers();
     }

@@ -5,7 +5,13 @@ import './app.css';
 
 import { AppShell, Box, ScrollArea, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import { type Route, type WaypointDetails, waypointDetails } from '@roadbook-maker/core';
+import {
+  removeRoad,
+  type Route,
+  tulipOf,
+  type WaypointDetails,
+  waypointDetails,
+} from '@roadbook-maker/core';
 import type { LngLatBoundsLike } from 'maplibre-gl';
 import { useMemo, useState } from 'react';
 
@@ -24,7 +30,9 @@ import { usePointRemoval } from './ui/route/use-point-removal';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { Roadbook } from './ui/side-panel/roadbook';
 import { SidePanel } from './ui/side-panel/side-panel';
+import { TulipControls } from './ui/side-panel/tulip-controls';
 import { useSelectedRoad } from './ui/side-panel/use-selected-road';
+import { isSelected } from './ui/selection';
 import { useRouteSelection } from './ui/use-route-selection';
 
 /**
@@ -112,6 +120,18 @@ export function App() {
   // are shown in alerts over the map.
   const routingFailures = useSegmentRouting(route, applyRouting);
   const waypoints = useMemo(() => waypointDetails(route), [route]);
+  // The selected waypoint, while its tulip can be edited: its turn is known.
+  const editedWaypoint = waypoints.find(
+    (entry) => isSelected(selection, entry.at, entry.position) && entry.turn !== undefined,
+  );
+
+  // Removes the selected road from the edited tulip; then no road is selected.
+  function removeSelectedRoad() {
+    if (editedWaypoint?.turn === undefined || selectedRoad?.kind !== 'road') return;
+    const tulip = tulipOf(editedWaypoint.waypoint, editedWaypoint.turn);
+    setWaypointTulip(editedWaypoint.waypoint.id, removeRoad(tulip, selectedRoad.index));
+    selectRoad(null);
+  }
 
   function removeSelected() {
     if (selectedAt === undefined) return;
@@ -187,6 +207,15 @@ export function App() {
             onTulipChange={(waypoint, tulip) => {
               setWaypointTulip(waypoint.waypoint.id, tulip);
             }}
+          />
+        </AppShell.Section>
+        {/* The controls of the selected waypoint's tulip, under the roadbook, always
+            visible while the roadbook scrolls. */}
+        <AppShell.Section mt="md">
+          <TulipControls
+            tulipEditable={editedWaypoint !== undefined}
+            selectedRoad={selectedRoad}
+            onRemoveRoad={removeSelectedRoad}
           />
         </AppShell.Section>
       </AppShell.Navbar>
