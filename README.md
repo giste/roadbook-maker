@@ -11,7 +11,7 @@ No account, no backend: your roadbooks are files on your computer. Services that
 
 ## Status
 
-Early development. You can draw a route that follows roads, adjust its line by hand, mark waypoints on it or accept those proposed at its turns, and see the roadbook beside the map, laid out as Roadbook Navigator's: a header with the route's start, end and length, and a row per waypoint with its distances and its tulip, drawn from its turn. Waypoints within a distance you choose in the settings from the previous one are highlighted. You can show a waypoint on the map turned the way the route arrives at it, and save the roadbook as a JSON file to open it again later. Editing the tulips comes next.
+Early development. You can draw a route that follows roads, adjust its line by hand, mark waypoints on it or accept those proposed at its turns, and see the roadbook beside the map, laid out as Roadbook Navigator's: a header with the route's start, end and length, and a row per waypoint with its distances and its tulip, drawn from its turn. Waypoints within a distance you choose in the settings from the previous one are highlighted. You can show a waypoint on the map turned the way the route arrives at it, and edit the selected waypoint's tulip in its row: move its way out, add other roads of each type, and bend them through points of their own. Save the roadbook as a JSON file, tulips included, to open it again later. Notes, texts and icons come next.
 
 ## Roadmap
 
@@ -35,7 +35,7 @@ After the MVP:
 - [x] **10.** Turn at each waypoint: the angle of the way out relative to the way in, shown in the waypoint list. The tulips will be drawn from it, with the way in always from the bottom.
 - [x] **11.** Edit the points of a calculated route, for example to add a roundabout the road data lacks: double-click the line to insert a point, drag a point to move it, delete it from the side panel. Moving a control point next to an edited segment asks before calculating it again, because that discards the edits.
 - [x] **12.** Show a waypoint on the map from the list: a click centres the map on it and turns it so the way in comes from the bottom, keeping the zoom; a double-click also zooms in, to see how to draw its tulip.
-- [ ] **13.** Tulip editor: each waypoint shows its tulip in the side panel, drawn from its turn with the way in from the bottom, until the user edits it; the edited tulip is saved in the roadbook. Done so far: the roadbook in the side panel, as Roadbook Navigator's, with its header, distances and default tulips, and the short distance setting.
+- [ ] **13.** Tulip editor: each waypoint shows its tulip in the side panel, drawn from its turn with the way in from the bottom, until the user edits it; the edited tulip is saved in the roadbook. Done so far: the roadbook in the side panel, as Roadbook Navigator's, with its header, distances and default tulips, and the short distance setting; editing the selected waypoint's tulip (its way out, other roads with Navigator's road types, and curves through bend points), saved in the file. Next: notes, with texts and then icons.
 
 Later: satellite base maps, PDF and GPX export, offline use (PWA).
 
