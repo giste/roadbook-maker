@@ -8,7 +8,7 @@ import { Circle, Group, Layer, Line, Stage } from 'react-konva';
 
 import { arrowHead } from './road-ends';
 import { roadPoints } from './road-points';
-import { type RoadEnd, withRoadMoved, withRoadOutEnd } from './tulip-edits';
+import { type RoadEndRef, type RoadRef, withRoadEndMoved } from './tulip-edits';
 
 /** Width of a road, in canvas units: Roadbook Navigator's ordinary track. */
 const TRACK_WIDTH = 6;
@@ -51,30 +51,10 @@ export interface TulipColors {
   readonly track: string;
 }
 
-/**
- * A road of a tulip that the user can select: its way out, or the road at `index` of its other
- * roads. The `kind` tells them apart (a discriminated union).
- */
-export type RoadRef =
-  { readonly kind: 'roadOut' } | { readonly kind: 'road'; readonly index: number };
-
-/** A grab point: one end of a road. The way out has only its end. */
-interface GrabTarget {
-  readonly road: RoadRef;
-  readonly end: RoadEnd;
-}
-
-/** The grab point the user is dragging, and where it is now, in canvas units. */
+/** The end of a road the user is dragging, and where it is now, in canvas units. */
 interface Dragging {
-  readonly target: GrabTarget;
+  readonly target: RoadEndRef;
   readonly point: CanvasPoint;
-}
-
-/** A copy of `tulip` where the grab point `target` is at `point`, in canvas units. */
-function withGrabMoved(tulip: Tulip, { road, end }: GrabTarget, point: CanvasPoint): Tulip {
-  return road.kind === 'roadOut'
-    ? withRoadOutEnd(tulip, point)
-    : withRoadMoved(tulip, road.index, end, point);
 }
 
 /** The point of the canvas where a road's point is, from the canvas's top-left corner. */
@@ -129,7 +109,8 @@ export function TulipView({
 }: TulipViewProps) {
   // The grab point the user is dragging, and where; null when they are not dragging.
   const [dragging, setDragging] = useState<Dragging | null>(null);
-  const shown = dragging === null ? tulip : withGrabMoved(tulip, dragging.target, dragging.point);
+  const shown =
+    dragging === null ? tulip : withRoadEndMoved(tulip, dragging.target, dragging.point);
 
   const scale = width / TULIP_CANVAS.width;
   const height = TULIP_CANVAS.height * scale;
@@ -177,7 +158,7 @@ export function TulipView({
   });
 
   /** The grab point `target`, at `point` of its road, relative to the junction. */
-  const grabPoint = (target: GrabTarget, point: CanvasPoint) => (
+  const grabPoint = (target: RoadEndRef, point: CanvasPoint) => (
     <GrabPoint
       key={target.end}
       position={onCanvas(point)}
@@ -190,7 +171,7 @@ export function TulipView({
       }}
       onDrop={(dropped) => {
         setDragging(null);
-        onChange?.(withGrabMoved(tulip, target, dropped));
+        onChange?.(withRoadEndMoved(tulip, target, dropped));
       }}
     />
   );

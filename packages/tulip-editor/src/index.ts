@@ -10,4 +10,5 @@
  * @packageDocumentation
  */
 
-export { type RoadRef, type TulipColors, TulipView, type TulipViewProps } from './tulip-view';
+export { type RoadRef } from './tulip-edits';
+export { type TulipColors, TulipView, type TulipViewProps } from './tulip-view';

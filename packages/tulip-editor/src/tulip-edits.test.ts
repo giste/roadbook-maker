@@ -4,7 +4,7 @@
 import { defaultTulip, type Tulip } from '@roadbook-maker/core';
 import { describe, expect, it } from 'vitest';
 
-import { withRoadAdded, withRoadMoved, withRoadOutEnd } from './tulip-edits';
+import { withRoadAdded, withRoadEndMoved, withRoadMoved, withRoadOutEnd } from './tulip-edits';
 
 describe('withRoadOutEnd', () => {
   it('moves the end of the way out, relative to the junction', () => {
@@ -91,5 +91,43 @@ describe('withRoadMoved', () => {
     const after = withRoadMoved(tulip, 2, 'end', { x: 40, y: 45 });
 
     expect(after.roads).toEqual(tulip.roads);
+  });
+});
+
+describe('withRoadEndMoved', () => {
+  const tulip: Tulip = {
+    ...defaultTulip(0),
+    roads: [{ end: { x: -60, y: 0 }, type: 'track', handles: [] }],
+  };
+
+  it('moves the end of the way out', () => {
+    const after = withRoadEndMoved(
+      tulip,
+      { road: { kind: 'roadOut' }, end: 'end' },
+      { x: 40, y: 45 },
+    );
+
+    expect(after).toEqual(withRoadOutEnd(tulip, { x: 40, y: 45 }));
+  });
+
+  it('moves only the end of the way out, which always starts at the junction', () => {
+    const after = withRoadEndMoved(
+      tulip,
+      { road: { kind: 'roadOut' }, end: 'start' },
+      { x: 40, y: 45 },
+    );
+
+    expect(after).toEqual(withRoadOutEnd(tulip, { x: 40, y: 45 }));
+  });
+
+  it('moves either end of another road', () => {
+    const road = { kind: 'road', index: 0 } as const;
+
+    expect(withRoadEndMoved(tulip, { road, end: 'start' }, { x: 90, y: 75 })).toEqual(
+      withRoadMoved(tulip, 0, 'start', { x: 90, y: 75 }),
+    );
+    expect(withRoadEndMoved(tulip, { road, end: 'end' }, { x: 40, y: 45 })).toEqual(
+      withRoadMoved(tulip, 0, 'end', { x: 40, y: 45 }),
+    );
   });
 });

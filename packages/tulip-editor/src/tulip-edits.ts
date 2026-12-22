@@ -7,6 +7,30 @@ import { type CanvasPoint, type Road, TULIP_CANVAS, type Tulip } from '@roadbook
 export type RoadEnd = 'start' | 'end';
 
 /**
+ * A road of a tulip that the user can select: its way out, or the road at `index` of its other
+ * roads. The `kind` tells them apart (a discriminated union).
+ */
+export type RoadRef =
+  { readonly kind: 'roadOut' } | { readonly kind: 'road'; readonly index: number };
+
+/** One end of a road of a tulip. */
+export interface RoadEndRef {
+  readonly road: RoadRef;
+  readonly end: RoadEnd;
+}
+
+/**
+ * A copy of `tulip` where the end `ref` of a road is at `point`, a point of the canvas as the
+ * pointer gives it. The way out always starts at the junction: only its end moves, whichever
+ * end `ref` names.
+ */
+export function withRoadEndMoved(tulip: Tulip, ref: RoadEndRef, point: CanvasPoint): Tulip {
+  return ref.road.kind === 'roadOut'
+    ? withRoadOutEnd(tulip, point)
+    : withRoadMoved(tulip, ref.road.index, ref.end, point);
+}
+
+/**
  * A copy of `tulip` whose way out ends at `point`, a point of the canvas, in canvas units from
  * its top-left corner, as the pointer gives it.
  */
