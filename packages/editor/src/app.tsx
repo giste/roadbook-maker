@@ -24,6 +24,8 @@ import { usePointRemoval } from './ui/route/use-point-removal';
 import { useSegmentRouting } from './ui/route/use-segment-routing';
 import { Roadbook } from './ui/side-panel/roadbook';
 import { SidePanel } from './ui/side-panel/side-panel';
+import { TulipControls } from './ui/side-panel/tulip-controls';
+import { useTulipEditing } from './ui/side-panel/use-tulip-editing';
 import { useRouteSelection } from './ui/use-route-selection';
 
 /**
@@ -77,7 +79,8 @@ function waypointFocus(
  * panel's roadbook selects its point too, and shows it on the map, turned so its way in comes
  * from the bottom; double-clicking it also zooms in. Escape clears the selection too. The side panel shows the
  * selected point; Delete (or Backspace) removes it, after asking if it is a waypoint the user
- * made or accepted, or if the route next to it has changes made by hand.
+ * made or accepted, or if the route next to it has changes made by hand. When something is
+ * selected in the waypoint's tulip, Delete removes that instead.
  */
 export function App() {
   // The roadbook highlights the waypoints no farther from the previous one than this setting.
@@ -108,8 +111,19 @@ export function App() {
   // are shown in alerts over the map.
   const routingFailures = useSegmentRouting(route, applyRouting);
   const waypoints = useMemo(() => waypointDetails(route), [route]);
+  // The selected waypoint's tulip: its selected road, and the user's changes to it.
+  const tulipEditing = useTulipEditing(waypoints, selection);
 
-  function removeSelected() {
+  /**
+   * Delete removes what is selected in the tulip, if anything is (see `removeSelected` of
+   * useTulipEditing): the way out, which cannot be removed, keeps the point too. With nothing
+   * selected in the tulip, it removes the selected point.
+   */
+  function handleDeleteKey() {
+    if (tulipEditing.selectedRoad !== null) {
+      tulipEditing.removeSelected();
+      return;
+    }
     if (selectedAt === undefined) return;
     removeOrAsk(selectedAt);
   }
@@ -118,8 +132,8 @@ export function App() {
   // Backspace too, because Mac keyboards label it "delete".
   useHotkeys([
     ['Escape', clearSelection],
-    ['Delete', removeSelected],
-    ['Backspace', removeSelected],
+    ['Delete', handleDeleteKey],
+    ['Backspace', handleDeleteKey],
   ]);
 
   // Picking a waypoint in the roadbook selects its point, as a click on the map does, and shows
@@ -178,6 +192,24 @@ export function App() {
             shortDistance={shortDistance}
             onSelect={handleWaypointSelect}
             onZoomIn={handleWaypointZoomIn}
+            selectedRoad={tulipEditing.selectedRoad}
+            onSelectRoad={tulipEditing.selectRoad}
+            selectedHandle={tulipEditing.selectedHandle}
+            onSelectHandle={tulipEditing.selectHandle}
+            onTulipChange={tulipEditing.changeTulip}
+          />
+        </AppShell.Section>
+        {/* The controls of the selected waypoint's tulip, under the roadbook, always
+            visible while the roadbook scrolls. */}
+        <AppShell.Section mt="md">
+          <TulipControls
+            tulipEditable={tulipEditing.tulipEditable}
+            selectedRoad={tulipEditing.selectedRoad}
+            selectedHandle={tulipEditing.selectedHandle}
+            selectedRoadType={tulipEditing.selectedRoadType}
+            onRoadType={tulipEditing.applyRoadType}
+            onAddPoint={tulipEditing.addHandleToSelectedRoad}
+            onRemove={tulipEditing.removeSelected}
           />
         </AppShell.Section>
       </AppShell.Navbar>

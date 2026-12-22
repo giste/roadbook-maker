@@ -151,5 +151,26 @@
       "cancel": "Cancelar",
       "confirm": "Abrir"
     }
+  },
+  "tulipControls": {
+    "removeRoad": "Quitar camino",
+    "selectWaypointFirst": "Selecciona antes un waypoint.",
+    "addBendPoint": "Añadir punto de curva",
+    "removeFromTulip": "Quitar de la tulipa",
+    "removeBendPoint": "Quitar punto de curva",
+    "selectRoadFirst": "Selecciona antes un camino.",
+    "selectSomethingFirst": "Selecciona antes un camino o un punto de curva.",
+    "trackCannotBeRemoved": "La entrada y la salida no se pueden quitar.",
+    "roadTypes": "Tipo de camino",
+    "roadType": {
+      "lowVisibilityTrack": "Camino poco visible",
+      "offTrack": "Campo a través",
+      "smallTrack": "Carretera estrecha / camino asfaltado",
+      "track": "Carretera",
+      "tarmacRoad": "Carretera principal",
+      "dualCarriageway": "Autovía / autopista"
+    },
+    "addRoad": "Añadir: {type}",
+    "changeRoad": "Cambiar a: {type}"
   }
 }

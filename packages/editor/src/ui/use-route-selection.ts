@@ -22,7 +22,10 @@ export interface RouteSelection {
   readonly selectedMarkerId: string | undefined;
   /** The map id of the calculated point drawn as selected. */
   readonly selectedPointId: string | undefined;
-  /** Selects `point`. */
+  /**
+   * Selects `point`. Selecting the point already selected changes nothing, so what depends on
+   * the selection, such as the road selected in its tulip, is kept.
+   */
   readonly select: (point: SelectedPoint) => void;
   /** Selects nothing. */
   readonly clearSelection: () => void;
@@ -45,7 +48,9 @@ export function useRouteSelection(route: Route): RouteSelection {
     selectedMarkerId: selectedAt?.offset === 0 ? selectedAt.control : undefined,
     selectedPointId:
       selectedAt !== undefined && selectedAt.offset > 0 ? routePointMapId(selectedAt) : undefined,
-    select: setSelection,
+    select: (point) => {
+      setSelection((current) => (isSelected(current, point.at, point.position) ? current : point));
+    },
     clearSelection: () => {
       setSelection(null);
     },

@@ -3,22 +3,27 @@
 
 import type { GeoPoint } from '../domain/geo-point';
 import { innerPoints, linePositions, type Route, type Segment } from '../domain/route';
-import type { Waypoint } from '../domain/waypoint';
+import type { CanvasPoint, Road, Tulip } from '../domain/tulip';
+import { tulipOf, type Waypoint } from '../domain/waypoint';
 import { waypointDetails } from '../domain/waypoint-details';
 import type {
+  CanvasPointV1,
   ControlPointV1,
   PendingSegmentV1,
   PositionV1,
   RoadbookFileV1,
+  RoadV1,
   RoutedSegmentV1,
+  TulipV1,
   WaypointV1,
 } from './roadbook-file-v1';
 
 /**
  * Turns a route into the JSON text of a roadbook file, in the current format version (1).
  *
- * The file holds the route, as the editor needs it to open the file again, and every waypoint
- * with its distances precomputed, for apps that only read the roadbook. The text is indented,
+ * The file holds the route, as the editor needs it to open the file again, with the tulips the
+ * user drew, and every waypoint with its distances and the tulip to draw precomputed, for apps
+ * that only read the roadbook: they cannot make the default tulip of a waypoint. The text is indented,
  * so that people can read it and compare two versions of a file.
  *
  * @param route - The route to save.
@@ -39,14 +44,17 @@ function toRoadbookFileV1(route: Route): RoadbookFileV1 {
       ),
       segments: route.segments.map(toSegment),
     },
-    waypoints: waypointDetails(route).map(({ waypoint, position, total, fromPrevious }, i) => ({
-      number: i + 1,
-      id: waypoint.id,
-      position: toPosition(position),
-      // JSON has no undefined: an unknown distance is null.
-      total: total ?? null,
-      fromPrevious: fromPrevious ?? null,
-    })),
+    waypoints: waypointDetails(route).map(
+      ({ waypoint, position, total, fromPrevious, turn }, i) => ({
+        number: i + 1,
+        id: waypoint.id,
+        position: toPosition(position),
+        // JSON has no undefined: an unknown distance, or tulip, is null.
+        total: total ?? null,
+        fromPrevious: fromPrevious ?? null,
+        tulip: turn === undefined ? null : toTulip(tulipOf(waypoint, turn)),
+      }),
+    ),
   };
 }
 
@@ -77,6 +85,25 @@ function toPosition({ lon, lat }: GeoPoint): PositionV1 {
 }
 
 // Field by field, so that a field added to the domain never reaches the file unnoticed.
-function toWaypoint({ id, status, automatic }: Waypoint): WaypointV1 {
-  return { id, status, automatic };
+function toWaypoint({ id, status, automatic, tulip }: Waypoint): WaypointV1 {
+  return tulip === undefined
+    ? { id, status, automatic }
+    : { id, status, automatic, tulip: toTulip(tulip) };
+}
+
+function toTulip({ track, roads }: Tulip): TulipV1 {
+  return {
+    track: { roadIn: toRoad(track.roadIn), roadOut: toRoad(track.roadOut) },
+    roads: roads.map(toRoad),
+  };
+}
+
+function toRoad({ start, end, type, handles }: Road): RoadV1 {
+  const road = { end: toCanvasPoint(end), type, handles: handles.map(toCanvasPoint) };
+  // A road without a start starts at the junction: the field is left out, not null.
+  return start === undefined ? road : { start: toCanvasPoint(start), ...road };
+}
+
+function toCanvasPoint({ x, y }: CanvasPoint): CanvasPointV1 {
+  return [x, y];
 }

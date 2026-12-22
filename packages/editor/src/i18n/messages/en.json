@@ -151,5 +151,26 @@
       "cancel": "Cancel",
       "confirm": "Open"
     }
+  },
+  "tulipControls": {
+    "removeRoad": "Remove road",
+    "selectWaypointFirst": "Select a waypoint first.",
+    "addBendPoint": "Add bend point",
+    "removeFromTulip": "Remove from tulip",
+    "removeBendPoint": "Remove bend point",
+    "selectRoadFirst": "Select a road first.",
+    "selectSomethingFirst": "Select a road or a bend point first.",
+    "trackCannotBeRemoved": "The way in and the way out cannot be removed.",
+    "roadTypes": "Road type",
+    "roadType": {
+      "lowVisibilityTrack": "Low visibility path",
+      "offTrack": "Cross-country",
+      "smallTrack": "Narrow road / paved lane",
+      "track": "Road",
+      "tarmacRoad": "Main road",
+      "dualCarriageway": "Dual carriageway / motorway"
+    },
+    "addRoad": "Add: {type}",
+    "changeRoad": "Change to: {type}"
   }
 }

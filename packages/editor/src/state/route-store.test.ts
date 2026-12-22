@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Giste
 
 import {
+  defaultTulip,
   EMPTY_ROUTE,
   geoPoint,
   type GeoPoint,
@@ -270,6 +271,21 @@ describe('acceptWaypoint', () => {
 
     const waypoint = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
     expect(waypoint).toEqual({ ...proposal, status: 'confirmed' });
+  });
+});
+
+describe('setWaypointTulip', () => {
+  it('gives a proposed waypoint its tulip and confirms it', () => {
+    const store = storeWith(A, B);
+    routeFirstSegment(store, [at(-3.65, 40.45)], [1]);
+    const proposal = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
+    if (proposal === undefined) throw new Error('No proposed waypoint');
+    const drawn = defaultTulip(45);
+
+    store.getState().setWaypointTulip(proposal.id, drawn);
+
+    const waypoint = store.getState().route.segments[0]?.line?.inner[0]?.waypoint;
+    expect(waypoint).toEqual({ ...proposal, tulip: drawn, status: 'confirmed' });
   });
 });
 

@@ -2,7 +2,13 @@
 // Copyright (C) 2026 Giste
 
 import { Table } from '@mantine/core';
-import { comesSoonAfterPrevious, TULIP_CANVAS, type WaypointDetails } from '@roadbook-maker/core';
+import {
+  comesSoonAfterPrevious,
+  TULIP_CANVAS,
+  type Tulip,
+  type WaypointDetails,
+} from '@roadbook-maker/core';
+import type { RoadRef } from '@roadbook-maker/tulip-editor';
 import { useTranslations } from 'use-intl';
 
 import { isSelected, type Selection } from '../selection';
@@ -36,12 +42,23 @@ export interface RoadbookProps {
   readonly onSelect: (waypoint: WaypointDetails) => void;
   /** Called with a waypoint when the user double-clicks its row, to see it closer. */
   readonly onZoomIn: (waypoint: WaypointDetails) => void;
+  /** The road selected in the selected row's tulip, or null for none. */
+  readonly selectedRoad: RoadRef | null;
+  /** Called with the road the user selects in the selected row's tulip, or null for none. */
+  readonly onSelectRoad: (road: RoadRef | null) => void;
+  /** The handle selected in that road, by its index, or null for none. */
+  readonly selectedHandle: number | null;
+  /** Called with the handle the user selects in that road, or null for none. */
+  readonly onSelectHandle: (handle: number | null) => void;
+  /** Called with a waypoint and its edited tulip when the user edits it in its row. */
+  readonly onTulipChange: (waypoint: WaypointDetails, tulip: Tulip) => void;
 }
 
 /**
  * The roadbook: its header (see {@link RoadbookHeader}), then a row per waypoint, in route
  * order, with its distance section (see {@link DistanceSection}), its tulip and its notes, which
- * are empty for now. The distances of a waypoint no farther than `shortDistance` from the previous
+ * are empty for now. Only the selected row's tulip can be edited, so the others cannot be
+ * changed by accident. The distances of a waypoint no farther than `shortDistance` from the previous
  * one are highlighted. Proposed waypoints are dimmed, and the selected one is highlighted.
  * Clicking a row, or its number button with the keyboard, calls `onSelect`; double-clicking a
  * row also calls `onZoomIn`, after the two clicks it starts with. Nothing is shown with no
@@ -54,6 +71,11 @@ export function Roadbook({
   shortDistance,
   onSelect,
   onZoomIn,
+  selectedRoad,
+  onSelectRoad,
+  selectedHandle,
+  onSelectHandle,
+  onTulipChange,
 }: RoadbookProps) {
   const t = useTranslations('roadbook');
   const first = waypoints[0];
@@ -114,7 +136,23 @@ export function Roadbook({
                   />
                 </Table.Td>
                 <Table.Td w={canvasWidth} p={0}>
-                  <WaypointTulip number={number} turn={turn} width={canvasWidth} />
+                  <WaypointTulip
+                    number={number}
+                    waypoint={waypoint}
+                    turn={turn}
+                    width={canvasWidth}
+                    selectedRoad={selected ? selectedRoad : null}
+                    onSelectRoad={selected ? onSelectRoad : undefined}
+                    selectedHandle={selected ? selectedHandle : null}
+                    onSelectHandle={selected ? onSelectHandle : undefined}
+                    onChange={
+                      selected
+                        ? (tulip) => {
+                            onTulipChange(entry, tulip);
+                          }
+                        : undefined
+                    }
+                  />
                 </Table.Td>
                 {/* The notes come later. */}
                 <Table.Td w={canvasWidth} p={0} />

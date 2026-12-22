@@ -11,6 +11,7 @@ import {
   segmentWaypoints,
 } from './route';
 import type { RoutePoint } from './route-point';
+import type { Tulip } from './tulip';
 import { createWaypoint, type PlacedWaypoint, type Waypoint, type WaypointId } from './waypoint';
 
 /**
@@ -184,6 +185,20 @@ export function confirmWaypoint(route: Route, id: WaypointId): Route {
     point.waypoint === undefined
       ? point
       : { ...point, waypoint: { ...point.waypoint, status: 'confirmed' } },
+  );
+}
+
+/**
+ * Gives the waypoint with `id` the tulip the user drew, and makes it `confirmed`: by drawing
+ * its tulip, the user accepts a proposed waypoint and checks one that needed review.
+ *
+ * @returns A new route, or `route` itself if no point has that waypoint.
+ */
+export function setWaypointTulip(route: Route, id: WaypointId, tulip: Tulip): Route {
+  return changePointOfWaypoint(route, id, (point) =>
+    point.waypoint === undefined
+      ? point
+      : { ...point, waypoint: { ...point.waypoint, tulip, status: 'confirmed' } },
   );
 }
 

@@ -5,14 +5,18 @@ import { type ControlPoint, controlPointId } from '../domain/control-point';
 import { type GeoPoint, geoPoint } from '../domain/geo-point';
 import type { Route, Segment } from '../domain/route';
 import type { RoutePoint } from '../domain/route-point';
+import type { CanvasPoint, Road, Tulip } from '../domain/tulip';
 import { createWaypoint, type Waypoint, waypointId } from '../domain/waypoint';
 import { err, ok, type Result } from '../result';
 import type {
+  CanvasPointV1,
   ControlPointV1,
   PendingSegmentV1,
   PositionV1,
   RoadbookFileV1,
+  RoadV1,
   RoutedSegmentV1,
+  TulipV1,
   WaypointV1,
 } from './roadbook-file-v1';
 import { isRoadbookFileV1 } from './validate-roadbook-file';
@@ -149,6 +153,23 @@ function toGeoPoint([lon, lat]: PositionV1): GeoPoint {
   return point.value;
 }
 
-function toWaypoint({ id, status, automatic }: WaypointV1): Waypoint {
-  return createWaypoint(waypointId(id), { status, automatic });
+function toWaypoint({ id, status, automatic, tulip }: WaypointV1): Waypoint {
+  const waypoint = createWaypoint(waypointId(id), { status, automatic });
+  return tulip === undefined ? waypoint : { ...waypoint, tulip: toTulip(tulip) };
+}
+
+function toTulip({ track, roads }: TulipV1): Tulip {
+  return {
+    track: { roadIn: toRoad(track.roadIn), roadOut: toRoad(track.roadOut) },
+    roads: roads.map(toRoad),
+  };
+}
+
+function toRoad({ start, end, type, handles }: RoadV1): Road {
+  const road = { end: toCanvasPoint(end), type, handles: handles.map(toCanvasPoint) };
+  return start === undefined ? road : { start: toCanvasPoint(start), ...road };
+}
+
+function toCanvasPoint([x, y]: CanvasPointV1): CanvasPoint {
+  return { x, y };
 }

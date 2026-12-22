@@ -31,6 +31,7 @@ export {
   type RoutePointRef,
   routeWaypoints,
   setWaypoint,
+  setWaypointTulip,
   waypointAt,
 } from './domain/route-waypoints';
 export {
@@ -57,17 +58,25 @@ export {
 export { pointRemovalLosses, type PointRemovalLosses } from './domain/point-removal';
 export {
   type CanvasPoint,
+  removeRoad,
+  ROAD_TYPES,
   type Road,
+  type RoadRef,
   type RoadType,
+  setRoadType,
   type Track,
   TULIP_CANVAS,
   type Tulip,
+  wholeCanvasPoint,
 } from './domain/tulip';
+export { addRoad } from './domain/add-road';
+export { addHandle, removeHandle } from './domain/road-handles';
 export { defaultTulip } from './domain/default-tulip';
 export {
   createWaypoint,
   markForReview,
   type PlacedWaypoint,
+  tulipOf,
   type Waypoint,
   waypointId,
   type WaypointId,

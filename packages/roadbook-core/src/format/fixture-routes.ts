@@ -10,6 +10,7 @@
 
 import { type ControlPoint, controlPointId } from '../domain/control-point';
 import { type GeoPoint, geoPoint } from '../domain/geo-point';
+import { defaultTulip } from '../domain/default-tulip';
 import type { Route } from '../domain/route';
 import { createWaypoint, waypointId } from '../domain/waypoint';
 
@@ -27,12 +28,24 @@ const A: ControlPoint = {
     automatic: true,
   }),
 };
+/** The tulip the user drew at B: a way out that bends, and a small track that starts apart. */
+const B_TULIP = {
+  track: {
+    roadIn: defaultTulip(0).track.roadIn,
+    roadOut: { end: { x: 40, y: -50 }, type: 'tarmacRoad', handles: [{ x: 5, y: -30 }] },
+  },
+  roads: [{ start: { x: -5, y: 3 }, end: { x: -60, y: 0 }, type: 'smallTrack', handles: [] }],
+} as const;
+
 const B: ControlPoint = {
   id: controlPointId('4ac319eb-a1f7-4c14-853f-31d4026b34ea'),
   position: at(-2.1227, 40.0745),
-  waypoint: createWaypoint(waypointId('606190f1-7436-4f1c-9b4f-c086ba0a4de7'), {
-    status: 'needsReview',
-  }),
+  waypoint: {
+    ...createWaypoint(waypointId('606190f1-7436-4f1c-9b4f-c086ba0a4de7'), {
+      status: 'needsReview',
+    }),
+    tulip: B_TULIP,
+  },
 };
 const C: ControlPoint = {
   id: controlPointId('23b23ab1-4376-4963-afdb-d333103b7560'),

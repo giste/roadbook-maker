@@ -10,4 +10,7 @@
  * @packageDocumentation
  */
 
+// Which road of a tulip is selected: a type of core's, passed on for the components' props.
+export type { RoadRef } from '@roadbook-maker/core';
 export { type TulipColors, TulipView, type TulipViewProps } from './tulip-view';
+export { RoadTypeIcon, type RoadTypeIconProps } from './road-type-icon';

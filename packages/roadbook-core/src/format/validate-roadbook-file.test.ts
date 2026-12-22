@@ -8,6 +8,7 @@ import { isRoadbookFileV1 } from './validate-roadbook-file';
 
 const { route } = fixture;
 const [firstPoint, ...otherPoints] = route.controlPoints;
+const drawnTulip = route.controlPoints[1]?.waypoint.tulip;
 const [firstSegment, ...otherSegments] = route.segments;
 const [firstEntry, ...otherEntries] = fixture.waypoints;
 
@@ -125,5 +126,29 @@ describe('isRoadbookFileV1', () => {
 
   it('rejects a negative distance', () => {
     expect(isRoadbookFileV1(withFirstEntry({ ...firstEntry, total: -10 }))).toBe(false);
+  });
+
+  it('accepts a waypoint with a tulip the user drew, and an unknown tulip to draw', () => {
+    const waypoint = { ...firstPoint?.waypoint, tulip: drawnTulip };
+
+    expect(isRoadbookFileV1(withFirstControlPoint({ ...firstPoint, waypoint }))).toBe(true);
+    expect(isRoadbookFileV1(withFirstEntry({ ...firstEntry, tulip: null }))).toBe(true);
+  });
+
+  it('rejects a waypoint entry without its tulip to draw', () => {
+    const { tulip: _tulip, ...entry } = firstEntry ?? {};
+
+    expect(isRoadbookFileV1(withFirstEntry(entry))).toBe(false);
+  });
+
+  it.each([
+    ['a point that is not in whole units', { end: [-60.5, 0], type: 'track', handles: [] }],
+    ['a point of three numbers', { end: [-60, 0, 1], type: 'track', handles: [] }],
+    ['an unknown type', { end: [-60, 0], type: 'motorway', handles: [] }],
+    ['no handles', { end: [-60, 0], type: 'track' }],
+  ])('rejects a road with %s', (_name, road) => {
+    const tulip = { ...drawnTulip, roads: [road] };
+
+    expect(isRoadbookFileV1(withFirstEntry({ ...firstEntry, tulip }))).toBe(false);
   });
 });

@@ -22,8 +22,10 @@ import {
   routePointAt,
   routeWaypoints,
   setWaypoint,
+  setWaypointTulip,
   waypointAt,
 } from './route-waypoints';
+import { defaultTulip } from './default-tulip';
 import { createWaypoint, markForReview, waypointId } from './waypoint';
 
 /** A valid point for the tests. */
@@ -410,5 +412,44 @@ describe('confirmWaypoint', () => {
     const route = routedRoute();
 
     expect(confirmWaypoint(route, waypointId('x'))).toBe(route);
+  });
+});
+
+describe('setWaypointTulip', () => {
+  const DRAWN = defaultTulip(45);
+
+  it('gives the waypoint of a control point its tulip', () => {
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, W1);
+
+    const after = setWaypointTulip(route, W1.id, DRAWN);
+
+    expect(after.controlPoints[1]?.waypoint).toEqual({ ...W1, tulip: DRAWN });
+  });
+
+  it('confirms a proposed waypoint of a calculated point', () => {
+    const proposal = createWaypoint(waypointId('p1'), { status: 'proposed' });
+    const route = setWaypoint(routedRoute(), { control: A.id, offset: 1 }, proposal);
+
+    const after = setWaypointTulip(route, proposal.id, DRAWN);
+
+    expect(after.segments[0]?.line?.inner[0]?.waypoint).toEqual({
+      ...proposal,
+      tulip: DRAWN,
+      status: 'confirmed',
+    });
+  });
+
+  it('confirms a waypoint that needed review', () => {
+    const route = setWaypoint(routedRoute(), { control: B.id, offset: 0 }, markForReview(W1));
+
+    const after = setWaypointTulip(route, W1.id, DRAWN);
+
+    expect(after.controlPoints[1]?.waypoint?.status).toBe('confirmed');
+  });
+
+  it('gives back the same route when no point has the waypoint', () => {
+    const route = routedRoute();
+
+    expect(setWaypointTulip(route, waypointId('missing'), DRAWN)).toBe(route);
   });
 });

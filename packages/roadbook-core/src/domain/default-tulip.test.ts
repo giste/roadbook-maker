@@ -22,13 +22,12 @@ describe('defaultTulip', () => {
     ['straight on', 0, 0, -60],
     ['a right angle to the right', 90, 60, 0],
     ['a right angle to the left', -90, -60, 0],
-    ['a slight right', 45, 42.43, -42.43],
-  ])('draws the way out of %s 60 units long', (_name, turn, x, y) => {
+    ['a slight right', 45, 42, -42],
+  ])('draws the way out of %s 60 units long, in whole units', (_name, turn, x, y) => {
     const { roadOut } = defaultTulip(turn).track;
 
     expect(roadOut.start).toBeUndefined();
-    expect(roadOut.end.x).toBeCloseTo(x);
-    expect(roadOut.end.y).toBeCloseTo(y);
+    expect(roadOut.end).toEqual({ x, y });
     expect(roadOut.type).toBe('track');
     expect(roadOut.handles).toEqual([]);
   });
@@ -37,13 +36,12 @@ describe('defaultTulip', () => {
   it.each([
     ['a U-turn', 180, 0, 25],
     ['a sharp left', -135, -25, 25],
-    ['a sharp right', 120, 43.3, 25],
+    ['a sharp right', 120, 43, 25],
   ])('draws the way out of %s shorter, up to the exit limits', (_name, turn, x, y) => {
     const { roadOut } = defaultTulip(turn).track;
 
     expect(roadOut.start).toBeUndefined();
-    expect(roadOut.end.x).toBeCloseTo(x);
-    expect(roadOut.end.y).toBeCloseTo(y);
+    expect(roadOut.end).toEqual({ x, y });
     expect(roadOut.type).toBe('track');
     expect(roadOut.handles).toEqual([]);
   });

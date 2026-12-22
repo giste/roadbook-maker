@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Giste
 
-import type { CanvasPoint, Road, Tulip } from './tulip';
+import { type CanvasPoint, type Road, type Tulip, wholeCanvasPoint } from './tulip';
 
 /**
  * Where the way in ends: just below the junction, as Roadbook Navigator draws it when a file
@@ -30,14 +30,18 @@ const EXIT_LIMITS = {
  * The tulip of a waypoint that the user has not drawn yet: for now, only its track, made from
  * the turn. The way in comes from the bottom, and the way out leaves in the direction of the
  * turn, as the rider sees it: straight on is up, a right turn points right and a U-turn points
- * down. Both are plain tracks.
+ * down. Both are plain tracks. Its points are in whole canvas units, as a tulip keeps them (see
+ * `wholeCanvasPoint`), so it can be saved as the user's tulips are.
  *
  * @param turn - The turn at the waypoint, in degrees: 0 straight on, 90 right, -90 left, 180
  *   a U-turn (see `waypointDetails`).
  */
 export function defaultTulip(turn: number): Tulip {
   return {
-    track: { roadIn: straightRoad(ROAD_IN_END), roadOut: straightRoad(exitPoint(turn)) },
+    track: {
+      roadIn: straightRoad(ROAD_IN_END),
+      roadOut: straightRoad(wholeCanvasPoint(exitPoint(turn))),
+    },
     roads: [],
   };
 }
@@ -48,11 +52,14 @@ function straightRoad(end: CanvasPoint): Road {
 }
 
 /**
- * Where the way out ends: a ray from the junction in the direction of the turn, as long as
- * {@link ROAD_OUT_LENGTH}, or shorter if it reaches the exit limits first. There is less room
- * below the junction, so sharp turns and U-turns are shorter.
+ * Where a road leaving the junction in the direction of `turn` ends, as the way out does: a
+ * ray from the junction as long as {@link ROAD_OUT_LENGTH}, or shorter if it reaches the exit
+ * limits first. There is less room below the junction, so sharp turns and U-turns are shorter.
+ * Also used for the roads the user adds (see `addRoad`).
+ *
+ * @param turn - The direction, in degrees, as the rider sees it: 0 straight on (up), 90 right.
  */
-function exitPoint(turn: number): CanvasPoint {
+export function exitPoint(turn: number): CanvasPoint {
   // On the canvas, angle 0 points right and angles grow clockwise, because y grows downwards.
   // Straight on (turn 0) points up, which is -90°.
   const angle = ((turn - 90) * Math.PI) / 180;
